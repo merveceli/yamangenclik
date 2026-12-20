@@ -1,0 +1,418 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Volume2 } from "lucide-react";
+import GameShell from "@/components/games/GameShell";
+import { createGameAudio } from "@/games/audio";
+import type { Difficulty, GameResult, Word } from "@/games/types";
+import {
+  DIFFICULTY_CONFIG,
+  TOTAL_QUESTIONS,
+  buildQuestionBalloons,
+  calcBalloonScore,
+  type BalloonEntity,
+} from "./logic";
+
+interface BalonPatlatGameProps {
+  words: Word[];
+  difficulty: Difficulty;
+  onBack: () => void;
+  onOtherGame: () => void;
+}
+
+export default function BalonPatlatGame({
+  words,
+  difficulty,
+  onBack,
+  onOtherGame,
+}: BalonPatlatGameProps) {
+  const audio = useMemo(() => createGameAudio(), []);
+  const cfg = DIFFICULTY_CONFIG[difficulty];
+
+  const [questionPool, setQuestionPool] = useState<Word[]>(() =>
+    words.slice(0, TOTAL_QUESTIONS)
+  );
+  const [questionIdx, setQuestionIdx] = useState(0);
+  const [score, setScore] = useState(0);
+  const [lives, setLives] = useState(cfg.lives);
+  const [streak, setStreak] = useState(0);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [wrongCount, setWrongCount] = useState(0);
+  const [wrongIds, setWrongIds] = useState<string[]>([]);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [result, setResult] = useState<GameResult | null>(null);
+  const [selectedIdx, setSelectedIdx] = useState(0);
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const balloonsRef = useRef<BalloonEntity[]>([]);
+  const cloudOffsetRef = useRef(0);
+  const startTimeRef = useRef<number>(Date.now());
+  const reducedMotionRef = useRef(false);
+
+  const currentWord = questionPool[questionIdx] ?? words[0];
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      reducedMotionRef.current = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches;
+    }
+  }, []);
+
+  const finishGame = useCallback(
+    (finalCorrect: number, finalWrong: number, finalWrongIds: string[], finalScore: number) => {
+      audio.sfx("finish");
+      setResult({
+        correct: finalCorrect,
+        wrong: finalWrong,
+        wrongItemIds: Array.from(new Set(finalWrongIds)),
+        score: finalScore,
+        durationMs: Date.now() - startTimeRef.current,
+      });
+    },
+    [audio]
+  );
+
+  const spawnQuestion = useCallback(
+    (qIdx: number, pool: Word[]) => {
+      const canvas = canvasRef.current;
+      const w = canvas?.width || 360;
+      const h = canvas?.height || 380;
+      const target = pool[qIdx];
+      if (!target) return;
+      balloonsRef.current = buildQuestionBalloons(
+        target,
+        words,
+        difficulty,
+        w,
+        h,
+        reducedMotionRef.current
+      );
+      setSelectedIdx(0);
+    },
+    [words, difficulty]
+  );
+
+  useEffect(() => {
+    spawnQuestion(questionIdx, questionPool);
+  }, [questionIdx, questionPool, spawnQuestion]);
+
+  // Timer
+  useEffect(() => {
+    if (paused || result) return;
+    const id = window.setInterval(() => {
+      setElapsedSec((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [paused, result]);
+
+  const advanceOrFinish = useCallback(
+    (
+      nextCorrect: number,
+      nextWrong: number,
+      nextWrongIds: string[],
+      nextScore: number,
+      nextLives: number
+    ) => {
+      if (nextLives <= 0 || questionIdx + 1 >= questionPool.length) {
+        finishGame(nextCorrect, nextWrong, nextWrongIds, nextScore);
+      } else {
+        setQuestionIdx((i) => i + 1);
+      }
+    },
+    [questionIdx, questionPool.length, finishGame]
+  );
+
+  const handlePopBalloon = useCallback(
+    (balloon: BalloonEntity) => {
+      if (paused || result || balloon.popped) return;
+      balloon.popped = true;
+
+      const canvasHeight = canvasRef.current?.height || 380;
+
+      if (balloon.isCorrect) {
+        audio.sfx("correct");
+        const { points, nextStreak } = calcBalloonScore(
+          balloon.y,
+          canvasHeight,
+          streak
+        );
+        const nextScore = score + points;
+        const nextCorrect = correctCount + 1;
+        setScore(nextScore);
+        setStreak(nextStreak);
+        setCorrectCount(nextCorrect);
+        advanceOrFinish(nextCorrect, wrongCount, wrongIds, nextScore, lives);
+      } else {
+        audio.sfx("wrong");
+        const nextLives = lives - 1;
+        const nextWrong = wrongCount + 1;
+        const nextWrongIds = [...wrongIds, currentWord.id];
+        setLives(nextLives);
+        setStreak(0);
+        setWrongCount(nextWrong);
+        setWrongIds(nextWrongIds);
+        if (nextLives <= 0) {
+          finishGame(correctCount, nextWrong, nextWrongIds, score);
+        }
+      }
+    },
+    [
+      paused,
+      result,
+      audio,
+      streak,
+      score,
+      correctCount,
+      wrongCount,
+      wrongIds,
+      lives,
+      currentWord,
+      advanceOrFinish,
+      finishGame,
+    ]
+  );
+
+  // Keyboard controls: Left/Right select, Enter pops
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (paused || result) return;
+      const active = balloonsRef.current.filter((b) => !b.popped);
+      if (active.length === 0) return;
+
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setSelectedIdx((i) => (i - 1 + active.length) % active.length);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setSelectedIdx((i) => (i + 1) % active.length);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        const chosen = active[selectedIdx % active.length];
+        if (chosen) handlePopBalloon(chosen);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [paused, result, selectedIdx, handlePopBalloon]);
+
+  // 60fps Canvas loop
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const render = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      const w = canvas.width;
+      const h = canvas.height;
+
+      // Sky background
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, "#1D245A");
+      grad.addColorStop(1, "#2A337A");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Parallax clouds
+      if (!paused && !result) {
+        cloudOffsetRef.current =
+          (cloudOffsetRef.current + (reducedMotionRef.current ? 4 : 14) * dt) %
+          (w + 160);
+      }
+      ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
+      for (let i = 0; i < 3; i++) {
+        const cx = ((cloudOffsetRef.current + i * 180) % (w + 160)) - 80;
+        const cy = 50 + i * 75;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+        ctx.arc(cx + 22, cy - 8, 22, 0, Math.PI * 2);
+        ctx.arc(cx + 44, cy, 24, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Update & draw balloons
+      let missedCorrect = false;
+      const activeList = balloonsRef.current.filter((b) => !b.popped);
+
+      for (let i = 0; i < balloonsRef.current.length; i++) {
+        const b = balloonsRef.current[i];
+        if (b.popped) continue;
+
+        if (!paused && !result) {
+          b.y -= b.speed * dt;
+          b.swayPhase += dt * 2.2;
+        }
+
+        const drawX = b.x + Math.sin(b.swayPhase) * b.swayAmp;
+        const drawY = b.y;
+
+        if (drawY < -b.radius && b.isCorrect) {
+          missedCorrect = true;
+        }
+
+        // String
+        ctx.strokeStyle = "#202020";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(drawX, drawY + b.radius);
+        ctx.lineTo(drawX, drawY + b.radius + 24);
+        ctx.stroke();
+
+        // Balloon body (thick navy frame)
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.arc(drawX, drawY, b.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle =
+          activeList[selectedIdx % Math.max(1, activeList.length)]?.id === b.id
+            ? "#FF7139"
+            : "#202020";
+        ctx.stroke();
+
+        // Word label
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "bold 14px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(b.word.en, drawX, drawY, b.radius * 1.75);
+      }
+
+      if (missedCorrect && !paused && !result) {
+        audio.sfx("wrong");
+        const nextLives = lives - 1;
+        const nextWrong = wrongCount + 1;
+        const nextWrongIds = [...wrongIds, currentWord.id];
+        setLives(nextLives);
+        setStreak(0);
+        setWrongCount(nextWrong);
+        setWrongIds(nextWrongIds);
+        advanceOrFinish(correctCount, nextWrong, nextWrongIds, score, nextLives);
+      }
+
+      rafId = requestAnimationFrame(render);
+    };
+
+    rafId = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(rafId);
+  }, [
+    paused,
+    result,
+    selectedIdx,
+    audio,
+    lives,
+    wrongCount,
+    wrongIds,
+    currentWord,
+    correctCount,
+    score,
+    advanceOrFinish,
+  ]);
+
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (paused || result || !canvasRef.current) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const scaleX = canvasRef.current.width / rect.width;
+    const scaleY = canvasRef.current.height / rect.height;
+    const px = (e.clientX - rect.left) * scaleX;
+    const py = (e.clientY - rect.top) * scaleY;
+
+    // Iterate backwards so topmost balloon wins if overlapping
+    for (let i = balloonsRef.current.length - 1; i >= 0; i--) {
+      const b = balloonsRef.current[i];
+      if (b.popped) continue;
+      const drawX = b.x + Math.sin(b.swayPhase) * b.swayAmp;
+      const dist = Math.hypot(px - drawX, py - b.y);
+      if (dist <= b.radius) {
+        handlePopBalloon(b);
+        break;
+      }
+    }
+  };
+
+  const resetGame = (customPool: Word[]) => {
+    setQuestionPool(customPool);
+    setQuestionIdx(0);
+    setScore(0);
+    setLives(cfg.lives);
+    setStreak(0);
+    setCorrectCount(0);
+    setWrongCount(0);
+    setWrongIds([]);
+    setElapsedSec(0);
+    setPaused(false);
+    setResult(null);
+    startTimeRef.current = Date.now();
+  };
+
+  return (
+    <GameShell
+      title="Balon Patlat"
+      score={score}
+      lives={lives}
+      maxLives={cfg.lives}
+      elapsedSec={elapsedSec}
+      paused={paused}
+      onTogglePause={() => setPaused((p) => !p)}
+      onBack={onBack}
+      howToPlaySteps={[
+        "Üstte gösterilen Türkçe kelimenin İngilizcesini bul.",
+        "Yukarı süzülen balonlardan doğru olanı dokunarak veya Enter ile patlat.",
+        "Art arda 3 doğru yaparsan x2 puan çarpanı kazanırsın.",
+      ]}
+      result={result}
+      onReplay={() => resetGame(words.slice(0, TOTAL_QUESTIONS))}
+      onReplayWrong={() => {
+        const wrongWords = words.filter((w) => result?.wrongItemIds.includes(w.id));
+        resetGame(wrongWords.length > 0 ? wrongWords : words.slice(0, TOTAL_QUESTIONS));
+      }}
+      onOtherGame={onOtherGame}
+    >
+      <div className="space-y-3">
+        {/* Question Prompt */}
+        <div className="flex items-center justify-between gap-3 bg-[#202020] border-2 border-[#202020] rounded-2xl px-4 py-3">
+          <div>
+            <div className="text-xs text-slate-300">
+              Soru {questionIdx + 1} / {questionPool.length}
+              {streak >= 3 && (
+                <span className="ml-2 px-2 py-0.5 rounded-full bg-[#FF7139] text-[#202020] font-bold">
+                  x2 Çarpan
+                </span>
+              )}
+            </div>
+            <div className="font-[family-name:var(--font-sora)] text-xl font-bold text-white">
+              {currentWord.tr}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => audio.speak(currentWord.en)}
+            aria-label="Kelimeyi seslendir"
+            className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#FF7139] border-2 border-[#202020] text-white flex items-center gap-2 font-semibold hover:bg-[#5B4BD6]"
+          >
+            <Volume2 className="w-5 h-5" />
+            <span className="hidden sm:inline">Dinle</span>
+          </button>
+        </div>
+
+        {/* Canvas */}
+        <canvas
+          ref={canvasRef}
+          width={640}
+          height={380}
+          onPointerDown={handleCanvasPointerDown}
+          className="w-full h-[340px] sm:h-[380px] rounded-2xl border-4 border-[#202020] touch-none cursor-pointer block"
+        />
+      </div>
+    </GameShell>
+  );
+}

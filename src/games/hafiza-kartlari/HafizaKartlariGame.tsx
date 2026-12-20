@@ -1,0 +1,317 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import GameShell from "@/components/games/GameShell";
+import { createGameAudio } from "@/games/audio";
+import type { Difficulty, GameResult, Word } from "@/games/types";
+import {
+  MEMORY_DIFFICULTY,
+  buildMemoryDeck,
+  calcMemoryScore,
+  type MemoryCard,
+  type MemoryPairMode,
+} from "./logic";
+
+interface HafizaKartlariGameProps {
+  words: Word[];
+  difficulty: Difficulty;
+  onBack: () => void;
+  onOtherGame: () => void;
+}
+
+export default function HafizaKartlariGame({
+  words,
+  difficulty,
+  onBack,
+  onOtherGame,
+}: HafizaKartlariGameProps) {
+  const audio = useMemo(() => createGameAudio(), []);
+  const cfg = MEMORY_DIFFICULTY[difficulty];
+
+  const [pairMode, setPairMode] = useState<MemoryPairMode>("en-tr");
+  const [cards, setCards] = useState<MemoryCard[]>(() =>
+    buildMemoryDeck(words, cfg.cardCount, "en-tr")
+  );
+  const [selectedUids, setSelectedUids] = useState<string[]>([]);
+  const [isLocked, setIsLocked] = useState(false);
+  const [moves, setMoves] = useState(0);
+  const [matchedPairs, setMatchedPairs] = useState(0);
+  const [mismatchMap, setMismatchMap] = useState<Record<string, number>>({});
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [result, setResult] = useState<GameResult | null>(null);
+  const [focusedIdx, setFocusedIdx] = useState(0);
+
+  const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const startTimeRef = useRef<number>(Date.now());
+  const totalPairs = Math.floor(cards.length / 2);
+
+  const finishGame = useCallback(
+    (finalMatched: number, finalMoves: number, finalMismatch: Record<string, number>, sec: number) => {
+      audio.sfx("finish");
+      const wrongItemIds = Object.entries(finalMismatch)
+        .filter(([, count]) => count >= 2)
+        .map(([id]) => id);
+      const wrongCount = Object.values(finalMismatch).reduce((a, b) => a + b, 0);
+
+      setResult({
+        correct: finalMatched,
+        wrong: wrongCount,
+        wrongItemIds,
+        score: calcMemoryScore(finalMatched, finalMoves, sec),
+        durationMs: Date.now() - startTimeRef.current,
+      });
+    },
+    [audio]
+  );
+
+  // Timer
+  useEffect(() => {
+    if (paused || result) return;
+    const id = window.setInterval(() => {
+      setElapsedSec((prev) => {
+        const next = prev + 1;
+        if (cfg.timeLimitSec && next >= cfg.timeLimitSec) {
+          finishGame(matchedPairs, moves, mismatchMap, next);
+          return cfg.timeLimitSec;
+        }
+        return next;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [paused, result, cfg.timeLimitSec, matchedPairs, moves, mismatchMap, finishGame]);
+
+  const handleFlip = useCallback(
+    (card: MemoryCard) => {
+      if (paused || result || isLocked) return;
+      if (card.flipped || card.matched) return;
+      if (selectedUids.includes(card.uid)) return;
+
+      audio.sfx("click");
+      const nextSelected = [...selectedUids, card.uid];
+      setCards((prev) =>
+        prev.map((c) => (c.uid === card.uid ? { ...c, flipped: true } : c))
+      );
+      setSelectedUids(nextSelected);
+
+      if (nextSelected.length === 2) {
+        setIsLocked(true);
+        const nextMoves = moves + 1;
+        setMoves(nextMoves);
+
+        const first = cards.find((c) => c.uid === nextSelected[0]);
+        const second = card;
+
+        if (first && first.wordId === second.wordId) {
+          audio.sfx("correct");
+          audio.speak(second.en);
+          const nextMatched = matchedPairs + 1;
+          setMatchedPairs(nextMatched);
+          setCards((prev) =>
+            prev.map((c) =>
+              c.uid === first.uid || c.uid === second.uid
+                ? { ...c, matched: true, flipped: true }
+                : c
+            )
+          );
+          setSelectedUids([]);
+          setIsLocked(false);
+
+          if (nextMatched >= totalPairs) {
+            finishGame(nextMatched, nextMoves, mismatchMap, elapsedSec);
+          }
+        } else {
+          audio.sfx("wrong");
+          const nextMismatch = { ...mismatchMap };
+          if (first) nextMismatch[first.wordId] = (nextMismatch[first.wordId] ?? 0) + 1;
+          nextMismatch[second.wordId] = (nextMismatch[second.wordId] ?? 0) + 1;
+          setMismatchMap(nextMismatch);
+
+          window.setTimeout(() => {
+            setCards((prev) =>
+              prev.map((c) =>
+                c.uid === nextSelected[0] || c.uid === nextSelected[1]
+                  ? { ...c, flipped: false }
+                  : c
+              )
+            );
+            setSelectedUids([]);
+            setIsLocked(false);
+          }, cfg.mismatchDelayMs);
+        }
+      }
+    },
+    [
+      paused,
+      result,
+      isLocked,
+      selectedUids,
+      audio,
+      moves,
+      cards,
+      matchedPairs,
+      totalPairs,
+      mismatchMap,
+      elapsedSec,
+      cfg.mismatchDelayMs,
+      finishGame,
+    ]
+  );
+
+  const cols = difficulty === "hard" ? 5 : 4;
+
+  // Keyboard navigation
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (paused || result) return;
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        const next = (focusedIdx + 1) % cards.length;
+        setFocusedIdx(next);
+        cardRefs.current[next]?.focus();
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        const next = (focusedIdx - 1 + cards.length) % cards.length;
+        setFocusedIdx(next);
+        cardRefs.current[next]?.focus();
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        const next = (focusedIdx + cols) % cards.length;
+        setFocusedIdx(next);
+        cardRefs.current[next]?.focus();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        const next = (focusedIdx - cols + cards.length) % cards.length;
+        setFocusedIdx(next);
+        cardRefs.current[next]?.focus();
+      } else if (e.key === "Enter") {
+        const card = cards[focusedIdx];
+        if (card) {
+          e.preventDefault();
+          handleFlip(card);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [paused, result, focusedIdx, cards, cols, handleFlip]);
+
+  const resetGame = (pool: Word[], mode: MemoryPairMode = pairMode) => {
+    setCards(buildMemoryDeck(pool, cfg.cardCount, mode));
+    setSelectedUids([]);
+    setIsLocked(false);
+    setMoves(0);
+    setMatchedPairs(0);
+    setMismatchMap({});
+    setElapsedSec(0);
+    setPaused(false);
+    setResult(null);
+    startTimeRef.current = Date.now();
+  };
+
+  return (
+    <GameShell
+      title="Hafıza Kartları"
+      score={calcMemoryScore(matchedPairs, moves, elapsedSec)}
+      lives={3}
+      maxLives={3}
+      elapsedSec={
+        cfg.timeLimitSec ? Math.max(0, cfg.timeLimitSec - elapsedSec) : elapsedSec
+      }
+      paused={paused}
+      onTogglePause={() => setPaused((p) => !p)}
+      onBack={onBack}
+      howToPlaySteps={[
+        "Kapalı kartlardan iki tanesini çevir.",
+        "İngilizce kelime ile Türkçe anlamını (veya görselini) eşleştir.",
+        "Tüm çiftleri en az hamlede tamamlayarak yüksek puan kazan.",
+      ]}
+      result={result}
+      onReplay={() => resetGame(words)}
+      onReplayWrong={() => {
+        const wrongWords = words.filter((w) => result?.wrongItemIds.includes(w.id));
+        resetGame(wrongWords.length >= 3 ? wrongWords : words);
+      }}
+      onOtherGame={onOtherGame}
+    >
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm text-slate-300">
+            Eşleşen: {matchedPairs} / {totalPairs} · Hamle: {moves}
+          </span>
+          <div className="flex gap-1.5">
+            {(
+              [
+                { id: "en-tr", label: "İngilizce - Türkçe" },
+                { id: "en-image", label: "İngilizce - Resim" },
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  setPairMode(m.id);
+                  resetGame(words, m.id);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border-2 border-[#202020] ${
+                  pairMode === m.id
+                    ? "bg-[#FF7139] text-white"
+                    : "bg-[#202020] text-slate-300"
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div
+          className="grid gap-2.5 sm:gap-3"
+          style={{
+            gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+          }}
+        >
+          {cards.map((card, idx) => {
+            const stateLabel = card.matched
+              ? "eşleşti"
+              : card.flipped
+              ? "açık"
+              : "kapalı";
+
+            return (
+              <button
+                key={card.uid}
+                ref={(el) => {
+                  cardRefs.current[idx] = el;
+                }}
+                type="button"
+                onClick={() => {
+                  setFocusedIdx(idx);
+                  handleFlip(card);
+                }}
+                aria-label={`Kart ${idx + 1}, ${stateLabel}${
+                  card.flipped || card.matched ? `: ${card.label}` : ""
+                }`}
+                className={`min-h-[72px] sm:min-h-[88px] rounded-2xl border-4 border-[#202020] p-2 flex items-center justify-center text-center font-bold text-xs sm:text-sm transition-all duration-[250ms] motion-reduce:transition-none ${
+                  card.matched
+                    ? "bg-[#C5EF54]/25 border-[#C5EF54] text-[#C5EF54]"
+                    : card.flipped
+                    ? "bg-white text-[#202020]"
+                    : "bg-[#FF7139] text-white hover:bg-[#5B4BD6]"
+                }`}
+              >
+                {card.flipped || card.matched ? (
+                  <span className="break-words leading-tight">{card.label}</span>
+                ) : (
+                  <span className="text-lg font-[family-name:var(--font-sora)]">
+                    ?
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </GameShell>
+  );
+}

@@ -97,7 +97,7 @@ export default async function HomePage() {
 
   return (
     <main className={styles.page}>
-      <div className={styles.backdrop} aria-hidden="true">
+        <div className={styles.backdrop} aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/images/school/building.jpg"

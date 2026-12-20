@@ -1,0 +1,37 @@
+:root {
+  --bg-canvas: #F6F3EA;
+  --bg-surface: #FFFDF7;
+  --bg-subtle: #ECE7DA;
+  --bg-sidebar: #202020;
+
+  --border-crisp: #DDD7C8;
+  --border-strong: #C6BFAF;
+  --text-primary: #202020;
+  --text-secondary: #68665F;
+  --text-muted: #858179;
+
+  --school-red: #FF7139;
+  --school-red-hover: #D95727;
+  --school-red-soft: rgba(255, 113, 57, 0.14);
+
+  --logo-green: #C5EF54;
+  --logo-green-hover: #ADD63D;
+  --logo-green-soft: rgba(197, 239, 84, 0.22);
+
+  --amber: #FF7139;
+  --amber-soft: rgba(255, 113, 57, 0.14);
+
+  --cat-fast: #FF7139;
+  --cat-think: #C5EF54;
+  --cat-write: #202020;
+  --cat-listen: #F6F3EA;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-card: 0 7px 0 rgba(32,32,32,0.07);
+  --shadow-card-hover: 0 10px 0 rgba(32,32,32,0.09);
+  --ease-campus: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+}

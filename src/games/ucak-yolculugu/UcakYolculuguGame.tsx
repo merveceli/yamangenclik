@@ -1,0 +1,397 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Volume2 } from "lucide-react";
+import GameShell from "@/components/games/GameShell";
+import { createGameAudio } from "@/games/audio";
+import type { Difficulty, GameResult, Word } from "@/games/types";
+import {
+  PLANE_DIFFICULTY,
+  TOTAL_PLANE_QUESTIONS,
+  buildLaneClouds,
+  calcPlaneScore,
+  type CloudOption,
+} from "./logic";
+
+interface UcakYolculuguGameProps {
+  words: Word[];
+  difficulty: Difficulty;
+  onBack: () => void;
+  onOtherGame: () => void;
+}
+
+export default function UcakYolculuguGame({
+  words,
+  difficulty,
+  onBack,
+  onOtherGame,
+}: UcakYolculuguGameProps) {
+  const audio = useMemo(() => createGameAudio(), []);
+  const cfg = PLANE_DIFFICULTY[difficulty];
+
+  const [questionPool, setQuestionPool] = useState<Word[]>(() =>
+    words.slice(0, TOTAL_PLANE_QUESTIONS)
+  );
+  const [questionIdx, setQuestionIdx] = useState(0);
+  const [score, setScore] = useState(0);
+  const [lives, setLives] = useState(cfg.lives);
+  const [streak, setStreak] = useState(0);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [wrongCount, setWrongCount] = useState(0);
+  const [wrongIds, setWrongIds] = useState<string[]>([]);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [result, setResult] = useState<GameResult | null>(null);
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const planeYRef = useRef(190);
+  const targetPlaneYRef = useRef(190);
+  const cloudsRef = useRef<CloudOption[]>([]);
+  const bgOffsetRef = useRef(0);
+  const reducedMotionRef = useRef(false);
+  const startTimeRef = useRef<number>(Date.now());
+
+  const currentWord = questionPool[questionIdx] ?? words[0];
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      reducedMotionRef.current = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches;
+    }
+  }, []);
+
+  const finishGame = useCallback(
+    (c: number, w: number, wIds: string[], s: number) => {
+      audio.sfx("finish");
+      setResult({
+        correct: c,
+        wrong: w,
+        wrongItemIds: Array.from(new Set(wIds)),
+        score: s,
+        durationMs: Date.now() - startTimeRef.current,
+      });
+    },
+    [audio]
+  );
+
+  const spawnClouds = useCallback(
+    (qIdx: number, pool: Word[]) => {
+      const canvas = canvasRef.current;
+      const w = canvas?.width || 640;
+      const h = canvas?.height || 380;
+      const target = pool[qIdx];
+      if (!target) return;
+      cloudsRef.current = buildLaneClouds(target, words, cfg.lanes, w, h);
+    },
+    [words, cfg.lanes]
+  );
+
+  useEffect(() => {
+    spawnClouds(questionIdx, questionPool);
+  }, [questionIdx, questionPool, spawnClouds]);
+
+  // Timer
+  useEffect(() => {
+    if (paused || result) return;
+    const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [paused, result]);
+
+  // Keyboard Up/Down
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (paused || result) return;
+      const h = canvasRef.current?.height || 380;
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        targetPlaneYRef.current = Math.max(28, targetPlaneYRef.current - 44);
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        targetPlaneYRef.current = Math.min(h - 28, targetPlaneYRef.current + 44);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [paused, result]);
+
+  // 60fps Canvas loop
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const render = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      const w = canvas.width;
+      const h = canvas.height;
+      const reduced = reducedMotionRef.current;
+      const speed = reduced ? cfg.speedPxPerSec * 0.6 : cfg.speedPxPerSec;
+
+      // Sky gradient
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, "#1B2258");
+      grad.addColorStop(1, "#2A3685");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Parallax background clouds (disabled in reduced-motion)
+      if (!paused && !result && !reduced) {
+        bgOffsetRef.current = (bgOffsetRef.current + 35 * dt) % (w + 180);
+      }
+      ctx.fillStyle = "rgba(255,255,255,0.08)";
+      for (let i = 0; i < 4; i++) {
+        const bx = w - ((bgOffsetRef.current + i * 190) % (w + 180));
+        const by = 45 + i * 85;
+        ctx.beginPath();
+        ctx.arc(bx, by, 24, 0, Math.PI * 2);
+        ctx.arc(bx + 24, by - 6, 20, 0, Math.PI * 2);
+        ctx.arc(bx + 44, by, 22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Smooth plane movement clamped inside screen
+      if (!paused && !result) {
+        planeYRef.current += (targetPlaneYRef.current - planeYRef.current) * Math.min(1, dt * 12);
+        planeYRef.current = Math.max(26, Math.min(h - 26, planeYRef.current));
+      }
+
+      const planeX = 84;
+      const planeY = planeYRef.current;
+
+      // Draw plane with mascot owl (simple pilot goggles)
+      ctx.fillStyle = "#FF7139";
+      ctx.strokeStyle = "#202020";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.roundRect(planeX - 32, planeY - 14, 60, 28, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Wing
+      ctx.fillStyle = "#FF7139";
+      ctx.beginPath();
+      ctx.roundRect(planeX - 10, planeY - 22, 22, 44, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Owl pilot head + goggles
+      ctx.fillStyle = "#8D6E63";
+      ctx.beginPath();
+      ctx.arc(planeX + 4, planeY - 14, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#C5EF54";
+      ctx.fillRect(planeX - 4, planeY - 18, 16, 6);
+
+      // Update & draw lane clouds
+      let questionResolved = false;
+      let allPassed = true;
+
+      for (const c of cloudsRef.current) {
+        if (!paused && !result) {
+          c.x -= speed * dt;
+        }
+        if (c.x + c.width / 2 > 0) allPassed = false;
+        if (c.hit) continue;
+
+        // Draw cloud
+        ctx.fillStyle = "#202020";
+        ctx.strokeStyle = "#202020";
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.roundRect(
+          c.x - c.width / 2,
+          c.y - c.height / 2,
+          c.width,
+          c.height,
+          18
+        );
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "bold 14px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(c.word.en, c.x, c.y, c.width - 16);
+
+        // Collision with plane
+        if (
+          !paused &&
+          !result &&
+          !questionResolved &&
+          Math.abs(planeX - c.x) < c.width / 2 + 22 &&
+          Math.abs(planeY - c.y) < c.height / 2 + 12
+        ) {
+          c.hit = true;
+          questionResolved = true;
+          if (c.isCorrect) {
+            audio.sfx("correct");
+            const { points, nextStreak } = calcPlaneScore(
+              planeY,
+              c.y,
+              c.height,
+              streak
+            );
+            const nextScore = score + points;
+            const nextCorrect = correctCount + 1;
+            setScore(nextScore);
+            setStreak(nextStreak);
+            setCorrectCount(nextCorrect);
+            if (questionIdx + 1 >= questionPool.length) {
+              finishGame(nextCorrect, wrongCount, wrongIds, nextScore);
+            } else {
+              setQuestionIdx((i) => i + 1);
+            }
+          } else {
+            audio.sfx("wrong");
+            const nextLives = lives - 1;
+            const nextWrong = wrongCount + 1;
+            const nextWrongIds = [...wrongIds, currentWord.id];
+            setLives(nextLives);
+            setStreak(0);
+            setWrongCount(nextWrong);
+            setWrongIds(nextWrongIds);
+            if (nextLives <= 0 || questionIdx + 1 >= questionPool.length) {
+              finishGame(correctCount, nextWrong, nextWrongIds, score);
+            } else {
+              setQuestionIdx((i) => i + 1);
+            }
+          }
+        }
+      }
+
+      if (allPassed && !questionResolved && !paused && !result) {
+        const nextWrong = wrongCount + 1;
+        const nextWrongIds = [...wrongIds, currentWord.id];
+        setStreak(0);
+        setWrongCount(nextWrong);
+        setWrongIds(nextWrongIds);
+        if (questionIdx + 1 >= questionPool.length) {
+          finishGame(correctCount, nextWrong, nextWrongIds, score);
+        } else {
+          setQuestionIdx((i) => i + 1);
+        }
+      }
+
+      rafId = requestAnimationFrame(render);
+    };
+
+    rafId = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(rafId);
+  }, [
+    paused,
+    result,
+    cfg.speedPxPerSec,
+    audio,
+    streak,
+    score,
+    correctCount,
+    wrongCount,
+    wrongIds,
+    lives,
+    currentWord,
+    questionIdx,
+    questionPool.length,
+    finishGame,
+  ]);
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (paused || result || !canvasRef.current) return;
+    if (e.pointerType === "mouse" && e.buttons === 0) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const scaleY = canvasRef.current.height / Math.max(1, rect.height);
+    const y = (e.clientY - rect.top) * scaleY;
+    targetPlaneYRef.current = Math.max(
+      26,
+      Math.min(canvasRef.current.height - 26, y)
+    );
+  };
+
+  const resetGame = (pool: Word[]) => {
+    setQuestionPool(pool);
+    setQuestionIdx(0);
+    setScore(0);
+    setLives(cfg.lives);
+    setStreak(0);
+    setCorrectCount(0);
+    setWrongCount(0);
+    setWrongIds([]);
+    setElapsedSec(0);
+    setPaused(false);
+    setResult(null);
+    startTimeRef.current = Date.now();
+  };
+
+  return (
+    <GameShell
+      title="Uçak Yolculuğu"
+      score={score}
+      lives={lives}
+      maxLives={cfg.lives}
+      elapsedSec={elapsedSec}
+      paused={paused}
+      onTogglePause={() => setPaused((p) => !p)}
+      onBack={onBack}
+      howToPlaySteps={[
+        "Üstte gösterilen Türkçe kelimenin İngilizcesini bul.",
+        "Parmağını sürükleyerek veya yukarı/aşağı ok tuşlarıyla uçağı yönlendir.",
+        "Doğru kelimenin bulunduğu bulutun içinden geç!",
+      ]}
+      result={result}
+      onReplay={() => resetGame(words.slice(0, TOTAL_PLANE_QUESTIONS))}
+      onReplayWrong={() => {
+        const wrongWords = words.filter((w) => result?.wrongItemIds.includes(w.id));
+        resetGame(
+          wrongWords.length > 0 ? wrongWords : words.slice(0, TOTAL_PLANE_QUESTIONS)
+        );
+      }}
+      onOtherGame={onOtherGame}
+    >
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-3 bg-[#202020] border-2 border-[#202020] rounded-2xl px-4 py-3">
+          <div>
+            <div className="text-xs text-slate-300">
+              Soru {questionIdx + 1} / {questionPool.length}
+              {streak >= 3 && (
+                <span className="ml-2 px-2 py-0.5 rounded-full bg-[#FF7139] text-[#202020] font-bold">
+                  Combo x2
+                </span>
+              )}
+            </div>
+            <div className="font-[family-name:var(--font-sora)] text-xl font-bold">
+              {currentWord.tr}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => audio.speak(currentWord.en)}
+            aria-label="Kelimeyi seslendir"
+            className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#FF7139] border-2 border-[#202020] text-white flex items-center gap-2 font-semibold"
+          >
+            <Volume2 className="w-5 h-5" />
+            <span className="hidden sm:inline">Dinle</span>
+          </button>
+        </div>
+
+        <canvas
+          ref={canvasRef}
+          width={640}
+          height={380}
+          onPointerDown={handlePointerMove}
+          onPointerMove={handlePointerMove}
+          style={{ touchAction: "none" }}
+          className="w-full h-[340px] sm:h-[380px] rounded-2xl border-4 border-[#202020] cursor-ns-resize block"
+        />
+      </div>
+    </GameShell>
+  );
+}

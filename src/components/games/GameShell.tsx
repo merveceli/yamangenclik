@@ -1,0 +1,324 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { Sora, DM_Sans } from "next/font/google";
+import {
+  ArrowLeft,
+  Heart,
+  HelpCircle,
+  Pause,
+  Play,
+  RotateCcw,
+  Star,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import { GAME_MASCOT_ASSETS, type GameResult } from "@/games/types";
+import { calcReward } from "@/games/utils";
+import { createGameAudio } from "@/games/audio";
+
+const sora = Sora({
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  variable: "--font-sora",
+});
+
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-dm-sans",
+});
+
+export interface GameShellProps {
+  title: string;
+  score: number;
+  lives: number;
+  maxLives?: number;
+  elapsedSec: number;
+  paused: boolean;
+  onTogglePause: () => void;
+  onBack: () => void;
+  howToPlaySteps: [string, string, string];
+  result: GameResult | null;
+  onReplay: () => void;
+  onReplayWrong: () => void;
+  onOtherGame: () => void;
+  children: React.ReactNode;
+}
+
+function formatTime(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+export default function GameShell({
+  title,
+  score,
+  lives,
+  maxLives = 3,
+  elapsedSec,
+  paused,
+  onTogglePause,
+  onBack,
+  howToPlaySteps,
+  result,
+  onReplay,
+  onReplayWrong,
+  onOtherGame,
+  children,
+}: GameShellProps) {
+  const audio = useMemo(() => createGameAudio(), []);
+  const [muted, setMuted] = useState(() => audio.isMuted());
+  const [showHowTo, setShowHowTo] = useState(false);
+
+  // Auto-pause when tab is hidden
+  useEffect(() => {
+    const onVisChange = () => {
+      if (document.hidden && !paused && !result) {
+        onTogglePause();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisChange);
+    return () => document.removeEventListener("visibilitychange", onVisChange);
+  }, [paused, result, onTogglePause]);
+
+  const toggleMute = () => {
+    const next = !muted;
+    audio.setMuted(next);
+    setMuted(next);
+  };
+
+  const reward = result ? calcReward(result) : null;
+
+  return (
+    <div
+      className={`${sora.variable} ${dmSans.variable} min-h-screen bg-[#202020] text-white font-[family-name:var(--font-dm-sans)] text-[14px] flex flex-col`}
+    >
+      {/* Shared Top Bar */}
+      <header className="sticky top-0 z-30 bg-[#202020] border-b-4 border-[#202020] px-3 py-2.5">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="Geri dön"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#202020] border-2 border-[#202020] hover:bg-[#D95727]"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <h1 className="font-[family-name:var(--font-sora)] text-base sm:text-lg font-bold truncate">
+              {title}
+            </h1>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {/* Lives */}
+            <div
+              aria-label={`Can: ${lives}`}
+              className="flex items-center gap-1 bg-[#202020] border-2 border-[#202020] px-2.5 py-1.5 rounded-xl"
+            >
+              {Array.from({ length: maxLives }).map((_, i) => (
+                <Heart
+                  key={i}
+                  className={`w-4 h-4 ${
+                    i < lives
+                      ? "text-[#FF7139] fill-[#FF7139]"
+                      : "text-slate-600"
+                  }`}
+                />
+              ))}
+            </div>
+
+            {/* Score */}
+            <div className="bg-[#202020] border-2 border-[#202020] px-3 py-1.5 rounded-xl font-[family-name:var(--font-sora)] font-bold text-[#C5EF54] tabular-nums">
+              {score}
+            </div>
+
+            {/* Timer */}
+            <div className="hidden sm:block bg-[#202020] border-2 border-[#202020] px-3 py-1.5 rounded-xl font-mono text-slate-200 tabular-nums">
+              {formatTime(elapsedSec)}
+            </div>
+
+            {/* Audio toggle */}
+            <button
+              type="button"
+              onClick={toggleMute}
+              aria-label={muted ? "Sesi aç" : "Sesi kapat"}
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#202020] border-2 border-[#202020] hover:bg-[#D95727]"
+            >
+              {muted ? (
+                <VolumeX className="w-5 h-5 text-slate-400" />
+              ) : (
+                <Volume2 className="w-5 h-5 text-[#C5EF54]" />
+              )}
+            </button>
+
+            {/* How to play */}
+            <button
+              type="button"
+              onClick={() => setShowHowTo(true)}
+              aria-label="Nasıl oynanır"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#202020] border-2 border-[#202020] hover:bg-[#D95727]"
+            >
+              <HelpCircle className="w-5 h-5" />
+            </button>
+
+            {/* Pause */}
+            {!result && (
+              <button
+                type="button"
+                onClick={onTogglePause}
+                aria-label={paused ? "Devam et" : "Duraklat"}
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#FF7139] border-2 border-[#202020] hover:bg-[#5B4BD6]"
+              >
+                {paused ? (
+                  <Play className="w-5 h-5" />
+                ) : (
+                  <Pause className="w-5 h-5" />
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Main Stage */}
+      <main className="flex-1 max-w-4xl w-full mx-auto p-4 flex flex-col">
+        <div className="flex-1 rounded-3xl bg-[#202020] border-4 border-[#202020] p-4 sm:p-6 relative">
+          {children}
+
+          {/* Pause Overlay */}
+          {paused && !result && (
+            <div className="absolute inset-0 z-20 rounded-2xl bg-[#202020]/90 flex flex-col items-center justify-center gap-4 p-6 text-center">
+              <img
+                src={GAME_MASCOT_ASSETS.thinkingSrc}
+                alt="Düşünen baykuş"
+                className="w-28 h-28 object-contain"
+              />
+              <h2 className="font-[family-name:var(--font-sora)] text-2xl font-bold">
+                Oyun duraklatıldı
+              </h2>
+              <button
+                type="button"
+                onClick={onTogglePause}
+                className="min-h-[44px] px-6 py-3 rounded-2xl bg-[#FF7139] border-2 border-[#202020] font-semibold text-white hover:bg-[#5B4BD6]"
+              >
+                Devam et
+              </button>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* Shared Result Screen */}
+      {result && reward && (
+        <div className="fixed inset-0 z-40 bg-[#202020]/92 flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#202020] border-4 border-[#202020] p-6 text-center space-y-5">
+            <img
+              src={
+                reward.stars >= 2
+                  ? GAME_MASCOT_ASSETS.celebratingSrc
+                  : GAME_MASCOT_ASSETS.happySrc
+              }
+              alt="Maskot baykuş"
+              className="w-28 h-28 mx-auto object-contain"
+            />
+
+            <h2 className="font-[family-name:var(--font-sora)] text-2xl font-bold">
+              Oyun tamamlandı
+            </h2>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-2xl bg-[#202020] border-2 border-[#202020] p-3">
+                <div className="text-xs text-slate-300">Doğru</div>
+                <div className="font-[family-name:var(--font-sora)] text-xl font-bold text-[#C5EF54]">
+                  {result.correct}
+                </div>
+              </div>
+              <div className="rounded-2xl bg-[#202020] border-2 border-[#202020] p-3">
+                <div className="text-xs text-slate-300">Yanlış</div>
+                <div className="font-[family-name:var(--font-sora)] text-xl font-bold text-[#FF7139]">
+                  {result.wrong}
+                </div>
+              </div>
+              <div className="rounded-2xl bg-[#202020] border-2 border-[#202020] p-3">
+                <div className="text-xs text-slate-300">Kazanılan XP</div>
+                <div className="font-[family-name:var(--font-sora)] text-xl font-bold text-white">
+                  +{reward.xp}
+                </div>
+              </div>
+              <div className="rounded-2xl bg-[#202020] border-2 border-[#202020] p-3 flex flex-col items-center justify-center">
+                <div className="text-xs text-slate-300">Yıldız</div>
+                <div className="flex items-center gap-1 mt-0.5">
+                  <Star className="w-5 h-5 text-[#FF7139] fill-[#FF7139]" />
+                  <span className="font-[family-name:var(--font-sora)] text-xl font-bold text-[#FF7139]">
+                    {reward.stars}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 pt-1">
+              {result.wrongItemIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={onReplayWrong}
+                  className="w-full min-h-[44px] py-3 rounded-2xl bg-[#FF7139] border-2 border-[#202020] text-[#202020] font-bold hover:bg-[#F2A73B]"
+                >
+                  Yanlışlarla tekrar oyna
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onReplay}
+                className="w-full min-h-[44px] py-3 rounded-2xl bg-[#FF7139] border-2 border-[#202020] text-white font-semibold hover:bg-[#5B4BD6] flex items-center justify-center gap-2"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Tekrar oyna
+              </button>
+              <button
+                type="button"
+                onClick={onOtherGame}
+                className="w-full min-h-[44px] py-3 rounded-2xl bg-[#202020] border-2 border-[#202020] text-slate-200 font-semibold hover:bg-[#D95727]"
+              >
+                Başka oyunla oyna
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* How To Play 3-Step Modal */}
+      {showHowTo && (
+        <div className="fixed inset-0 z-50 bg-[#202020]/85 flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#202020] border-4 border-[#202020] p-6 space-y-4">
+            <h2 className="font-[family-name:var(--font-sora)] text-xl font-bold">
+              Nasıl oynanır?
+            </h2>
+            <ol className="space-y-3">
+              {howToPlaySteps.map((step, idx) => (
+                <li
+                  key={idx}
+                  className="flex items-start gap-3 bg-[#202020] border-2 border-[#202020] rounded-2xl p-3"
+                >
+                  <span className="w-7 h-7 rounded-full bg-[#FF7139] text-white font-bold flex items-center justify-center shrink-0">
+                    {idx + 1}
+                  </span>
+                  <span className="text-slate-100 leading-snug">{step}</span>
+                </li>
+              ))}
+            </ol>
+            <button
+              type="button"
+              onClick={() => setShowHowTo(false)}
+              className="w-full min-h-[44px] py-3 rounded-2xl bg-[#C5EF54] border-2 border-[#202020] text-[#202020] font-bold"
+            >
+              Anladım
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
