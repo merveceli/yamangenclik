@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createVocabularyNotification } from "@/lib/notifications";
 
 interface BulkWordItem {
   english: string;
@@ -64,9 +65,25 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  const inserted = data ?? [];
+  const approvedIds = inserted
+    .filter((w) => w.status === "approved")
+    .map((w) => w.id);
+
+  if (approvedIds.length > 0) {
+    await createVocabularyNotification({
+      schoolId: teacher.school_id,
+      teacherId: teacher.id,
+      teacherName: teacher.full_name,
+      wordIds: approvedIds,
+      wordCount: approvedIds.length,
+    });
+  }
+
   return NextResponse.json({
     ok: true,
-    count: data?.length ?? cleaned.length,
-    words: data ?? [],
+    count: inserted.length || cleaned.length,
+    approvedCount: approvedIds.length,
+    words: inserted,
   });
 }

@@ -1,36 +1,60 @@
 :root {
-  --bg-canvas: #F6F3EA;
-  --bg-surface: #FFFDF7;
-  --bg-subtle: #ECE7DA;
-  --bg-sidebar: #202020;
+  /* ========================================================================
+     YAMAN GENÇLİK — WARM PLAYFUL STUDENT DESIGN SYSTEM
+     ======================================================================== */
+  --yg-ink: #232120;
+  --yg-ink-soft: #2e2b29;
+  --yg-cream: #FAF5EE;
+  --yg-cream-elevated: #FFFFFF;
+  --yg-orange: #F26E35;
+  --yg-orange-hover: #e05d25;
+  --yg-lime: #C5EF54;
+  --yg-lime-hover: #b5df42;
+  --yg-gray: #7c756d;
+  --yg-gray-line: rgba(35, 33, 32, 0.1);
+  --yg-ink-line: rgba(250, 245, 238, 0.12);
 
-  --border-crisp: #DDD7C8;
-  --border-strong: #C6BFAF;
-  --text-primary: #202020;
-  --text-secondary: #68665F;
-  --text-muted: #858179;
+  /* Pastel card tokens */
+  --yg-peach: #FDE5D2;
+  --yg-peach-soft: #FFF1E6;
+  --yg-sage: #DFE8DC;
+  --yg-lilac: #E9E0F6;
+  --yg-yellow: #FDEBC8;
+  --yg-gold: #F4B942;
 
-  --school-red: #FF7139;
-  --school-red-hover: #D95727;
-  --school-red-soft: rgba(255, 113, 57, 0.14);
+  /* Semantic tokens */
+  --bg-main: #FAF5EE;
+  --bg-canvas: #FAF5EE;
+  --bg-sidebar: #232120;
+  --bg-surface: #FFFFFF;
+  --bg-surface-hover: #F5EFE6;
+  --bg-subtle: #F2EAE0;
 
+  --accent-primary: #F26E35;
+  --accent-secondary: #C5EF54;
+
+  --text-primary: #232120;
+  --text-secondary: #686159;
+  --text-muted: #968f86;
+
+  --border-subtle: rgba(35, 33, 32, 0.08);
+  --border-crisp: rgba(35, 33, 32, 0.14);
+  --border-strong: #232120;
+
+  /* Legacy aliases */
+  --school-red: #F26E35;
+  --school-red-hover: #e05d25;
+  --school-red-soft: rgba(242, 110, 53, 0.14);
   --logo-green: #C5EF54;
-  --logo-green-hover: #ADD63D;
-  --logo-green-soft: rgba(197, 239, 84, 0.22);
+  --logo-green-hover: #b5df42;
+  --logo-green-soft: rgba(197, 239, 84, 0.28);
 
-  --amber: #FF7139;
-  --amber-soft: rgba(255, 113, 57, 0.14);
-
-  --cat-fast: #FF7139;
-  --cat-think: #C5EF54;
-  --cat-write: #202020;
-  --cat-listen: #F6F3EA;
-
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --shadow-card: 0 7px 0 rgba(32,32,32,0.07);
-  --shadow-card-hover: 0 10px 0 rgba(32,32,32,0.09);
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --shadow-card: 0 8px 24px rgba(35, 33, 32, 0.05);
+  --shadow-card-hover: 0 14px 32px rgba(35, 33, 32, 0.1);
   --ease-campus: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-fast: 150ms;
   --duration-base: 220ms;

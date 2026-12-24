@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Users, BookText, Radio, ClipboardCheck, ArrowRight } from "lucide-react";
+import { Users, BookText, Radio, ClipboardCheck, ArrowRight, Layers } from "lucide-react";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { deriveClassInfo } from "@/lib/auth/student-credentials";
 import TeacherLogoutButton from "@/components/TeacherLogoutButton";
+import TeacherSessionsPanel, {
+  type StudentSessionRecord,
+} from "@/components/TeacherSessionsPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -22,14 +26,46 @@ export default async function TeacherDashboardPage() {
 
   const { data: students } = await supabase
     .from("students")
-    .select("id, class_id, total_points")
+    .select("id, class_id, class_name, gender, total_points")
     .eq("school_id", teacher.school_id);
+
+  const { data: sessionRows, error: sessionsError } = await supabase
+    .from("student_sessions")
+    .select(
+      "id, student_id, student_no, full_name, class_name, gender, login_at, logout_at"
+    )
+    .order("login_at", { ascending: false })
+    .limit(500);
+
+  const sessions: StudentSessionRecord[] = (sessionRows ?? []).map((row) => ({
+    id: row.id,
+    student_id: row.student_id,
+    student_no: row.student_no,
+    full_name: row.full_name,
+    class_name: row.class_name,
+    gender: row.gender,
+    login_at: row.login_at,
+    logout_at: row.logout_at,
+  }));
+
+  const rosterTotals = (students ?? []).reduce(
+    (acc, s) => {
+      const info = deriveClassInfo(s.class_name, s.gender);
+      if (info.className === "5A") acc.total5A += 1;
+      else if (info.className === "5B") acc.total5B += 1;
+      return acc;
+    },
+    { total5A: 0, total5B: 0 }
+  );
 
   const classStats = (classes ?? []).map((cls) => {
     const clsStudents = (students ?? []).filter((s) => s.class_id === cls.id);
     const totalPoints = clsStudents.reduce((sum, s) => sum + s.total_points, 0);
+    const info = deriveClassInfo(cls.name, clsStudents[0]?.gender);
     return {
       ...cls,
+      classCode: info.className,
+      gender: info.gender,
       studentCount: clsStudents.length,
       totalPoints,
     };
@@ -52,6 +88,13 @@ export default async function TeacherDashboardPage() {
       </header>
 
       <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
+        {/* Class Summary & Student Session Logs (Vanilla CSS) */}
+        <TeacherSessionsPanel
+          sessions={sessions}
+          roster={rosterTotals}
+          loadError={sessionsError?.message ?? null}
+        />
+
         {/* Class Summary */}
         <section className="grid sm:grid-cols-2 gap-5">
           {classStats.map((cls) => (
@@ -60,8 +103,8 @@ export default async function TeacherDashboardPage() {
               className="bg-white rounded-[18px] p-6 border border-[#DDE2D6] shadow-[var(--shadow-card)] flex items-center justify-between"
             >
               <div>
-                <span className="inline-block px-3 py-1 rounded-xl bg-[#FFFDF7] text-[#202020] font-extrabold text-sm mb-2">
-                  {cls.name} {cls.label ? `· ${cls.label}` : ""}
+                <span className="inline-block px-3 py-1 rounded-xl bg-[#F6F3EA] text-[#202020] font-extrabold text-sm mb-2">
+                  {cls.classCode} · {cls.gender} Sınıfı
                 </span>
                 <div className="text-2xl font-black text-slate-900">
                   {cls.studentCount} Öğrenci
@@ -82,7 +125,7 @@ export default async function TeacherDashboardPage() {
         </section>
 
         {/* Modules Navigation */}
-        <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <section className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <Link
             href="/ogretmen/siniflar"
             className="bg-white rounded-[18px] p-6 border border-[#C9D0F0] hover:border-[#7B61FF] shadow-[var(--shadow-card)] transition group"
@@ -110,6 +153,20 @@ export default async function TeacherDashboardPage() {
           </Link>
 
           <Link
+            href="/ogretmen/flash-kartlar"
+            className="bg-white rounded-[18px] p-6 border border-[#F2D5BE] hover:border-[#F26E35] shadow-[var(--shadow-card)] transition group"
+          >
+            <Layers className="w-8 h-8 text-[#F26E35] mb-3" />
+            <h2 className="font-extrabold text-slate-900 group-hover:text-[#F26E35]">
+              Flash Kart Yönetimi
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Deste oluştur, havuzdan kelime seç, 5A/5B sınıflarına ata ve
+              performansı takip et.
+            </p>
+          </Link>
+
+          <Link
             href="/ogretmen/etkinlikler"
             className="bg-white rounded-[18px] p-6 border border-[#C9DFD5] hover:border-[#177A53] shadow-[var(--shadow-card)] transition group"
           >
@@ -122,15 +179,18 @@ export default async function TeacherDashboardPage() {
             </p>
           </Link>
 
-          <div className="bg-white/70 rounded-[18px] p-6 border border-[#DDE2D6] opacity-75">
+          <Link
+            href="/ogretmen/etkinlikler"
+            className="bg-white rounded-[18px] p-6 border border-[#DDE2D6] hover:border-[#FF7139] shadow-[var(--shadow-card)] transition group"
+          >
             <Radio className="w-8 h-8 text-rose-500 mb-3" />
-            <h2 className="font-extrabold text-slate-900">
+            <h2 className="font-extrabold text-slate-900 group-hover:text-rose-600">
               Canlı Sınıf Yarışması
             </h2>
             <p className="text-xs text-slate-500 mt-1">
-              Faz 6&apos;da eklenecek: Katılım kodu ile gerçek zamanlı quiz.
+              Katılım kodu ve anlık takip ile sınıf içi quiz oturumu başlat.
             </p>
-          </div>
+          </Link>
         </section>
       </div>
     </main>

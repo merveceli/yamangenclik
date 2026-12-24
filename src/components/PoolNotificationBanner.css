@@ -1,0 +1,177 @@
+/* ==========================================================================
+   PoolNotificationBanner — Vanilla CSS (Yaman Gençlik Palette)
+   ========================================================================== */
+
+.pnb-wrapper {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 18px 20px 0;
+}
+
+.pnb-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 15px 18px;
+  border-radius: 16px;
+  border: 2px solid #202020;
+  background-color: #202020;
+  color: #f6f3ea;
+  box-shadow: 0 12px 26px rgba(32, 32, 32, 0.14);
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--font-sans, "DM Sans", ui-sans-serif, system-ui, sans-serif);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.pnb-card:hover {
+  transform: translateY(-2px);
+  border-color: #c5ef54;
+  box-shadow: 0 16px 32px rgba(32, 32, 32, 0.22);
+}
+
+.pnb-card:focus-visible {
+  outline: 3px solid #ff7139;
+  outline-offset: 2px;
+}
+
+.pnb-card:disabled {
+  opacity: 0.78;
+  cursor: wait;
+}
+
+.pnb-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.pnb-icon-box {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background-color: #ff7139;
+  color: #202020;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pnb-pulse {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background-color: #c5ef54;
+  border: 2px solid #202020;
+  animation: pnb-pulse-anim 1.8s ease-in-out infinite;
+}
+
+@keyframes pnb-pulse-anim {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.75;
+  }
+}
+
+.pnb-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pnb-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pnb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background-color: #c5ef54;
+  color: #202020;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pnb-count-pill {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ff7139;
+}
+
+.pnb-message {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #f6f3ea;
+}
+
+.pnb-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background-color: #c5ef54;
+  color: #202020;
+  font-size: 12.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.pnb-card:hover .pnb-cta {
+  background-color: #b5df42;
+}
+
+@media (min-width: 640px) {
+  .pnb-wrapper {
+    padding: 20px 32px 0;
+  }
+}
+
+@media (min-width: 1024px) {
+  .pnb-wrapper {
+    padding: 22px 40px 0;
+  }
+}
+
+@media (max-width: 639px) {
+  .pnb-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .pnb-message {
+    font-size: 13.5px;
+  }
+
+  .pnb-cta {
+    justify-content: center;
+    width: 100%;
+  }
+}

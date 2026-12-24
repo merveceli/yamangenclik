@@ -14,6 +14,8 @@ interface ClassItem {
 interface StudentItem {
   id: string;
   class_id: string;
+  class_name: string | null;
+  gender: string | null;
   school_number: string;
   first_name: string;
   last_name: string;
@@ -25,12 +27,13 @@ interface ParsedStudent {
   schoolNumber: string;
   firstName: string;
   lastName: string;
-  pin: string;
+  className?: string;
+  gender?: string;
 }
 
 function normalizeHeader(key: string): string {
   return key
-    .toLowerCase()
+    .toLocaleLowerCase("tr-TR")
     .replace(/ı/g, "i")
     .replace(/ğ/g, "g")
     .replace(/ü/g, "u")
@@ -38,6 +41,17 @@ function normalizeHeader(key: string): string {
     .replace(/ö/g, "o")
     .replace(/ç/g, "c")
     .replace(/[^a-z0-9]/g, "");
+}
+
+function inferClassAndGender(rawName?: string | null, rawGender?: string | null) {
+  const cleaned = (rawName ?? "").replace(/[-\s]/g, "").toLocaleUpperCase("tr-TR");
+  const className = cleaned === "5A" || cleaned === "5B" ? cleaned : rawName ?? "";
+  let gender = (rawGender ?? "").trim();
+  if (!gender) {
+    if (className === "5A") gender = "Kız";
+    else if (className === "5B") gender = "Erkek";
+  }
+  return { className, gender };
 }
 
 export default function TeacherStudentImport({
@@ -53,13 +67,13 @@ export default function TeacherStudentImport({
   const [selectedClassId, setSelectedClassId] = useState(
     initialClassId || classes[0]?.id || ""
   );
+  const [genderFilter, setGenderFilter] = useState<"Tümü" | "Kız" | "Erkek">("Tümü");
   const [students, setStudents] = useState<StudentItem[]>(initialStudents);
 
   // Single add state
   const [schoolNumber, setSchoolNumber] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-  const [pin, setPin] = useState("");
 
   // Bulk import state
   const [previewRows, setPreviewRows] = useState<ParsedStudent[]>([]);
@@ -69,9 +83,17 @@ export default function TeacherStudentImport({
   } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const visibleStudents = students.filter(
-    (s) => s.class_id === selectedClassId
-  );
+  const selectedClass = classes.find((c) => c.id === selectedClassId);
+  const selectedInfo = inferClassAndGender(selectedClass?.name);
+
+  const visibleStudents = students.filter((s) => {
+    if (s.class_id !== selectedClassId) return false;
+    if (genderFilter !== "Tümü") {
+      const info = inferClassAndGender(s.class_name ?? selectedClass?.name, s.gender);
+      return info.gender === genderFilter;
+    }
+    return true;
+  });
 
   async function refreshStudents() {
     const res = await fetch("/api/teacher/students");
@@ -92,10 +114,11 @@ export default function TeacherStudentImport({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           classId: selectedClassId,
+          className: selectedInfo.className,
+          gender: selectedInfo.gender,
           schoolNumber,
           firstName,
           lastName,
-          pin,
         }),
       });
       const data = await res.json();
@@ -106,7 +129,6 @@ export default function TeacherStudentImport({
       setSchoolNumber("");
       setFirstName("");
       setLastName("");
-      setPin("");
       setStatusMsg({ type: "ok", text: "Öğrenci kaydedildi." });
       await refreshStudents();
     } finally {
@@ -135,7 +157,8 @@ export default function TeacherStudentImport({
           let num = "";
           let fname = "";
           let lname = "";
-          let pin = "";
+          let cname = "";
+          let gdr = "";
 
           for (const [k, v] of Object.entries(row)) {
             const nk = normalizeHeader(k);
@@ -160,24 +183,29 @@ export default function TeacherStudentImport({
               nk === "lastname"
             ) {
               lname = val;
-            } else if (
-              nk === "pin" ||
-              nk === "parola" ||
-              nk.includes("dogrulama")
-            ) {
-              pin = val.replace(/\D/g, "");
+            } else if (nk.includes("sinif") || nk === "classname" || nk === "class") {
+              cname = val;
+            } else if (nk.includes("cinsiyet") || nk === "gender") {
+              gdr = val;
             }
           }
 
-          if (num && fname && lname && /^\d{4,6}$/.test(pin)) {
-            parsed.push({ schoolNumber: num, firstName: fname, lastName: lname, pin });
+          if (num && fname && lname) {
+            const info = inferClassAndGender(cname || selectedInfo.className, gdr);
+            parsed.push({
+              schoolNumber: num,
+              firstName: fname.toLocaleUpperCase("tr-TR"),
+              lastName: lname.toLocaleUpperCase("tr-TR"),
+              className: info.className,
+              gender: info.gender,
+            });
           }
         }
 
         if (parsed.length === 0) {
           setStatusMsg({
             type: "err",
-            text: "Geçerli satır bulunamadı. Sütunlar: Okul No, Ad, Soyad, PIN olmalıdır.",
+            text: "Geçerli satır bulunamadı. Sütunlar: Okul No, Ad, Soyad (isteğe bağlı: Sınıf, Cinsiyet).",
           });
           setPreviewRows([]);
           return;
@@ -225,21 +253,42 @@ export default function TeacherStudentImport({
 
   return (
     <div className="space-y-6">
-      {/* Class Tabs */}
-      <div className="flex flex-wrap gap-3">
-        {classes.map((cls) => (
-          <button
-            key={cls.id}
-            onClick={() => setSelectedClassId(cls.id)}
-            className={`px-5 py-2.5 rounded-2xl font-extrabold text-sm transition cursor-pointer ${
-              selectedClassId === cls.id
-                ? "bg-[#FFFDF7] text-white shadow-md"
-                : "bg-white text-slate-700 border border-slate-200 hover:border-[#DDD7C8]"
-            }`}
-          >
-            {cls.name} {cls.label ? `(${cls.label})` : ""}
-          </button>
-        ))}
+      {/* Class Tabs + Gender Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-3">
+          {classes.map((cls) => {
+            const info = inferClassAndGender(cls.name);
+            return (
+              <button
+                key={cls.id}
+                onClick={() => setSelectedClassId(cls.id)}
+                className={`px-5 py-2.5 rounded-2xl font-extrabold text-sm transition cursor-pointer ${
+                  selectedClassId === cls.id
+                    ? "bg-[#202020] text-[#C5EF54] shadow-md"
+                    : "bg-white text-slate-700 border border-slate-200 hover:border-[#202020]"
+                }`}
+              >
+                {info.className} · {info.gender} Sınıfı
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2">
+          {(["Tümü", "Kız", "Erkek"] as const).map((g) => (
+            <button
+              key={g}
+              onClick={() => setGenderFilter(g)}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+                genderFilter === g
+                  ? "bg-[#C5EF54] border-[#202020] text-[#202020]"
+                  : "bg-white border-slate-200 text-slate-600"
+              }`}
+            >
+              {g}
+            </button>
+          ))}
+        </div>
       </div>
 
       {statusMsg && (
@@ -269,23 +318,26 @@ export default function TeacherStudentImport({
             </h2>
           </div>
           <p className="text-xs text-slate-500 leading-relaxed">
-            Dosyanızda <strong>Okul No</strong>, <strong>Ad</strong>,{" "}
-            <strong>Soyad</strong> ve <strong>PIN</strong> sütunları bulunmalıdır.
-            PIN yalnızca sunucuda scrypt ile korunur; düz metin olarak saklanmaz.
+            Dosyanızda <strong>Okul No</strong>, <strong>Ad</strong> ve{" "}
+            <strong>Soyad</strong> sütunları zorunludur. İsteğe bağlı{" "}
+            <strong>Sınıf</strong> (5A/5B) ve <strong>Cinsiyet</strong>{" "}
+            (Kız/Erkek) sütunları yoksa seçili sınıftan otomatik atanır.
           </p>
           <a
-            href={'data:text/csv;charset=utf-8,%EF%BB%BFOkul%20No,Ad,Soyad,PIN%0A1045,Aylin,Kaya,1234'}
+            href={
+              "data:text/csv;charset=utf-8,%EF%BB%BFOkul%20No,Ad,Soyad,S%C4%B1n%C4%B1f,Cinsiyet"
+            }
             download="yaman-genclik-ogrenci-sablonu.csv"
             className="inline-flex text-xs font-extrabold text-[#202020] underline underline-offset-4"
           >
-            Örnek CSV şablonunu indir
+            Boş CSV şablonunu indir
           </a>
 
           <input
             type="file"
             accept=".xlsx,.xls,.csv"
             onChange={handleFileChange}
-            className="block w-full text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-bold file:bg-[#FFFDF7] file:text-[#202020] hover:file:bg-[#FFFDF7] cursor-pointer"
+            className="block w-full text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-bold file:bg-[#F6F3EA] file:text-[#202020] hover:file:bg-[#ECE7DA] cursor-pointer"
           />
 
           {previewRows.length > 0 && (
@@ -298,18 +350,20 @@ export default function TeacherStudentImport({
                   <thead className="bg-slate-50 text-slate-600 font-bold">
                     <tr>
                       <th className="px-3 py-2">Okul No</th>
-                      <th className="px-3 py-2">Ad</th>
-                      <th className="px-3 py-2">Soyad</th>
-                      <th className="px-3 py-2">PIN</th>
+                      <th className="px-3 py-2">Ad Soyad</th>
+                      <th className="px-3 py-2">Sınıf</th>
+                      <th className="px-3 py-2">Cinsiyet</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {previewRows.slice(0, 20).map((r, i) => (
                       <tr key={i}>
                         <td className="px-3 py-1.5 font-bold">{r.schoolNumber}</td>
-                        <td className="px-3 py-1.5">{r.firstName}</td>
-                        <td className="px-3 py-1.5">{r.lastName}</td>
-                        <td className="px-3 py-1.5">••••</td>
+                        <td className="px-3 py-1.5">
+                          {r.firstName} {r.lastName}
+                        </td>
+                        <td className="px-3 py-1.5">{r.className}</td>
+                        <td className="px-3 py-1.5">{r.gender}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -318,7 +372,7 @@ export default function TeacherStudentImport({
               <button
                 onClick={handleBulkImport}
                 disabled={busy}
-                className="w-full py-3 rounded-2xl bg-[#202020] hover:bg-[#202020] disabled:opacity-50 text-white font-extrabold text-sm transition cursor-pointer"
+                className="w-full py-3 rounded-2xl bg-[#202020] hover:bg-slate-800 disabled:opacity-50 text-white font-extrabold text-sm transition cursor-pointer"
               >
                 {busy
                   ? "Aktarılıyor..."
@@ -333,19 +387,19 @@ export default function TeacherStudentImport({
           <div className="flex items-center gap-2">
             <UserPlus className="w-5 h-5 text-emerald-600" />
             <h2 className="font-extrabold text-slate-900">
-              Tek Öğrenci Ekle
+              Tek Öğrenci Ekle ({selectedInfo.className} · {selectedInfo.gender})
             </h2>
           </div>
 
           <form onSubmit={handleSingleAdd} className="space-y-3">
-            <div className="grid sm:grid-cols-4 gap-3">
+            <div className="grid sm:grid-cols-3 gap-3">
               <input
                 type="text"
                 required
                 placeholder="Okul No"
                 value={schoolNumber}
                 onChange={(e) => setSchoolNumber(e.target.value)}
-                className="px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-[#DDD7C8] focus:outline-none text-sm font-semibold"
+                className="px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-[#202020] focus:outline-none text-sm font-semibold"
               />
               <input
                 type="text"
@@ -353,7 +407,7 @@ export default function TeacherStudentImport({
                 placeholder="Ad"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
-                className="px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-[#DDD7C8] focus:outline-none text-sm font-semibold"
+                className="px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-[#202020] focus:outline-none text-sm font-semibold"
               />
               <input
                 type="text"
@@ -361,19 +415,7 @@ export default function TeacherStudentImport({
                 placeholder="Soyad"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
-                className="px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-[#DDD7C8] focus:outline-none text-sm font-semibold"
-              />
-              <input
-                type="password"
-                required
-                inputMode="numeric"
-                minLength={4}
-                maxLength={6}
-                pattern="[0-9]{4,6}"
-                placeholder="PIN"
-                value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                className="px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-[#DDD7C8] focus:outline-none text-sm font-semibold"
+                className="px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-[#202020] focus:outline-none text-sm font-semibold"
               />
             </div>
             <button
@@ -400,6 +442,8 @@ export default function TeacherStudentImport({
               <tr>
                 <th className="px-6 py-3">Okul No</th>
                 <th className="px-6 py-3">Ad Soyad</th>
+                <th className="px-6 py-3">Sınıf</th>
+                <th className="px-6 py-3">Cinsiyet</th>
                 <th className="px-6 py-3">Puan</th>
                 <th className="px-6 py-3">Yıldız</th>
               </tr>
@@ -408,29 +452,41 @@ export default function TeacherStudentImport({
               {visibleStudents.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={4}
+                    colSpan={6}
                     className="px-6 py-8 text-center text-slate-400 font-medium"
                   >
                     Bu sınıfta henüz öğrenci yok.
                   </td>
                 </tr>
               ) : (
-                visibleStudents.map((s) => (
-                  <tr key={s.id} className="hover:bg-slate-50/70">
-                    <td className="px-6 py-3 font-extrabold text-[#202020]">
-                      {s.school_number}
-                    </td>
-                    <td className="px-6 py-3 font-bold text-slate-800">
-                      {s.first_name} {s.last_name}
-                    </td>
-                    <td className="px-6 py-3 font-semibold text-slate-600">
-                      {s.total_points}
-                    </td>
-                    <td className="px-6 py-3 font-semibold text-amber-600">
-                      {s.stars}
-                    </td>
-                  </tr>
-                ))
+                visibleStudents.map((s) => {
+                  const info = inferClassAndGender(
+                    s.class_name ?? selectedClass?.name,
+                    s.gender
+                  );
+                  return (
+                    <tr key={s.id} className="hover:bg-slate-50/70">
+                      <td className="px-6 py-3 font-extrabold text-[#202020]">
+                        {s.school_number}
+                      </td>
+                      <td className="px-6 py-3 font-bold text-slate-800">
+                        {s.first_name} {s.last_name}
+                      </td>
+                      <td className="px-6 py-3 font-extrabold text-slate-700">
+                        {info.className}
+                      </td>
+                      <td className="px-6 py-3 font-bold text-slate-600">
+                        {info.gender}
+                      </td>
+                      <td className="px-6 py-3 font-semibold text-slate-600">
+                        {s.total_points}
+                      </td>
+                      <td className="px-6 py-3 font-semibold text-amber-600">
+                        {s.stars}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

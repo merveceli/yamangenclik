@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Volume2, CheckCircle2, Trophy, ArrowLeft } from "lucide-react";
+import AddToNotebookButton from "@/components/AddToNotebookButton";
 
 export interface ActivityQuestionItem {
   id: string;
@@ -157,6 +158,14 @@ export default function StudentActivityRunner({
               className="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 focus:border-[#DDD7C8] focus:outline-none font-bold text-sm"
             />
           )}
+
+          <div className="pt-1">
+            <AddToNotebookButton
+              word={q.prompt}
+              unit={title}
+              compact
+            />
+          </div>
         </div>
       ))}
 

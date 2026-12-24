@@ -1,5 +1,7 @@
 "use client";
 
+import { getTtsRateFromPreferences } from "@/lib/preferences";
+
 const MAX_PRELOADED_AUDIO = 100;
 const audioCache = new Map<string, HTMLAudioElement>();
 
@@ -76,7 +78,7 @@ function speakWithWebSpeech(text: string): void {
 
   const utterance = new SpeechSynthesisUtterance(cleanText);
   utterance.lang = "en-US";
-  utterance.rate = 0.95;
+  utterance.rate = getTtsRateFromPreferences();
 
   const voice = cachedEnglishVoice ?? resolveEnglishVoice();
   if (voice) {

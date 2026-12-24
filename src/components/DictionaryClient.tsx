@@ -1,20 +1,136 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BookOpen, Search, Volume2, Sparkles } from "lucide-react";
+import { BookOpen, Search, Volume2, Sparkles, Layers } from "lucide-react";
 import {
   curriculumData,
   MEB_THEMES,
   THEME_LABELS_TR,
 } from "@/data/curriculum";
 import { useLearningEngine } from "@/hooks/useLearningEngine";
+import AddToNotebookButton from "@/components/AddToNotebookButton";
+import "./SharedVocabularyPool.css";
 
-export default function DictionaryClient() {
+export interface SharedPoolWord {
+  id: string;
+  unit_id: string | null;
+  unit_title: string | null;
+  english: string;
+  turkish: string;
+  phonetic: string | null;
+  example_sentence: string | null;
+  example_sentence_tr: string | null;
+  memory_tip: string | null;
+  audio_url: string | null;
+  difficulty: number;
+  created_at: string;
+}
+
+function getIstanbulDateKey(isoOrDate: string | Date): string {
+  const date = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Istanbul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+function formatDateTr(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("tr-TR", {
+    timeZone: "Europe/Istanbul",
+    day: "numeric",
+    month: "long",
+  }).format(date);
+}
+
+export default function DictionaryClient({
+  initialPoolWords = [],
+  poolLoadError = null,
+  initialTab = "pool",
+  initialNewOnly = false,
+  initialFocusIds = [],
+}: {
+  initialPoolWords?: SharedPoolWord[];
+  poolLoadError?: string | null;
+  initialTab?: "pool" | "curriculum";
+  initialNewOnly?: boolean;
+  initialFocusIds?: string[];
+}) {
   const { speak } = useLearningEngine();
+  const [activeTab, setActiveTab] = useState<"pool" | "curriculum">(initialTab);
   const [selectedTheme, setSelectedTheme] = useState<string>("all");
+  const [selectedUnit, setSelectedUnit] = useState<string>("all");
+  const [showNewOnly, setShowNewOnly] = useState<boolean>(initialNewOnly);
+  const [focusIds, setFocusIds] = useState<string[]>(initialFocusIds);
   const [query, setQuery] = useState("");
 
-  const filtered = useMemo(() => {
+  const todayKey = useMemo(() => getIstanbulDateKey(new Date()), []);
+  const focusIdSet = useMemo(() => new Set(focusIds), [focusIds]);
+
+  const todayPoolCount = useMemo(
+    () =>
+      initialPoolWords.filter(
+        (w) => getIstanbulDateKey(w.created_at) === todayKey
+      ).length,
+    [initialPoolWords, todayKey]
+  );
+
+  const poolUnits = useMemo(() => {
+    const set = new Set<string>();
+    for (const w of initialPoolWords) {
+      const label = (w.unit_title ?? "").trim();
+      if (label) set.add(label);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "tr"));
+  }, [initialPoolWords]);
+
+  function isNewWord(w: SharedPoolWord): boolean {
+    if (focusIdSet.size > 0 && focusIdSet.has(w.id)) return true;
+    return getIstanbulDateKey(w.created_at) === todayKey;
+  }
+
+  function playPoolWord(word: SharedPoolWord, rate: number) {
+    if (word.audio_url && rate === 1) {
+      const audio = new Audio(word.audio_url);
+      audio.play().catch(() => {
+        speak(word.english, rate);
+      });
+      return;
+    }
+    speak(word.english, rate);
+  }
+
+  const filteredPool = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase("tr-TR");
+    return initialPoolWords.filter((item) => {
+      if (showNewOnly) {
+        const matchesFocus =
+          focusIdSet.size > 0
+            ? focusIdSet.has(item.id)
+            : getIstanbulDateKey(item.created_at) === todayKey;
+        if (!matchesFocus) return false;
+      }
+      if (
+        selectedUnit !== "all" &&
+        (item.unit_title ?? "").trim() !== selectedUnit
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.english.toLocaleLowerCase("tr-TR").includes(q) ||
+        item.turkish.toLocaleLowerCase("tr-TR").includes(q) ||
+        (item.phonetic ?? "").toLocaleLowerCase("tr-TR").includes(q) ||
+        (item.unit_title ?? "").toLocaleLowerCase("tr-TR").includes(q)
+      );
+    });
+  }, [initialPoolWords, query, selectedUnit, showNewOnly, focusIdSet, todayKey]);
+
+  const filteredCurriculum = useMemo(() => {
     const q = query.trim().toLowerCase();
     return curriculumData.filter((item) => {
       if (selectedTheme !== "all" && item.theme !== selectedTheme) {
@@ -31,163 +147,399 @@ export default function DictionaryClient() {
   }, [query, selectedTheme]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-[#FFFDF7] px-3 py-1 text-[11px] font-black uppercase tracking-wide text-[#202020]">
-            Sabit Müfredat Havuzu • MEB 5. Sınıf
-          </div>
-          <h1 className="flex items-center gap-2 text-2xl font-black text-slate-900">
-            <BookOpen className="h-6 w-6 text-[#202020]" />
-            İngilizce Kütüphane
+    <div className="svp-page">
+      <header className="svp-header">
+        <div className="svp-header-text">
+          <span className="svp-eyebrow">
+            <Sparkles size={12} />
+            5A &amp; 5B Ortak Öğrenme Havuzu
+          </span>
+          <h1 className="svp-title">
+            <BookOpen size={26} />
+            Ortak Kelime Havuzu &amp; Sözlük
           </h1>
-          <p className="text-sm font-semibold text-slate-500">
-            Tüm ünitelerin sabit müfredat kelimeleri, okunuşları ve sesli
-            telaffuzları.
+          <p className="svp-subtitle">
+            Hasan Hoca&apos;nın eklediği tüm yeni kelimeler anında burada yayınlanır.
+            Dinle, tekrar et ve zorlandığın kelimeleri kişisel defterine ekle.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 self-start rounded-2xl bg-[#FFFDF7] px-3.5 py-2 text-xs font-black text-[#202020]">
-          <Sparkles className="h-4 w-4" />
-          {filtered.length} / {curriculumData.length} Kelime
+
+        <span className="svp-counter-pill">
+          <Sparkles size={14} />
+          {activeTab === "pool"
+            ? `${filteredPool.length} / ${initialPoolWords.length} Havuz Kelimesi`
+            : `${filteredCurriculum.length} / ${curriculumData.length} Müfredat`}
         </span>
+      </header>
+
+      {/* Tabs */}
+      <div className="svp-tabs" role="tablist" aria-label="Kelime kaynağı">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "pool"}
+          className={`svp-tab ${activeTab === "pool" ? "svp-tab--active" : ""}`}
+          onClick={() => setActiveTab("pool")}
+        >
+          <Sparkles size={15} />
+          Ortak Kelime Havuzu
+          <span className="svp-tab-badge">{initialPoolWords.length}</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "curriculum"}
+          className={`svp-tab ${
+            activeTab === "curriculum" ? "svp-tab--active" : ""
+          }`}
+          onClick={() => setActiveTab("curriculum")}
+        >
+          <Layers size={15} />
+          Sabit Müfredat Sözlüğü ({curriculumData.length})
+        </button>
       </div>
 
-      {/* Arama ve Ünite Filtresi */}
-      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="İngilizce veya Türkçe kelime ara... (ör. library, kütüphane)"
-            className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-4 text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-[#DDD7C8] focus:outline-none"
-          />
+      {poolLoadError && activeTab === "pool" && (
+        <div className="svp-notice" role="alert">
+          Ortak kelime havuzu yüklenemedi: {poolLoadError}
         </div>
+      )}
 
-        <div className="flex flex-wrap gap-2">
+      {activeTab === "pool" && showNewOnly && (
+        <div className="svp-highlight-bar">
+          <span className="svp-highlight-text">
+            <Sparkles size={15} />
+            {focusIdSet.size > 0
+              ? `Bildirimden gelen yeni eklenen ${filteredPool.length} kelime gösteriliyor.`
+              : `Bugün eklenen ${filteredPool.length} yeni kelime gösteriliyor.`}
+          </span>
           <button
             type="button"
-            onClick={() => setSelectedTheme("all")}
-            className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-              selectedTheme === "all"
-                ? "bg-[#FFFDF7] text-white shadow-sm"
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-            }`}
+            className="svp-clear-btn"
+            onClick={() => {
+              setShowNewOnly(false);
+              setFocusIds([]);
+            }}
           >
-            Tüm Üniteler
+            Tüm havuzu göster ({initialPoolWords.length})
           </button>
-          {MEB_THEMES.map((theme) => (
+        </div>
+      )}
+
+      {/* Search & Filter Toolbar */}
+      <div className="svp-toolbar">
+        <div className="svp-search-row">
+          <div className="svp-search-wrap">
+            <Search size={16} className="svp-search-icon" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="İngilizce veya Türkçe kelime ara... (ör. library, kütüphane)"
+              className="svp-search-input"
+            />
+          </div>
+          {activeTab === "pool" && todayPoolCount > 0 && !showNewOnly && (
             <button
-              key={theme}
               type="button"
-              onClick={() => setSelectedTheme(theme)}
-              className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                selectedTheme === theme
-                  ? "bg-[#FFFDF7] text-white shadow-sm"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              className="svp-chip"
+              onClick={() => setShowNewOnly(true)}
+            >
+              Bugün eklenenler ({todayPoolCount})
+            </button>
+          )}
+        </div>
+
+        {activeTab === "pool" ? (
+          <div className="svp-chips">
+            <button
+              type="button"
+              onClick={() => setSelectedUnit("all")}
+              className={`svp-chip ${
+                selectedUnit === "all" ? "svp-chip--active" : ""
               }`}
             >
-              {THEME_LABELS_TR[theme]}
+              Tüm Üniteler
             </button>
-          ))}
-        </div>
+            {poolUnits.map((unit) => (
+              <button
+                key={unit}
+                type="button"
+                onClick={() => setSelectedUnit(unit)}
+                className={`svp-chip ${
+                  selectedUnit === unit ? "svp-chip--active" : ""
+                }`}
+              >
+                {unit}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="svp-chips">
+            <button
+              type="button"
+              onClick={() => setSelectedTheme("all")}
+              className={`svp-chip ${
+                selectedTheme === "all" ? "svp-chip--active" : ""
+              }`}
+            >
+              Tüm Üniteler
+            </button>
+            {MEB_THEMES.map((theme) => (
+              <button
+                key={theme}
+                type="button"
+                onClick={() => setSelectedTheme(theme)}
+                className={`svp-chip ${
+                  selectedTheme === theme ? "svp-chip--active" : ""
+                }`}
+              >
+                {THEME_LABELS_TR[theme]}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Kelime Kartları */}
-      {filtered.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm font-semibold text-slate-500">
-          Aradığın kelime bulunamadı. Farklı bir kelime veya ünite deneyebilirsin.
-        </div>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {filtered.map((item) => {
-            const fullSentence = item.contextSentence.replace(
-              /_{3,}/g,
-              item.word
-            );
-            return (
-              <div
-                key={item.id}
-                className="flex flex-col justify-between gap-3 rounded-3xl border border-[#DDD7C8] bg-white p-5 shadow-sm transition hover:border-[#DDD7C8]"
+      {/* POOL CONTENT */}
+      {activeTab === "pool" &&
+        (filteredPool.length === 0 ? (
+          <div className="svp-empty">
+            <h2 className="svp-empty-title">
+              {showNewOnly
+                ? "Bu filtrede yeni kelime bulunamadı"
+                : initialPoolWords.length === 0
+                ? "Ortak kelime havuzuna henüz kelime eklenmedi"
+                : "Aramana uygun kelime bulunamadı"}
+            </h2>
+            <p className="svp-empty-text">
+              {showNewOnly
+                ? "Tüm ortak havuz kelimelerini görüntüleyerek çalışmaya devam edebilirsin."
+                : initialPoolWords.length === 0
+                ? "Hasan Hoca ortak kelime havuzuna yeni kelimeler eklediğinde burada anında görünecektir."
+                : "Farklı bir arama kelimesi veya ünite seçmeyi dene."}
+            </p>
+            {showNewOnly && (
+              <button
+                type="button"
+                className="svp-clear-btn"
+                onClick={() => {
+                  setShowNewOnly(false);
+                  setFocusIds([]);
+                }}
               >
-                <div className="space-y-2.5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <span className="inline-block rounded-lg bg-[#FFFDF7] px-2.5 py-0.5 text-[11px] font-black text-[#202020]">
-                        {THEME_LABELS_TR[item.theme]}
-                      </span>
-                      <h2 className="mt-1.5 text-xl font-black text-slate-900">
-                        {item.word}
-                      </h2>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs font-bold">
-                        <span className="rounded-md bg-amber-50 px-2 py-0.5 text-amber-800">
-                          Okunuş: {item.turkishPronunciation}
-                        </span>
-                        <span className="text-slate-400">{item.phonetic}</span>
+                Tüm Havuzu Göster
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="svp-grid">
+            {filteredPool.map((item) => {
+              const highlighted = isNewWord(item);
+              return (
+                <article
+                  key={item.id}
+                  className={`svp-card ${highlighted ? "svp-card--new" : ""}`}
+                >
+                  <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                    <div className="svp-card-top">
+                      <div>
+                        <div className="svp-card-meta">
+                          <span className="svp-unit-tag">
+                            {item.unit_title || "Genel Havuz"}
+                          </span>
+                          {highlighted && (
+                            <span className="svp-new-tag">
+                              <Sparkles size={10} />
+                              Yeni
+                            </span>
+                          )}
+                        </div>
+                        <h2 className="svp-word">{item.english}</h2>
+                        {item.phonetic && (
+                          <div className="svp-phonetic-row">
+                            <span className="svp-phonetic">
+                              Okunuş: {item.phonetic}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="svp-audio-actions">
+                        <button
+                          type="button"
+                          onClick={() => playPoolWord(item, 1)}
+                          title="Normal hızda dinle"
+                          className="svp-listen-btn"
+                        >
+                          <Volume2 size={15} />
+                          Dinle
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => playPoolWord(item, 0.72)}
+                          title="Yavaş dinle"
+                          className="svp-slow-btn"
+                        >
+                          0.75x
+                        </button>
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => speak(item.word, 1)}
-                        title="Normal hızda dinle"
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#FFFDF7] px-3 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-[#FFFDF7]"
-                      >
-                        <Volume2 className="h-4 w-4" />
-                        Dinle
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => speak(item.word, 0.72)}
-                        title="Yavaş dinle"
-                        className="inline-flex cursor-pointer items-center rounded-xl bg-[#FFFDF7] px-2.5 py-2 text-xs font-extrabold text-[#202020] hover:bg-[#FFFDF7]"
-                      >
-                        0.75x
-                      </button>
+                    <div className="svp-meaning-box">
+                      <div className="svp-meaning-label">Türkçe Anlamı</div>
+                      <div className="svp-meaning-value">{item.turkish}</div>
                     </div>
+
+                    {item.example_sentence && (
+                      <div className="svp-example-box">
+                        <div>
+                          <p className="svp-example-text">
+                            &ldquo;{item.example_sentence}&rdquo;
+                          </p>
+                          {item.example_sentence_tr && (
+                            <p className="svp-example-tr">
+                              {item.example_sentence_tr}
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => speak(item.example_sentence || "", 0.95)}
+                          title="Örnek cümleyi dinle"
+                          className="svp-mini-audio"
+                        >
+                          <Volume2 size={15} />
+                        </button>
+                      </div>
+                    )}
+
+                    {item.memory_tip && (
+                      <p className="svp-tip">💡 {item.memory_tip}</p>
+                    )}
                   </div>
 
-                  <div className="rounded-2xl bg-emerald-50 px-3.5 py-2.5">
-                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">
-                      Türkçe Anlamı
-                    </div>
-                    <div className="text-base font-black text-emerald-950">
-                      {item.turkishMeaning}
-                    </div>
+                  <div className="svp-card-footer">
+                    <span className="svp-date">
+                      {formatDateTr(item.created_at)}
+                    </span>
+                    <AddToNotebookButton
+                      word={item.english}
+                      meaning={item.turkish}
+                      unit={item.unit_title || "Ortak Havuz"}
+                      example={item.example_sentence}
+                      compact
+                      label="Defterime Ekle"
+                    />
                   </div>
+                </article>
+              );
+            })}
+          </div>
+        ))}
 
-                  <p className="text-xs font-semibold text-slate-600">
-                    <span className="font-extrabold text-slate-800">
-                      İngilizce Açıklama:
-                    </span>{" "}
-                    {item.englishDefinition}
-                  </p>
+      {/* CURRICULUM CONTENT */}
+      {activeTab === "curriculum" &&
+        (filteredCurriculum.length === 0 ? (
+          <div className="svp-empty">
+            <h2 className="svp-empty-title">Aradığın kelime bulunamadı</h2>
+            <p className="svp-empty-text">
+              Farklı bir kelime veya ünite deneyebilirsin.
+            </p>
+          </div>
+        ) : (
+          <div className="svp-grid">
+            {filteredCurriculum.map((item) => {
+              const fullSentence = item.contextSentence.replace(
+                /_{3,}/g,
+                item.word
+              );
+              return (
+                <article key={item.id} className="svp-card">
+                  <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                    <div className="svp-card-top">
+                      <div>
+                        <div className="svp-card-meta">
+                          <span className="svp-unit-tag">
+                            {THEME_LABELS_TR[item.theme]}
+                          </span>
+                        </div>
+                        <h2 className="svp-word">{item.word}</h2>
+                        <div className="svp-phonetic-row">
+                          <span className="svp-phonetic">
+                            Okunuş: {item.turkishPronunciation}
+                          </span>
+                          <span style={{ fontSize: "12px", color: "#929292", fontWeight: 700 }}>
+                            {item.phonetic}
+                          </span>
+                        </div>
+                      </div>
 
-                  <div className="flex items-center justify-between gap-2 rounded-2xl bg-slate-50 px-3.5 py-2.5">
-                    <p className="text-xs font-bold text-slate-700">
-                      &ldquo;{fullSentence}&rdquo;
+                      <div className="svp-audio-actions">
+                        <button
+                          type="button"
+                          onClick={() => speak(item.word, 1)}
+                          title="Normal hızda dinle"
+                          className="svp-listen-btn"
+                        >
+                          <Volume2 size={15} />
+                          Dinle
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => speak(item.word, 0.72)}
+                          title="Yavaş dinle"
+                          className="svp-slow-btn"
+                        >
+                          0.75x
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="svp-meaning-box">
+                      <div className="svp-meaning-label">Türkçe Anlamı</div>
+                      <div className="svp-meaning-value">
+                        {item.turkishMeaning}
+                      </div>
+                    </div>
+
+                    <p className="svp-tip">
+                      <strong>İngilizce Açıklama:</strong>{" "}
+                      {item.englishDefinition}
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => speak(fullSentence, 0.95)}
-                      title="Örnek cümleyi dinle"
-                      className="shrink-0 cursor-pointer rounded-lg bg-white p-1.5 text-slate-600 shadow-sm hover:text-[#202020]"
-                    >
-                      <Volume2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
 
-                <p className="text-[11px] font-semibold text-[#202020]">
-                  💡 {item.grammarNote}
-                </p>
-              </div>
-            );
-          })}
-        </div>
-      )}
+                    <div className="svp-example-box">
+                      <p className="svp-example-text">&ldquo;{fullSentence}&rdquo;</p>
+                      <button
+                        type="button"
+                        onClick={() => speak(fullSentence, 0.95)}
+                        title="Örnek cümleyi dinle"
+                        className="svp-mini-audio"
+                      >
+                        <Volume2 size={15} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="svp-card-footer">
+                    <p className="svp-tip" style={{ margin: 0 }}>
+                      💡 {item.grammarNote}
+                    </p>
+                    <AddToNotebookButton
+                      word={item.word}
+                      meaning={item.turkishMeaning}
+                      unit={THEME_LABELS_TR[item.theme]}
+                      example={fullSentence}
+                      compact
+                      label="Defterime Ekle"
+                    />
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ))}
     </div>
   );
 }

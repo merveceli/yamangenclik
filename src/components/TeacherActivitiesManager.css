@@ -1,0 +1,638 @@
+/* ==========================================================================
+   TeacherActivitiesManager — Vanilla CSS (Yaman Gençlik Palette)
+   ========================================================================== */
+
+.tam-root {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  font-family: var(--font-sans, "DM Sans", ui-sans-serif, system-ui, sans-serif);
+  color: #202020;
+}
+
+/* Status Banner */
+.tam-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.tam-toast--ok {
+  background-color: #ecfdf5;
+  border: 1.5px solid #16a34a;
+  color: #166534;
+}
+
+.tam-toast--err {
+  background-color: rgba(255, 113, 57, 0.14);
+  border: 1.5px solid #ff7139;
+  color: #7c2d12;
+}
+
+/* Main Card */
+.tam-card {
+  background-color: #fcfbf7;
+  border: 1.5px solid rgba(32, 32, 32, 0.16);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 10px 26px rgba(32, 32, 32, 0.05);
+}
+
+.tam-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.tam-card-title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-display, "Bricolage Grotesque", ui-sans-serif, sans-serif);
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #202020;
+}
+
+.tam-pool-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background-color: #f6f3ea;
+  border: 1px solid #d5cebd;
+  font-size: 12px;
+  font-weight: 800;
+  color: #4a4943;
+}
+
+.tam-pool-badge--warn {
+  background-color: rgba(255, 113, 57, 0.14);
+  border-color: #ff7139;
+  color: #7c2d12;
+}
+
+/* Form Sections */
+.tam-step-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.tam-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tam-label {
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #5c5c5c;
+}
+
+.tam-row-2 {
+  display: grid;
+  grid-template-columns: 1.25fr 0.75fr;
+  gap: 16px;
+}
+
+.tam-row-3 {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 0.7fr;
+  gap: 14px;
+}
+
+.tam-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 13px;
+  border-radius: 11px;
+  border: 1.5px solid #cfc8b6;
+  background-color: #ffffff;
+  color: #202020;
+  font-size: 14px;
+  font-weight: 700;
+  font-family: inherit;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease;
+}
+
+.tam-input:focus {
+  outline: none;
+  border-color: #202020;
+}
+
+.tam-textarea {
+  width: 100%;
+  padding: 10px 13px;
+  border-radius: 11px;
+  border: 1.5px solid #cfc8b6;
+  background-color: #ffffff;
+  color: #202020;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-family: inherit;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.tam-textarea:focus {
+  outline: none;
+  border-color: #202020;
+}
+
+/* 1-Click Option Chips */
+.tam-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tam-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 15px;
+  border-radius: 11px;
+  border: 1.5px solid #cfc8b6;
+  background-color: #ffffff;
+  color: #202020;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.tam-chip:hover {
+  border-color: #202020;
+  transform: translateY(-1px);
+}
+
+.tam-chip--active {
+  background-color: #202020;
+  border-color: #202020;
+  color: #c5ef54;
+}
+
+.tam-chip--class-active {
+  background-color: #c5ef54;
+  border-color: #202020;
+  color: #202020;
+}
+
+.tam-chip--sm {
+  padding: 7px 12px;
+  font-size: 12px;
+  border-radius: 9px;
+}
+
+.tam-date-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tam-date-wrap .tam-input {
+  width: 190px;
+}
+
+/* Collapsible Advanced Drawer */
+.tam-advanced-toggle {
+  appearance: none;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px dashed #b9b19d;
+  background-color: transparent;
+  color: #5c5c5c;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tam-advanced-toggle:hover {
+  color: #202020;
+  border-color: #202020;
+}
+
+.tam-advanced-box {
+  padding: 16px;
+  border-radius: 14px;
+  background-color: #f6f3ea;
+  border: 1px solid #ddd7c8;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Action Row */
+.tam-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.tam-btn-primary {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 24px;
+  border-radius: 12px;
+  border: 2px solid #202020;
+  background-color: #c5ef54;
+  color: #202020;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.tam-btn-primary:hover:not(:disabled) {
+  background-color: #b5df42;
+  transform: translateY(-1px);
+}
+
+.tam-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tam-btn-secondary {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: 1.5px solid #202020;
+  background-color: #ffffff;
+  color: #202020;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tam-btn-secondary:hover:not(:disabled) {
+  background-color: #f6f3ea;
+}
+
+.tam-btn-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tam-btn-icon {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid #cfc8b6;
+  background-color: #ffffff;
+  color: #202020;
+  cursor: pointer;
+}
+
+.tam-btn-icon:hover {
+  border-color: #202020;
+  background-color: #f6f3ea;
+}
+
+.tam-btn-icon--danger {
+  color: #c2410c;
+}
+
+.tam-btn-icon--danger:hover {
+  border-color: #ff7139;
+  background-color: rgba(255, 113, 57, 0.12);
+}
+
+/* Homework List & Tracking */
+.tam-list-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.tam-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tam-item {
+  background-color: #ffffff;
+  border: 1.5px solid #ddd7c8;
+  border-radius: 16px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition: border-color 0.15s ease;
+}
+
+.tam-item:hover {
+  border-color: #202020;
+}
+
+.tam-item-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.tam-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 240px;
+  flex: 1;
+}
+
+.tam-item-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tam-item-title {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 900;
+  color: #202020;
+}
+
+.tam-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.tam-pill--pub {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.tam-pill--draft {
+  background-color: #f6f3ea;
+  color: #5c5c5c;
+  border: 1px solid #cfc8b6;
+}
+
+.tam-pill--type {
+  background-color: #202020;
+  color: #c5ef54;
+}
+
+.tam-item-meta {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #5c5c5c;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.tam-item-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tam-track-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1.5px solid #202020;
+  background-color: #f6f3ea;
+  color: #202020;
+  font-size: 12.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.tam-track-btn:hover {
+  background-color: #c5ef54;
+}
+
+.tam-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.tam-progress-track {
+  flex: 1;
+  height: 9px;
+  border-radius: 999px;
+  background-color: #ece7da;
+  overflow: hidden;
+}
+
+.tam-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background-color: #16a34a;
+  transition: width 0.25s ease;
+}
+
+.tam-progress-text {
+  font-size: 12px;
+  font-weight: 900;
+  color: #202020;
+  white-space: nowrap;
+}
+
+/* Done / Not Done Split Grid */
+.tam-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #ece7da;
+}
+
+.tam-col {
+  border-radius: 13px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tam-col--done {
+  background-color: #f0fdf4;
+  border: 1px solid #bbf7d0;
+}
+
+.tam-col--pending {
+  background-color: #fff7ed;
+  border: 1px solid #fed7aa;
+}
+
+.tam-col-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.tam-col-title--done {
+  color: #166534;
+}
+
+.tam-col-title--pending {
+  color: #9a3412;
+}
+
+.tam-student-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.tam-student-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background-color: #ffffff;
+  border: 1px solid rgba(32, 32, 32, 0.08);
+  font-size: 12.5px;
+}
+
+.tam-student-name {
+  font-weight: 800;
+  color: #202020;
+}
+
+.tam-student-meta {
+  font-size: 11px;
+  font-weight: 700;
+  color: #78716c;
+}
+
+.tam-score-badge {
+  font-size: 12px;
+  font-weight: 900;
+  padding: 3px 8px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+
+.tam-score-badge--high {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.tam-score-badge--low {
+  background-color: rgba(255, 113, 57, 0.16);
+  color: #9a3412;
+}
+
+.tam-empty-mini {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #78716c;
+  padding: 6px 0;
+}
+
+.tam-empty-box {
+  padding: 36px 20px;
+  border-radius: 16px;
+  border: 2px dashed #d5cebd;
+  background-color: #f6f3ea;
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #5c5c5c;
+}
+
+/* Inline Edit Box */
+.tam-edit-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tam-edit-row {
+  display: grid;
+  grid-template-columns: 1fr 200px;
+  gap: 10px;
+}
+
+.tam-word-preview-table {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.tam-word-preview-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (max-width: 820px) {
+  .tam-row-2,
+  .tam-row-3,
+  .tam-split,
+  .tam-edit-row {
+    grid-template-columns: 1fr;
+  }
+
+  .tam-date-wrap .tam-input {
+    width: 100%;
+  }
+}

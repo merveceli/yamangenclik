@@ -48,6 +48,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const MAX_BYTES = 10 * 1024 * 1024;
+  if (file.size > MAX_BYTES) {
+    return NextResponse.json(
+      { error: "Dosya boyutu en fazla 10 MB olabilir." },
+      { status: 400 }
+    );
+  }
+
   const mimeType = file.type || "application/octet-stream";
   const fileName = file.name.toLowerCase();
 
@@ -100,34 +108,53 @@ Sadece geçerli bir JSON dizisi döndür. Her eleman şu alanlara sahip olsun:
 - "example_sentence": Kısa bir 5. sınıf İngilizce örnek cümle
 - "memory_tip": Kısa bir Türkçe hatırlatma ipucu`;
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              {
-                inlineData: {
-                  mimeType: resolvedMime,
-                  data: base64Data,
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25000);
+
+  let res: Response;
+  try {
+    res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: prompt },
+                {
+                  inlineData: {
+                    mimeType: resolvedMime,
+                    data: base64Data,
+                  },
                 },
-              },
-            ],
+              ],
+            },
+          ],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.2,
           },
-        ],
-        generationConfig: {
-          responseMimeType: "application/json",
-          temperature: 0.2,
-        },
-      }),
-    }
-  );
+        }),
+      }
+    );
+  } catch (err) {
+    const isTimeout = err instanceof Error && err.name === "AbortError";
+    return NextResponse.json(
+      {
+        error: isTimeout
+          ? "AI dosya okuma zaman aşımına uğradı (25 sn). Daha küçük veya net bir dosya deneyin."
+          : "AI servisine ulaşılamadı. Bağlantınızı ve GEMINI_API_KEY ayarını kontrol edin.",
+      },
+      { status: isTimeout ? 504 : 502 }
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
 
   if (!res.ok) {
     const errText = await res.text();

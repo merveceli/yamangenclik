@@ -1,13 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { hashStudentPin, validateStudentPin } from "@/lib/auth/student-credentials";
+import {
+  deriveClassInfo,
+  hashStudentPin,
+  validateStudentPin,
+} from "@/lib/auth/student-credentials";
 
 interface ImportRow {
   schoolNumber: string;
   firstName: string;
   lastName: string;
-  pin: string;
+  className?: string;
+  gender?: string;
+  pin?: string;
 }
 
 export async function POST(request: NextRequest) {
@@ -38,7 +44,7 @@ export async function POST(request: NextRequest) {
   // Verify class belongs to teacher's school
   const { data: cls } = await supabase
     .from("classes")
-    .select("id, school_id")
+    .select("id, school_id, name")
     .eq("id", classId)
     .eq("school_id", teacher.school_id)
     .single();
@@ -53,26 +59,39 @@ export async function POST(request: NextRequest) {
   const cleaned = rows
     .map((r) => {
       const schoolNumber = String(r.schoolNumber ?? "").trim();
-      const firstName = String(r.firstName ?? "").trim();
-      const lastName = String(r.lastName ?? "").trim();
+      const firstName = String(r.firstName ?? "")
+        .trim()
+        .toLocaleUpperCase("tr-TR");
+      const lastName = String(r.lastName ?? "")
+        .trim()
+        .toLocaleUpperCase("tr-TR");
       const pin = String(r.pin ?? "").trim();
-      if (
-        !schoolNumber ||
-        !firstName ||
-        !lastName ||
-        !validateStudentPin(pin)
-      ) {
+
+      if (!schoolNumber || !firstName || !lastName) {
         return null;
       }
-      return {
+
+      const { className, gender } = deriveClassInfo(
+        r.className ?? cls.name,
+        r.gender
+      );
+
+      const entry: Record<string, unknown> = {
         school_id: teacher.school_id,
         class_id: classId,
+        class_name: className,
+        gender,
         school_number: schoolNumber,
         first_name: firstName,
         last_name: lastName,
-        login_pin_hash: hashStudentPin(pin),
         is_active: true,
       };
+
+      if (pin && validateStudentPin(pin)) {
+        entry.login_pin_hash = hashStudentPin(pin);
+      }
+
+      return entry;
     })
     .filter((row): row is NonNullable<typeof row> => row !== null);
 

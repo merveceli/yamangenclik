@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { redirect } from "next/navigation";
 import { BookOpen, CheckCircle2, Gamepad2, AlertTriangle } from "lucide-react";
 import { getStudentSession } from "@/lib/auth/student-session";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
@@ -7,49 +7,7 @@ import MascotWardrobeClient from "@/components/MascotWardrobeClient";
 export default async function StudentProgressPage() {
   const session = await getStudentSession();
   if (!session) {
-    return (
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900">İlerlemem</h1>
-          <p className="text-sm text-slate-500 font-semibold">
-            Misafir modunda örnek ilerleme özeti gösteriliyor.
-          </p>
-        </div>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white rounded-3xl p-5 border border-[#DDD7C8] shadow-sm">
-            <BookOpen className="w-6 h-6 text-[#202020] mb-2" />
-            <div className="text-2xl font-black text-slate-900">12</div>
-            <div className="text-xs font-bold text-slate-500">Öğrenilen Kelime</div>
-          </div>
-          <div className="bg-white rounded-3xl p-5 border border-[#DDD7C8] shadow-sm">
-            <CheckCircle2 className="w-6 h-6 text-emerald-600 mb-2" />
-            <div className="text-2xl font-black text-slate-900">%85</div>
-            <div className="text-xs font-bold text-slate-500">Doğruluk Oranı</div>
-          </div>
-          <div className="bg-white rounded-3xl p-5 border border-[#DDD7C8] shadow-sm">
-            <Gamepad2 className="w-6 h-6 text-[#202020] mb-2" />
-            <div className="text-2xl font-black text-slate-900">5</div>
-            <div className="text-xs font-bold text-slate-500">Tamamlanan Oyun</div>
-          </div>
-          <div className="bg-white rounded-3xl p-5 border border-[#DDD7C8] shadow-sm">
-            <AlertTriangle className="w-6 h-6 text-amber-500 mb-2" />
-            <div className="text-2xl font-black text-slate-900">⭐ 14</div>
-            <div className="text-xs font-bold text-slate-500">Kazanılan Yıldız</div>
-          </div>
-        </div>
-        <div className="bg-white rounded-3xl p-6 border border-[#DDD7C8] shadow-sm flex flex-wrap items-center justify-between gap-4">
-          <p className="text-sm font-bold text-slate-600">
-            Kelime tekrarlarını görmek ve puan kazanmak için oyunlara hemen başlayabilirsin!
-          </p>
-          <Link
-            href="/oyunlar"
-            className="rounded-2xl bg-[#FFFDF7] px-5 py-2.5 text-sm font-extrabold text-white hover:bg-[#FFFDF7]"
-          >
-            Oyunlara Başla
-          </Link>
-        </div>
-      </div>
-    );
+    redirect("/");
   }
 
   const admin = createSupabaseAdminClient();

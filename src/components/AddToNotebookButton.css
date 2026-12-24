@@ -1,0 +1,103 @@
+/* ==========================================================================
+   AddToNotebookButton — Vanilla CSS (Yaman Gençlik Palette)
+   ========================================================================== */
+
+.atn-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1.5px solid #ff7139;
+  background-color: rgba(255, 113, 57, 0.1);
+  color: #b9380b;
+  font-family: var(--font-sans, "DM Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease,
+    transform 0.12s ease;
+  text-decoration: none;
+  white-space: normal;
+  text-align: center;
+}
+
+.atn-btn:hover:not(:disabled) {
+  background-color: #ff7139;
+  color: #ffffff;
+  border-color: #ff7139;
+}
+
+.atn-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.atn-btn:disabled {
+  cursor: default;
+}
+
+.atn-btn--compact {
+  padding: 6px 10px;
+  font-size: 11.5px;
+  border-radius: 8px;
+}
+
+.atn-btn--dark {
+  background-color: rgba(255, 113, 57, 0.18);
+  border-color: #ff7139;
+  color: #ffd5c2;
+}
+
+.atn-btn--dark:hover:not(:disabled) {
+  background-color: #ff7139;
+  color: #ffffff;
+}
+
+.atn-btn--added {
+  background-color: #dcfce7;
+  border-color: #22c55e;
+  color: #166534;
+}
+
+.atn-btn--dark.atn-btn--added {
+  background-color: rgba(197, 239, 84, 0.22);
+  border-color: #c5ef54;
+  color: #c5ef54;
+}
+
+.atn-btn--duplicate {
+  background-color: #f6f3ea;
+  border-color: #cfc8b6;
+  color: #5c5c5c;
+}
+
+.atn-btn--dark.atn-btn--duplicate {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #e2e8f0;
+}
+
+.atn-btn--error {
+  background-color: #fee2e2;
+  border-color: #ef4444;
+  color: #991b1b;
+}
+
+.atn-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.atn-msg {
+  font-size: 11px;
+  font-weight: 700;
+  color: #b91c1c;
+}
+
+.atn-msg--dark {
+  color: #fecaca;
+}

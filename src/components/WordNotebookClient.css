@@ -1,0 +1,558 @@
+/* ==========================================================================
+   WordNotebookClient — Vanilla CSS (Yaman Gençlik Palette)
+   ========================================================================== */
+
+.wn-root {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  font-family: var(--font-sans, "DM Sans", ui-sans-serif, system-ui, sans-serif);
+  color: #202020;
+}
+
+.wn-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.wn-header-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 620px;
+}
+
+.wn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background-color: #202020;
+  color: #c5ef54;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.wn-title {
+  margin: 0;
+  font-family: var(--font-display, "Bricolage Grotesque", ui-sans-serif, sans-serif);
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #202020;
+}
+
+.wn-subtitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #5c5c5c;
+  line-height: 1.5;
+}
+
+.wn-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.wn-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: 12px;
+  border: 2px solid #202020;
+  background-color: #c5ef54;
+  color: #202020;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.wn-primary-btn:hover:not(:disabled) {
+  background-color: #b5df42;
+  transform: translateY(-1px);
+}
+
+.wn-primary-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wn-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1.5px solid #cfc8b6;
+  background-color: #fcfbf7;
+  color: #202020;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.wn-secondary-btn:hover {
+  background-color: #efebe0;
+  border-color: #202020;
+}
+
+/* Notice */
+.wn-notice {
+  background-color: rgba(255, 113, 57, 0.1);
+  border: 1px solid rgba(255, 113, 57, 0.35);
+  border-radius: 12px;
+  padding: 14px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #7c2d12;
+}
+
+/* Toolbar */
+.wn-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  background-color: #fcfbf7;
+  border: 1px solid #ddd7c8;
+  border-radius: 14px;
+}
+
+.wn-search-wrap {
+  position: relative;
+  flex: 1 1 240px;
+  max-width: 340px;
+}
+
+.wn-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #929292;
+  pointer-events: none;
+}
+
+.wn-search-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 14px 0 38px;
+  border-radius: 10px;
+  border: 1.5px solid #ddd7c8;
+  background-color: #ffffff;
+  color: #202020;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.wn-search-input:focus {
+  outline: none;
+  border-color: #202020;
+}
+
+.wn-unit-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.wn-chip {
+  appearance: none;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid #cfc8b6;
+  background-color: #f6f3ea;
+  color: #4a4943;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.wn-chip:hover {
+  border-color: #202020;
+  color: #202020;
+}
+
+.wn-chip--active {
+  background-color: #202020;
+  color: #c5ef54;
+  border-color: #202020;
+}
+
+/* Word Grid */
+.wn-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.wn-card {
+  background-color: #ffffff;
+  border: 1px solid #ddd7c8;
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  box-shadow: 0 8px 22px rgba(32, 32, 32, 0.04);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.wn-card:hover {
+  transform: translateY(-2px);
+  border-color: #b7b09d;
+  box-shadow: 0 14px 28px rgba(32, 32, 32, 0.08);
+}
+
+.wn-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wn-card-word-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.wn-audio-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid #ddd7c8;
+  background-color: #f6f3ea;
+  color: #202020;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.wn-audio-btn:hover {
+  background-color: #202020;
+  color: #c5ef54;
+}
+
+.wn-word {
+  margin: 0;
+  font-family: var(--font-display, "Bricolage Grotesque", ui-sans-serif, sans-serif);
+  font-size: 19px;
+  font-weight: 800;
+  color: #202020;
+  word-break: break-word;
+}
+
+.wn-unit-tag {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background-color: rgba(255, 113, 57, 0.12);
+  color: #c2410c;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.wn-meaning {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #202020;
+}
+
+.wn-example {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background-color: #f6f3ea;
+  border: 1px solid #ebe5d5;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #4a4943;
+  line-height: 1.45;
+}
+
+.wn-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #ece7da;
+}
+
+.wn-date {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #827f75;
+}
+
+.wn-learned-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1.5px solid #16a34a;
+  background-color: #dcfce7;
+  color: #166534;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.wn-learned-btn:hover:not(:disabled) {
+  background-color: #16a34a;
+  color: #ffffff;
+}
+
+.wn-learned-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* Empty State */
+.wn-empty {
+  background-color: #fcfbf7;
+  border: 2px dashed #d5cebd;
+  border-radius: 18px;
+  padding: 48px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.wn-empty-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background-color: rgba(255, 113, 57, 0.14);
+  color: #ff7139;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wn-empty-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: #202020;
+}
+
+.wn-empty-text {
+  margin: 0;
+  max-width: 440px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #5c5c5c;
+  line-height: 1.5;
+}
+
+/* Review / Practice Mode */
+.wn-review-shell {
+  max-width: 600px;
+  margin: 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.wn-review-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wn-progress-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: #202020;
+  font-variant-numeric: tabular-nums;
+}
+
+.wn-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background-color: #e6e0d2;
+  overflow: hidden;
+}
+
+.wn-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background-color: #ff7139;
+  transition: width 0.25s ease;
+}
+
+.wn-flashcard {
+  background-color: #ffffff;
+  border: 2px solid #202020;
+  border-radius: 20px;
+  padding: 36px 28px;
+  min-height: 270px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 16px;
+  box-shadow: 0 14px 32px rgba(32, 32, 32, 0.08);
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.wn-flashcard:hover {
+  transform: translateY(-2px);
+}
+
+.wn-flashcard--revealed {
+  background-color: #fcfbf7;
+  border-color: #16a34a;
+}
+
+.wn-flashcard-word {
+  margin: 0;
+  font-family: var(--font-display, "Bricolage Grotesque", ui-sans-serif, sans-serif);
+  font-size: 34px;
+  font-weight: 900;
+  color: #202020;
+  word-break: break-word;
+}
+
+.wn-flashcard-hint {
+  font-size: 13px;
+  font-weight: 700;
+  color: #827f75;
+}
+
+.wn-flashcard-meaning {
+  font-size: 24px;
+  font-weight: 900;
+  color: #166534;
+}
+
+.wn-review-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.wn-keep-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  border: 1.5px solid #cfc8b6;
+  background-color: #fcfbf7;
+  color: #202020;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.wn-keep-btn:hover {
+  background-color: #efebe0;
+  border-color: #202020;
+}
+
+.wn-master-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  border: 2px solid #166534;
+  background-color: #16a34a;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.wn-master-btn:hover:not(:disabled) {
+  background-color: #15803d;
+}
+
+.wn-review-done {
+  background-color: #ffffff;
+  border: 2px solid #202020;
+  border-radius: 20px;
+  padding: 40px 28px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.wn-done-title {
+  margin: 0;
+  font-family: var(--font-display, "Bricolage Grotesque", ui-sans-serif, sans-serif);
+  font-size: 26px;
+  font-weight: 900;
+  color: #202020;
+}
+
+.wn-done-stats {
+  font-size: 14px;
+  font-weight: 700;
+  color: #5c5c5c;
+}
+
+/* Responsive */
+@media (max-width: 960px) {
+  .wn-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .wn-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .wn-review-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .wn-title {
+    font-size: 24px;
+  }
+}

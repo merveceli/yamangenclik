@@ -67,11 +67,6 @@ export default async function HomePage() {
     redirect("/panel");
   }
 
-  const FALLBACK_CLASSES = [
-    { id: "demo-5a", name: "5-A", label: "5. Sınıf A Şubesi" },
-    { id: "demo-5b", name: "5-B", label: "5. Sınıf B Şubesi" },
-  ];
-
   const configured = isSupabaseConfigured();
   let classes: Array<{ id: string; name: string; label: string | null }> = [];
 
@@ -91,16 +86,12 @@ export default async function HomePage() {
     }
   }
 
-  if (classes.length === 0) {
-    classes = FALLBACK_CLASSES;
-  }
-
   return (
     <main className={styles.page}>
         <div className={styles.backdrop} aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/images/school/building.jpg"
+          src="/okul-bg.jpg"
           alt=""
           className={styles.backdropPhoto}
         />
@@ -242,6 +233,15 @@ export default async function HomePage() {
               <p>{item.text}</p>
             </article>
           ))}
+        </div>
+      </section>
+
+      <section className={styles.tribute} aria-label="Bir Vefa Notu">
+        <div className={styles.tributeCard}>
+          <h2>Bir Vefa Notu</h2>
+          <p>
+            Bir zamanlar bu okulun sıralarında ben de bir öğrenci olarak otururdum; şimdi aynı koridorlarda bir abla ve veli olarak yürüyorum. Bu küçük platform, hem yolumu aydınlatan kıymetli hocama duyduğum vefa borcunun bir nişanesi hem de bu sıralardan geçen tüm küçük kardeşlerime bir hediyedir. Öğrenmenin heyecanı hiç sönmesin.
+          </p>
         </div>
       </section>
 

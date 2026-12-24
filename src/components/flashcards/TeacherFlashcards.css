@@ -1,0 +1,479 @@
+/* ============================================================================
+   YAMAN GENÇLİK — ÖĞRETMEN FLASH KART YÖNETİMİ
+   ============================================================================ */
+
+.tfc-page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.tfc-topbar {
+  background: #202020;
+  color: #f6f3ea;
+  border-bottom: 1px solid #202020;
+  padding: 16px 24px;
+}
+
+.tfc-topbar-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.tfc-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #f6f3ea;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.tfc-back-link:hover {
+  opacity: 1;
+}
+
+.tfc-head-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  margin: 2px 0 0;
+  color: #f6f3ea;
+}
+
+.tfc-head-sub {
+  font-size: 13px;
+  color: rgba(246, 243, 234, 0.72);
+  margin: 2px 0 0;
+}
+
+.tfc-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tfc-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-crisp);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tfc-tab.is-active {
+  background: var(--yg-ink);
+  color: var(--yg-cream);
+  border-color: var(--yg-ink);
+}
+
+.tfc-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-crisp);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tfc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.tfc-deck-item {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-crisp);
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tfc-deck-item--archived {
+  opacity: 0.72;
+  background: #f5f2eb;
+}
+
+.tfc-deck-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tfc-deck-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--yg-ink);
+  margin: 0;
+}
+
+.tfc-deck-desc {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 4px 0 0;
+}
+
+.tfc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--bg-subtle);
+  color: var(--yg-ink);
+  white-space: nowrap;
+}
+
+.tfc-badge--active {
+  background: var(--yg-sage);
+  color: #1e4b30;
+}
+
+.tfc-badge--archived {
+  background: var(--yg-yellow);
+  color: var(--yg-ink);
+}
+
+.tfc-badge--peach {
+  background: var(--yg-peach);
+  color: var(--yg-ink);
+}
+
+.tfc-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.tfc-assign-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tfc-assign-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--yg-ink);
+}
+
+.tfc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.tfc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 8px 13px;
+  border-radius: 11px;
+  border: 1px solid var(--border-crisp);
+  background: var(--bg-surface);
+  color: var(--yg-ink);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tfc-btn:hover:not(:disabled) {
+  background: var(--bg-surface-hover);
+}
+
+.tfc-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tfc-btn--primary {
+  background: var(--yg-orange);
+  border-color: var(--yg-orange);
+  color: #ffffff;
+}
+
+.tfc-btn--primary:hover:not(:disabled) {
+  background: var(--yg-orange-hover);
+}
+
+.tfc-btn--ink {
+  background: var(--yg-ink);
+  border-color: var(--yg-ink);
+  color: var(--yg-cream);
+}
+
+.tfc-btn--danger {
+  background: #fff0ed;
+  border-color: #eab3a8;
+  color: #9e2a1b;
+}
+
+.tfc-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.tfc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tfc-field--full {
+  grid-column: 1 / -1;
+}
+
+.tfc-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--yg-ink);
+}
+
+.tfc-input,
+.tfc-select,
+.tfc-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--border-crisp);
+  background: #fffdf9;
+  color: var(--yg-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+.tfc-textarea {
+  min-height: 70px;
+  resize: vertical;
+}
+
+/* Pool word selector */
+.tfc-pool-box {
+  border: 1px solid var(--border-crisp);
+  border-radius: 16px;
+  padding: 14px;
+  background: #faf7f1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tfc-pool-list {
+  max-height: 280px;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.tfc-pool-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid var(--border-crisp);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.tfc-pool-item.is-selected {
+  border-color: var(--yg-orange);
+  background: var(--yg-peach-soft);
+}
+
+.tfc-card-editor {
+  border: 1px solid var(--border-crisp);
+  border-radius: 14px;
+  padding: 14px;
+  background: #fffdf9;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tfc-card-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--yg-ink);
+}
+
+.tfc-card-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* Performance view */
+.tfc-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tfc-kpi {
+  background: var(--bg-subtle);
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.tfc-kpi strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--yg-ink);
+}
+
+.tfc-kpi span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.tfc-table-wrap {
+  overflow-x: auto;
+}
+
+.tfc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tfc-table th,
+.tfc-table td {
+  text-align: left;
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tfc-table th {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+}
+
+.tfc-hard-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tfc-hard-chip {
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--yg-peach);
+  color: var(--yg-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Modal overlay for Assignment / Student Detail */
+.tfc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(35, 33, 32, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.tfc-modal {
+  width: 100%;
+  max-width: 580px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--bg-surface);
+  border-radius: 22px;
+  padding: 22px;
+  box-shadow: 0 24px 60px rgba(35, 33, 32, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tfc-student-picker {
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--border-crisp);
+  border-radius: 12px;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 6px;
+}
+
+.tfc-alert {
+  padding: 11px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--yg-sage);
+  color: #1e4b30;
+}
+
+.tfc-alert--error {
+  background: #fff0ed;
+  color: #9e2a1b;
+  border: 1px solid #eab3a8;
+}
+
+@media (max-width: 900px) {
+  .tfc-grid,
+  .tfc-form-grid,
+  .tfc-card-editor-grid {
+    grid-template-columns: 1fr;
+  }
+  .tfc-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

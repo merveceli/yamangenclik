@@ -6,89 +6,133 @@ export function GridPattern({ className = "" }: { className?: string }) {
   return (
     <svg aria-hidden="true" className={className} viewBox="0 0 100 100" fill="none">
       <defs>
-        <pattern id="yaman-grid" width="12" height="12" patternUnits="userSpaceOnUse">
-          <path d="M12 0H0V12" stroke="currentColor" strokeWidth=".55" opacity=".16" />
+        <pattern id="yg-dot-grid" width="10" height="10" patternUnits="userSpaceOnUse">
+          <circle cx="1.5" cy="1.5" r="0.9" fill="currentColor" opacity="0.18" />
         </pattern>
       </defs>
-      <rect width="100" height="100" fill="url(#yaman-grid)" />
+      <rect width="100" height="100" fill="url(#yg-dot-grid)" />
     </svg>
   );
 }
 
+/**
+ * Editorial Youth Club — Main Showcase Art
+ * Magazine-poster style composition with layered typography, studio rhythm, and subtle lighting.
+ */
 export function HeroWorld({ className = "" }: { className?: string }) {
   return (
     <svg
       role="img"
-      aria-label="İngilizce kelime dünyası"
-      viewBox="0 0 640 520"
+      aria-label="Yaman Gençlik English Club vitrin görseli"
+      viewBox="0 0 560 440"
       className={className}
       fill="none"
     >
       <defs>
-        <linearGradient id="hero-bg" x1="70" y1="20" x2="560" y2="500" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#FFFDF7" />
-          <stop offset="1" stopColor="#E8E1CF" />
+        <linearGradient id="yg-hero-glow" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FF7139" stopOpacity="0.32" />
+          <stop offset="50%" stopColor="#202020" stopOpacity="0" />
+          <stop offset="100%" stopColor="#C5EF54" stopOpacity="0.22" />
         </linearGradient>
-        <linearGradient id="orange-face" x1="0" y1="0" x2="1" y2="1">
-          <stop stopColor="#FF986D" />
-          <stop offset="1" stopColor="#FF7139" />
+        <linearGradient id="yg-card-orange" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FF8856" />
+          <stop offset="100%" stopColor="#FF7139" />
         </linearGradient>
-        <filter id="hero-shadow" x="-30%" y="-30%" width="160%" height="170%">
-          <feDropShadow dx="0" dy="18" stdDeviation="12" floodColor="#202020" floodOpacity=".18" />
-        </filter>
-        <filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="170%">
-          <feDropShadow dx="0" dy="8" stdDeviation="7" floodColor="#202020" floodOpacity=".16" />
-        </filter>
+        <pattern id="yg-hero-lines" width="24" height="24" patternUnits="userSpaceOnUse">
+          <path d="M24 0H0V24" stroke="#F6F3EA" strokeOpacity="0.06" strokeWidth="1" />
+        </pattern>
       </defs>
 
-      <rect x="18" y="18" width="604" height="484" rx="24" fill="url(#hero-bg)" stroke="#202020" strokeWidth="3" />
-      <path d="M18 126H622M18 374H622M146 18V502M500 18V502" stroke="#202020" strokeOpacity=".06" strokeWidth="2" />
-      <circle cx="520" cy="112" r="72" fill="#C5EF54" opacity=".9" />
-      <circle cx="520" cy="112" r="42" stroke="#202020" strokeWidth="3" strokeDasharray="7 9" />
+      {/* Dark editorial canvas */}
+      <rect width="560" height="440" rx="20" fill="#202020" />
+      <rect width="560" height="440" rx="20" fill="url(#yg-hero-lines)" />
+      <rect width="560" height="440" rx="20" fill="url(#yg-hero-glow)" />
 
-      <g filter="url(#hero-shadow)">
-        <g transform="translate(105 118) rotate(-8)">
-          <rect width="220" height="240" rx="28" fill="url(#orange-face)" stroke="#202020" strokeWidth="5" />
-          <rect x="18" y="18" width="184" height="204" rx="18" fill="#FF7139" stroke="#202020" strokeWidth="3" />
-          <text x="110" y="150" textAnchor="middle" fill="#202020" fontFamily="Arial, sans-serif" fontSize="132" fontWeight="900">A</text>
-          <circle cx="34" cy="34" r="8" fill="#C5EF54" stroke="#202020" strokeWidth="3" />
+      {/* Giant subtle typographic watermark */}
+      <text
+        x="-12"
+        y="375"
+        fill="#F6F3EA"
+        fillOpacity="0.05"
+        fontFamily="Arial Black, sans-serif"
+        fontSize="168"
+        fontWeight="900"
+        letterSpacing="-8"
+      >
+        CLUB
+      </text>
+
+      {/* Editorial top index line */}
+      <text x="28" y="38" fill="#C5EF54" fontFamily="monospace" fontSize="11" fontWeight="700" letterSpacing="2">
+        ISSUE 05 · ENGLISH STUDIO
+      </text>
+      <circle cx="516" cy="34" r="5" fill="#FF7139" />
+      <line x1="28" y1="50" x2="532" y2="50" stroke="#F6F3EA" strokeOpacity="0.14" />
+
+      {/* Tilted Orange Poster Card: SOUND / PLAY */}
+      <g transform="translate(52 84) rotate(-5)">
+        <rect width="232" height="260" rx="16" fill="url(#yg-card-orange)" />
+        <text x="20" y="36" fill="#202020" fontFamily="monospace" fontSize="10" fontWeight="800" letterSpacing="2">
+          MODULE 01
+        </text>
+        <text x="20" y="128" fill="#202020" fontFamily="Arial Black, sans-serif" fontSize="88" fontWeight="900" letterSpacing="-5">
+          En
+        </text>
+        <line x1="20" y1="156" x2="212" y2="156" stroke="#202020" strokeOpacity="0.25" />
+        {/* Stylized audio bars */}
+        <g fill="#202020">
+          <rect x="20" y="182" width="10" height="44" rx="5" />
+          <rect x="38" y="168" width="10" height="58" rx="5" />
+          <rect x="56" y="190" width="10" height="36" rx="5" />
+          <rect x="74" y="174" width="10" height="52" rx="5" />
+          <rect x="92" y="196" width="10" height="30" rx="5" />
+          <rect x="110" y="178" width="10" height="48" rx="5" />
         </g>
+        <circle cx="192" cy="204" r="20" fill="#202020" />
+        <polygon points="187,194 187,214 202,204" fill="#C5EF54" />
+      </g>
 
-        <g transform="translate(312 82) rotate(7)">
-          <rect width="205" height="236" rx="28" fill="#FFFDF7" stroke="#202020" strokeWidth="5" />
-          <rect x="18" y="18" width="169" height="200" rx="18" fill="#F6F3EA" stroke="#202020" strokeWidth="3" />
-          <text x="103" y="152" textAnchor="middle" fill="#202020" fontFamily="Arial, sans-serif" fontSize="122" fontWeight="900">B</text>
-          <path d="M150 18V218" stroke="#202020" strokeWidth="3" strokeDasharray="5 8" />
+      {/* Cream Editorial Card: VOCAB INDEX */}
+      <g transform="translate(268 106) rotate(4)">
+        <rect width="240" height="236" rx="16" fill="#F6F3EA" />
+        <rect x="18" y="18" width="84" height="24" rx="12" fill="#C5EF54" />
+        <text x="60" y="34" textAnchor="middle" fill="#202020" fontFamily="Arial, sans-serif" fontSize="10" fontWeight="900" letterSpacing="1">
+          LEVEL 05
+        </text>
+        <text x="18" y="86" fill="#202020" fontFamily="Arial Black, sans-serif" fontSize="34" fontWeight="900" letterSpacing="-1.5">
+          WORDS
+        </text>
+        <text x="18" y="114" fill="#929292" fontFamily="Arial, sans-serif" fontSize="14" fontWeight="700">
+          listen · hunt · match
+        </text>
+        <line x1="18" y1="134" x2="222" y2="134" stroke="#202020" strokeOpacity="0.14" />
+        <g fontFamily="monospace" fontSize="12" fontWeight="700">
+          <text x="18" y="160" fill="#202020">01  LIBRARY</text>
+          <text x="164" y="160" fill="#FF7139">kütüphane</text>
+          <text x="18" y="184" fill="#202020">02  SCIENCE</text>
+          <text x="164" y="184" fill="#929292">fen bilimi</text>
+          <text x="18" y="208" fill="#202020">03  BRAVE</text>
+          <text x="164" y="208" fill="#929292">cesur</text>
         </g>
       </g>
 
-      <g transform="translate(62 344)" filter="url(#soft-shadow)">
-        <rect width="180" height="108" rx="18" fill="#202020" stroke="#202020" strokeWidth="4" />
-        <path d="M24 54C24 24 54 12 76 12C98 12 128 24 128 54" stroke="#C5EF54" strokeWidth="12" strokeLinecap="round" />
-        <rect x="12" y="48" width="38" height="48" rx="14" fill="#C5EF54" stroke="#202020" strokeWidth="4" />
-        <rect x="102" y="48" width="38" height="48" rx="14" fill="#C5EF54" stroke="#202020" strokeWidth="4" />
-        <path d="M128 88C164 88 164 54 150 54" stroke="#C5EF54" strokeWidth="8" strokeLinecap="round" />
+      {/* Lime Floating Kinetic Badge */}
+      <g transform="translate(212 318)">
+        <rect width="164" height="44" rx="22" fill="#C5EF54" />
+        <circle cx="24" cy="22" r="8" fill="#202020" />
+        <text x="42" y="27" fill="#202020" fontFamily="Arial, sans-serif" fontSize="12" fontWeight="900" letterSpacing="1">
+          OYNA &amp; KEŞFET
+        </text>
       </g>
 
-      <g transform="translate(278 354) rotate(-4)" filter="url(#soft-shadow)">
-        <rect width="248" height="132" rx="20" fill="#FFFDF7" stroke="#202020" strokeWidth="5" />
-        <rect x="18" y="18" width="212" height="96" rx="10" fill="#F6F3EA" stroke="#202020" strokeWidth="3" />
-        <path d="M44 66H198" stroke="#202020" strokeWidth="6" strokeLinecap="round" />
-        <rect x="44" y="49" width="62" height="34" rx="7" fill="#C5EF54" stroke="#202020" strokeWidth="3" />
-        <text x="75" y="73" textAnchor="middle" fill="#202020" fontFamily="Arial, sans-serif" fontSize="22" fontWeight="900">WORD</text>
-      </g>
-
-      <g transform="translate(526 330)" filter="url(#soft-shadow)">
-        <path d="M0 50L12 14L26 50L62 62L26 74L12 110L0 74L-36 62Z" fill="#C5EF54" stroke="#202020" strokeWidth="4" />
-        <circle cx="-2" cy="-18" r="18" fill="#FF7139" stroke="#202020" strokeWidth="4" />
-        <circle cx="36" cy="-44" r="8" fill="#202020" />
-      </g>
-
-      <g fill="#202020" opacity=".85">
-        <circle cx="68" cy="72" r="7" />
-        <circle cx="95" cy="72" r="7" />
-        <circle cx="122" cy="72" r="7" />
-      </g>
+      {/* Bottom coordinate rule */}
+      <line x1="28" y1="400" x2="532" y2="400" stroke="#F6F3EA" strokeOpacity="0.14" />
+      <text x="28" y="422" fill="#929292" fontFamily="monospace" fontSize="10" fontWeight="700" letterSpacing="1.5">
+        YAMAN DEDE · 5-A / 5-B
+      </text>
+      <text x="532" y="422" textAnchor="end" fill="#F6F3EA" fontFamily="monospace" fontSize="10" fontWeight="700" letterSpacing="1.5">
+        EST. 2026
+      </text>
     </svg>
   );
 }
@@ -107,21 +151,6 @@ export type GameCoverKind =
   | "unscramble"
   | "quiz";
 
-const COVER_COLORS: Record<GameCoverKind, { base: string; accent: string }> = {
-  listen: { base: "#202020", accent: "#C5EF54" },
-  hunt: { base: "#FF7139", accent: "#F6F3EA" },
-  matching: { base: "#C5EF54", accent: "#202020" },
-  speed: { base: "#F6F3EA", accent: "#FF7139" },
-  memory: { base: "#FF7139", accent: "#C5EF54" },
-  maze: { base: "#202020", accent: "#FF7139" },
-  airplane: { base: "#C5EF54", accent: "#202020" },
-  balloon: { base: "#FF7139", accent: "#FFFDF7" },
-  mole: { base: "#F6F3EA", accent: "#C5EF54" },
-  flashcards: { base: "#202020", accent: "#C5EF54" },
-  unscramble: { base: "#C5EF54", accent: "#FF7139" },
-  quiz: { base: "#FF7139", accent: "#202020" },
-};
-
 export function GameCover({
   kind,
   title,
@@ -131,7 +160,6 @@ export function GameCover({
   title: string;
   className?: string;
 }) {
-  const { base, accent } = COVER_COLORS[kind];
   return (
     <svg
       role="img"
@@ -139,116 +167,203 @@ export function GameCover({
       viewBox="0 0 420 260"
       className={className}
       fill="none"
+      preserveAspectRatio="xMidYMid slice"
     >
-      <defs>
-        <filter id={`cover-shadow-${kind}`} x="-30%" y="-30%" width="160%" height="180%">
-          <feDropShadow dx="0" dy="10" stdDeviation="7" floodColor="#202020" floodOpacity=".24" />
-        </filter>
-        <pattern id={`cover-grid-${kind}`} width="18" height="18" patternUnits="userSpaceOnUse">
-          <path d="M18 0H0V18" stroke="#202020" strokeOpacity=".09" />
-        </pattern>
-      </defs>
-      <rect width="420" height="260" fill={base} />
-      <rect width="420" height="260" fill={`url(#cover-grid-${kind})`} />
-      <circle cx="350" cy="52" r="76" fill={accent} opacity=".75" />
-      <circle cx="350" cy="52" r="44" stroke="#202020" strokeWidth="3" strokeDasharray="5 7" />
-      <g filter={`url(#cover-shadow-${kind})`}>
-        {kind === "listen" && (
-          <g transform="translate(112 42)">
-            <path d="M32 102V82C32 36 64 12 102 12C140 12 172 36 172 82V102" stroke="#202020" strokeWidth="18" />
-            <path d="M32 102V82C32 36 64 12 102 12C140 12 172 36 172 82V102" stroke={accent} strokeWidth="10" />
-            <rect x="8" y="92" width="48" height="82" rx="18" fill={accent} stroke="#202020" strokeWidth="5" />
-            <rect x="148" y="92" width="48" height="82" rx="18" fill={accent} stroke="#202020" strokeWidth="5" />
-            <path d="M92 82V118M112 70V130M132 88V112" stroke="#202020" strokeWidth="7" strokeLinecap="round" />
+      {/* LISTEN & FIND: Music studio / sound waves editorial poster */}
+      {kind === "listen" && (
+        <g>
+          <rect width="420" height="260" fill="#202020" />
+          <circle cx="340" cy="130" r="140" stroke="#C5EF54" strokeOpacity="0.14" strokeWidth="1" />
+          <circle cx="340" cy="130" r="102" stroke="#C5EF54" strokeOpacity="0.22" strokeWidth="1" />
+          <circle cx="340" cy="130" r="64" stroke="#FF7139" strokeOpacity="0.35" strokeWidth="2" />
+          <text x="24" y="54" fill="#F6F3EA" fillOpacity="0.07" fontFamily="Arial Black, sans-serif" fontSize="96" fontWeight="900">
+            AUDIO
+          </text>
+          {/* Equalizer spectrum */}
+          <g fill="#C5EF54">
+            <rect x="28" y="132" width="12" height="54" rx="6" />
+            <rect x="48" y="102" width="12" height="84" rx="6" />
+            <rect x="68" y="144" width="12" height="42" rx="6" />
+            <rect x="88" y="88" width="12" height="98" rx="6" fill="#FF7139" />
+            <rect x="108" y="116" width="12" height="70" rx="6" />
+            <rect x="128" y="148" width="12" height="38" rx="6" />
+            <rect x="148" y="122" width="12" height="64" rx="6" />
           </g>
-        )}
-        {kind === "hunt" && (
-          <g transform="translate(125 42)">
-            <circle cx="80" cy="82" r="62" fill="#FFFDF7" stroke="#202020" strokeWidth="8" />
-            <circle cx="80" cy="82" r="43" fill={accent} stroke="#202020" strokeWidth="5" />
-            <text x="80" y="99" textAnchor="middle" fill="#202020" fontSize="54" fontWeight="900" fontFamily="Arial">A</text>
-            <path d="M124 126L196 198" stroke="#202020" strokeWidth="24" strokeLinecap="round" />
-            <path d="M124 126L196 198" stroke="#FFFDF7" strokeWidth="12" strokeLinecap="round" />
+          {/* Minimal studio headphones silhouette */}
+          <g transform="translate(226 48)">
+            <path d="M24 106V82C24 38 56 8 96 8C136 8 168 38 168 82V106" stroke="#F6F3EA" strokeWidth="10" strokeLinecap="round" />
+            <rect x="10" y="92" width="36" height="70" rx="14" fill="#C5EF54" />
+            <rect x="146" y="92" width="36" height="70" rx="14" fill="#FF7139" />
+            <circle cx="96" cy="126" r="18" fill="#F6F3EA" fillOpacity="0.12" stroke="#F6F3EA" strokeWidth="1.5" />
+            <polygon points="92,118 92,134 106,126" fill="#C5EF54" />
           </g>
-        )}
-        {kind === "matching" && (
-          <g transform="translate(92 48)">
-            <path d="M20 48H96V86C96 112 126 112 126 86V48H202V154H126V116C126 90 96 90 96 116V154H20Z" fill="#FFFDF7" stroke="#202020" strokeWidth="6" />
-            <rect x="34" y="62" width="48" height="52" rx="8" fill={accent} />
-            <rect x="140" y="84" width="48" height="52" rx="8" fill="#FF7139" stroke="#202020" strokeWidth="4" />
+          <text x="28" y="228" fill="#929292" fontFamily="monospace" fontSize="11" fontWeight="700" letterSpacing="2">
+            REC ● 00:45 · LISTENING LAB
+          </text>
+        </g>
+      )}
+
+      {/* WORD HUNT: Typographic matrix & editorial loupe */}
+      {kind === "hunt" && (
+        <g>
+          <rect width="420" height="260" fill="#FF7139" />
+          <g fontFamily="monospace" fontSize="22" fontWeight="800" fill="#202020" fillOpacity="0.24" letterSpacing="12">
+            <text x="18" y="42">B R A V E T S</text>
+            <text x="18" y="82">W O R D L K M</text>
+            <text x="18" y="122">Q P S C I E N</text>
+            <text x="18" y="162">M U S I C A L</text>
+            <text x="18" y="202">H U N T E R X</text>
+            <text x="18" y="242">G A M E S Z O</text>
           </g>
-        )}
-        {kind === "speed" && (
-          <g transform="translate(108 40)">
-            <circle cx="102" cy="96" r="82" fill="#FFFDF7" stroke="#202020" strokeWidth="8" />
-            <circle cx="102" cy="96" r="60" fill="#F6F3EA" stroke="#202020" strokeWidth="4" />
-            <path d="M102 96L136 58" stroke="#FF7139" strokeWidth="10" strokeLinecap="round" />
-            <circle cx="102" cy="96" r="9" fill="#202020" />
-            <path d="M102 28V12M72 36L62 20M132 36L142 20" stroke="#202020" strokeWidth="7" strokeLinecap="round" />
+          {/* Highlighted discovered word pill */}
+          <rect x="14" y="58" width="166" height="34" rx="17" fill="#202020" />
+          <text x="32" y="82" fill="#C5EF54" fontFamily="monospace" fontSize="20" fontWeight="900" letterSpacing="8">
+            WORD
+          </text>
+          {/* Editorial magnifying glass */}
+          <g transform="translate(216 44)">
+            <circle cx="72" cy="72" r="58" fill="#F6F3EA" stroke="#202020" strokeWidth="6" />
+            <circle cx="72" cy="72" r="46" stroke="#FF7139" strokeWidth="2" strokeDasharray="6 6" />
+            <text x="72" y="88" textAnchor="middle" fill="#202020" fontFamily="Arial Black, sans-serif" fontSize="48" fontWeight="900">
+              A
+            </text>
+            <line x1="114" y1="114" x2="168" y2="168" stroke="#202020" strokeWidth="18" strokeLinecap="round" />
+            <line x1="114" y1="114" x2="168" y2="168" stroke="#C5EF54" strokeWidth="6" strokeLinecap="round" />
           </g>
-        )}
-        {kind === "memory" && (
-          <g transform="translate(92 42)">
-            <rect x="8" y="22" width="148" height="174" rx="18" fill="#FFFDF7" stroke="#202020" strokeWidth="7" transform="rotate(-8 82 109)" />
-            <rect x="82" y="16" width="148" height="174" rx="18" fill={accent} stroke="#202020" strokeWidth="7" transform="rotate(7 156 103)" />
-            <path d="M156 62L169 92L201 98L177 120L183 152L156 136L129 152L135 120L111 98L143 92Z" fill="#FFFDF7" stroke="#202020" strokeWidth="5" />
+        </g>
+      )}
+
+      {/* QUICK FILL: Kinetic stopwatch & speed streaks */}
+      {kind === "speed" && (
+        <g>
+          <rect width="420" height="260" fill="#F6F3EA" />
+          {/* Speed diagonal stripes */}
+          <path d="M-20 260L120 0H156L16 260H-20Z" fill="#202020" fillOpacity="0.06" />
+          <path d="M60 260L200 0H218L78 260H60Z" fill="#FF7139" fillOpacity="0.16" />
+          <text x="20" y="72" fill="#202020" fillOpacity="0.08" fontFamily="Arial Black, sans-serif" fontSize="72" fontWeight="900">
+            FAST
+          </text>
+          {/* Kinetic Stopwatch */}
+          <g transform="translate(200 128)">
+            <rect x="-20" y="-104" width="40" height="14" rx="5" fill="#202020" />
+            <circle cx="0" cy="0" r="84" fill="#202020" />
+            <circle cx="0" cy="0" r="70" fill="#F6F3EA" />
+            <circle cx="0" cy="0" r="56" stroke="#202020" strokeOpacity="0.18" strokeWidth="2" strokeDasharray="4 10" />
+            {/* Active arc */}
+            <path d="M0 -56 A56 56 0 1 1 -48 28" stroke="#FF7139" strokeWidth="8" strokeLinecap="round" fill="none" />
+            {/* Hand */}
+            <line x1="0" y1="0" x2="36" y2="-32" stroke="#202020" strokeWidth="6" strokeLinecap="round" />
+            <circle cx="0" cy="0" r="8" fill="#FF7139" />
           </g>
-        )}
-        {kind === "maze" && (
-          <g transform="translate(78 35)">
-            <rect x="20" y="20" width="248" height="184" rx="16" fill="#FFFDF7" stroke="#202020" strokeWidth="7" />
-            <path d="M52 158V76H122V132H188V76H236" stroke="#202020" strokeWidth="18" strokeLinejoin="round" />
-            <circle cx="236" cy="76" r="18" fill={accent} stroke="#202020" strokeWidth="5" />
+          {/* Energy label */}
+          <rect x="26" y="196" width="108" height="30" rx="15" fill="#202020" />
+          <text x="80" y="216" textAnchor="middle" fill="#C5EF54" fontFamily="monospace" fontSize="11" fontWeight="900">
+            00:30 SEC
+          </text>
+        </g>
+      )}
+
+      {/* MATCHING: Architectural paired cards & neon lime connector */}
+      {kind === "matching" && (
+        <g>
+          <rect width="420" height="260" fill="#C5EF54" />
+          <path d="M0 65H420M0 130H420M0 195H420" stroke="#202020" strokeOpacity="0.08" strokeWidth="1" />
+          {/* Left card */}
+          <g transform="translate(46 56) rotate(-4)">
+            <rect width="128" height="148" rx="14" fill="#202020" />
+            <text x="18" y="34" fill="#C5EF54" fontFamily="monospace" fontSize="10" fontWeight="700">
+              EN · 01
+            </text>
+            <text x="18" y="92" fill="#F6F3EA" fontFamily="Arial Black, sans-serif" fontSize="24" fontWeight="900">
+              BOOK
+            </text>
+            <rect x="18" y="114" width="60" height="6" rx="3" fill="#FF7139" />
           </g>
-        )}
-        {kind === "airplane" && (
-          <g transform="translate(68 58) rotate(-5 140 70)">
-            <path d="M12 74L250 20L198 82L250 144L12 108L82 82Z" fill="#FFFDF7" stroke="#202020" strokeWidth="7" strokeLinejoin="round" />
-            <path d="M82 82L250 20M82 82L250 144" stroke="#202020" strokeWidth="4" />
+          {/* Right card */}
+          <g transform="translate(242 54) rotate(4)">
+            <rect width="128" height="148" rx="14" fill="#F6F3EA" stroke="#202020" strokeWidth="2.5" />
+            <text x="18" y="34" fill="#929292" fontFamily="monospace" fontSize="10" fontWeight="700">
+              TR · 01
+            </text>
+            <text x="18" y="92" fill="#202020" fontFamily="Arial Black, sans-serif" fontSize="24" fontWeight="900">
+              KİTAP
+            </text>
+            <rect x="18" y="114" width="60" height="6" rx="3" fill="#202020" />
           </g>
-        )}
-        {kind === "balloon" && (
-          <g transform="translate(118 38)">
-            <ellipse cx="92" cy="84" rx="70" ry="82" fill="#FFFDF7" stroke="#202020" strokeWidth="7" />
-            <path d="M92 166L78 196H106Z" fill="#C5EF54" stroke="#202020" strokeWidth="5" />
-            <path d="M92 196V218" stroke="#202020" strokeWidth="5" />
-          </g>
-        )}
-        {kind === "mole" && (
-          <g transform="translate(106 48)">
-            <circle cx="104" cy="92" r="78" fill="#202020" stroke="#202020" strokeWidth="6" />
-            <circle cx="104" cy="92" r="56" fill={accent} stroke="#202020" strokeWidth="5" />
-            <circle cx="82" cy="82" r="8" fill="#202020" />
-            <circle cx="126" cy="82" r="8" fill="#202020" />
-            <path d="M104 112V132M82 112H126" stroke="#202020" strokeWidth="6" strokeLinecap="round" />
-          </g>
-        )}
-        {kind === "flashcards" && (
-          <g transform="translate(78 38)">
-            <rect x="20" y="20" width="170" height="180" rx="16" fill="#FFFDF7" stroke="#202020" strokeWidth="7" />
-            <rect x="95" y="46" width="170" height="180" rx="16" fill={accent} stroke="#202020" strokeWidth="7" />
-            <path d="M128 126H232M128 154H205" stroke="#202020" strokeWidth="8" strokeLinecap="round" />
-          </g>
-        )}
-        {kind === "unscramble" && (
-          <g transform="translate(72 62)">
-            <rect x="0" y="0" width="78" height="78" rx="12" fill="#FFFDF7" stroke="#202020" strokeWidth="6" />
-            <rect x="92" y="42" width="78" height="78" rx="12" fill="#202020" stroke="#202020" strokeWidth="6" />
-            <rect x="184" y="-18" width="78" height="78" rx="12" fill={accent} stroke="#202020" strokeWidth="6" />
-            <text x="39" y="50" textAnchor="middle" fill="#202020" fontSize="44" fontWeight="900">A</text>
-            <text x="131" y="92" textAnchor="middle" fill="#F6F3EA" fontSize="44" fontWeight="900">B</text>
-            <text x="223" y="32" textAnchor="middle" fill="#202020" fontSize="44" fontWeight="900">C</text>
-          </g>
-        )}
-        {kind === "quiz" && (
-          <g transform="translate(92 38)">
-            <rect x="10" y="12" width="216" height="190" rx="20" fill="#FFFDF7" stroke="#202020" strokeWidth="7" />
-            <circle cx="118" cy="72" r="44" fill={accent} stroke="#202020" strokeWidth="6" />
-            <text x="118" y="90" textAnchor="middle" fill="#F6F3EA" fontSize="70" fontWeight="900" fontFamily="Arial">?</text>
-            <path d="M58 148H178" stroke="#202020" strokeWidth="10" strokeLinecap="round" />
-          </g>
-        )}
-      </g>
+          {/* Connector bridge */}
+          <path d="M174 128 C 202 128, 212 128, 240 128" stroke="#202020" strokeWidth="4" strokeDasharray="6 6" />
+          <circle cx="174" cy="128" r="8" fill="#FF7139" stroke="#202020" strokeWidth="2.5" />
+          <circle cx="240" cy="128" r="8" fill="#FF7139" stroke="#202020" strokeWidth="2.5" />
+        </g>
+      )}
+
+      {/* OTHER GAME KINDS — unified editorial poster style */}
+      {kind !== "listen" && kind !== "hunt" && kind !== "speed" && kind !== "matching" && (
+        <g>
+          <rect
+            width="420"
+            height="260"
+            fill={
+              kind === "memory" || kind === "quiz"
+                ? "#FF7139"
+                : kind === "airplane" || kind === "unscramble"
+                ? "#C5EF54"
+                : kind === "mole"
+                ? "#F6F3EA"
+                : "#202020"
+            }
+          />
+          <circle
+            cx="330"
+            cy="72"
+            r="96"
+            fill={kind === "maze" || kind === "flashcards" ? "#C5EF54" : "#202020"}
+            fillOpacity={kind === "maze" || kind === "flashcards" ? "0.22" : "0.14"}
+          />
+          <text
+            x="28"
+            y="148"
+            fill={
+              kind === "maze" || kind === "flashcards" || kind === "balloon"
+                ? "#F6F3EA"
+                : "#202020"
+            }
+            fontFamily="Arial Black, sans-serif"
+            fontSize="44"
+            fontWeight="900"
+            letterSpacing="-2"
+          >
+            {title.toUpperCase()}
+          </text>
+          <line
+            x1="28"
+            y1="170"
+            x2="180"
+            y2="170"
+            stroke={
+              kind === "maze" || kind === "flashcards" || kind === "balloon"
+                ? "#C5EF54"
+                : "#202020"
+            }
+            strokeWidth="4"
+          />
+          <text
+            x="28"
+            y="206"
+            fill={
+              kind === "maze" || kind === "flashcards" || kind === "balloon"
+                ? "#929292"
+                : "#202020"
+            }
+            fontFamily="monospace"
+            fontSize="11"
+            fontWeight="700"
+            letterSpacing="2"
+          >
+            YAMAN STUDIO · ARCADE
+          </text>
+        </g>
+      )}
     </svg>
   );
 }

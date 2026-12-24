@@ -29,7 +29,7 @@ export default async function TeacherClassesPage({
   const { data: students } = await supabase
     .from("students")
     .select(
-      "id, class_id, school_number, first_name, last_name, total_points, stars"
+      "id, class_id, class_name, gender, school_number, first_name, last_name, total_points, stars"
     )
     .eq("school_id", teacher.school_id)
     .order("school_number", { ascending: true });

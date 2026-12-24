@@ -8,11 +8,11 @@ import {
   signStudentSessionToken,
 } from "@/lib/auth/student-session";
 import {
+  deriveClassInfo,
   normalizeStudentName,
-  verifyStudentPin,
 } from "@/lib/auth/student-credentials";
 
-const MAX_ATTEMPTS = 10;
+const MAX_ATTEMPTS = 15;
 const LOCK_MINUTES = 5;
 
 function getClientIp(request: NextRequest): string {
@@ -30,10 +30,10 @@ export async function POST(request: NextRequest) {
   }
 
   let body: {
+    fullName?: string;
     firstName?: string;
     lastName?: string;
     schoolNumber?: string;
-    pin?: string;
   };
   try {
     body = await request.json();
@@ -44,14 +44,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const firstName = body.firstName?.trim();
-  const lastName = body.lastName?.trim();
-  const schoolNumber = body.schoolNumber?.trim();
-  const pin = body.pin?.trim();
+  const schoolNumber = String(body.schoolNumber ?? "").trim();
+  const rawFullName = body.fullName
+    ? String(body.fullName)
+    : `${body.firstName ?? ""} ${body.lastName ?? ""}`;
+  const normalizedInputName = normalizeStudentName(rawFullName);
 
-  if (!firstName || !lastName || !schoolNumber || !pin) {
+  if (!schoolNumber || !normalizedInputName) {
     return NextResponse.json(
-      { error: "Ad, soyad, okul numarası ve PIN zorunludur." },
+      { error: "Okul numarası ve ad soyad alanları zorunludur." },
       { status: 400 }
     );
   }
@@ -59,7 +60,7 @@ export async function POST(request: NextRequest) {
   const admin = createSupabaseAdminClient();
   const ip = getClientIp(request);
 
-  // Check rate limit
+  // Rate limit check
   const { data: attemptRow } = await admin
     .from("login_attempts")
     .select("attempt_count, locked_until")
@@ -79,27 +80,25 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Find candidate by school number, then enforce exact name and PIN server-side.
+  // Match strictly against real Supabase `students` table using Turkish-aware uppercase normalization
   const { data: candidates, error } = await admin
     .from("students")
     .select(
-      "id, school_id, class_id, school_number, first_name, last_name, login_pin_hash, is_active, classes!inner(id, name, is_active)"
+      "id, school_id, class_id, school_number, first_name, last_name, class_name, gender, total_points, stars, is_active, classes!inner(id, name, is_active)"
     )
     .eq("school_number", schoolNumber)
     .eq("is_active", true);
 
-  const normalizedFirstName = normalizeStudentName(firstName);
-  const normalizedLastName = normalizeStudentName(lastName);
   const student = (candidates ?? []).find((candidate) => {
     const classRecord = Array.isArray(candidate.classes)
       ? candidate.classes[0]
       : candidate.classes;
-    return (
-      classRecord?.is_active &&
-      normalizeStudentName(candidate.first_name) === normalizedFirstName &&
-      normalizeStudentName(candidate.last_name) === normalizedLastName &&
-      verifyStudentPin(pin, candidate.login_pin_hash)
+    if (!classRecord?.is_active) return false;
+
+    const candidateFullName = normalizeStudentName(
+      `${candidate.first_name} ${candidate.last_name}`
     );
+    return candidateFullName === normalizedInputName;
   });
 
   if (error || !student) {
@@ -121,7 +120,7 @@ export async function POST(request: NextRequest) {
     );
 
     return NextResponse.json(
-      { error: "Bu sınıfta bu okul numarasına ait öğrenci bulunamadı." },
+      { error: "Okul numarası veya ad soyad eşleşmedi. Tekrar kontrol et." },
       { status: 401 }
     );
   }
@@ -135,20 +134,62 @@ export async function POST(request: NextRequest) {
     ? student.classes[0]
     : student.classes;
 
+  const { className, gender } = deriveClassInfo(
+    student.class_name ?? classRecord?.name,
+    student.gender
+  );
+
+  // Record a new session row in public.student_sessions
+  let sessionId: string | undefined;
+  try {
+    const fullName = `${student.first_name} ${student.last_name}`.trim();
+    const { data: sessionRow, error: sessionError } = await admin
+      .from("student_sessions")
+      .insert({
+        school_id: student.school_id,
+        student_id: student.id,
+        student_no: student.school_number,
+        full_name: fullName,
+        class_name: className,
+        gender,
+        login_at: new Date().toISOString(),
+        logout_at: null,
+      })
+      .select("id")
+      .single();
+
+    if (sessionError) {
+      console.error("student_sessions insert error:", sessionError.message);
+    } else {
+      sessionId = sessionRow?.id;
+    }
+  } catch (err) {
+    console.error("student_sessions insert exception:", err);
+  }
+
   const token = await signStudentSessionToken({
     studentId: student.id,
     schoolId: student.school_id,
     classId: student.class_id,
-    className: classRecord?.name ?? "",
+    className,
+    gender,
     schoolNumber: student.school_number,
     firstName: student.first_name,
+    lastName: student.last_name,
+    sessionId,
   });
 
   const response = NextResponse.json({
     ok: true,
     student: {
+      id: student.id,
+      schoolNumber: student.school_number,
       firstName: student.first_name,
-      className: classRecord?.name ?? "",
+      lastName: student.last_name,
+      className,
+      gender,
+      totalPoints: student.total_points,
+      stars: student.stars,
     },
   });
 

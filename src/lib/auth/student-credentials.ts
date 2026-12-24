@@ -1,14 +1,8 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
-const KEY_LENGTH = 64;
+export { deriveClassInfo, normalizeStudentName } from "@/lib/auth/student-class";
 
-export function normalizeStudentName(value: string): string {
-  return value
-    .normalize("NFKC")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toLocaleLowerCase("tr-TR");
-}
+const KEY_LENGTH = 64;
 
 export function validateStudentPin(pin: string): boolean {
   return /^\d{4,6}$/.test(pin);

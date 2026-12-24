@@ -16,6 +16,8 @@ import {
 import { GAME_MASCOT_ASSETS, type GameResult } from "@/games/types";
 import { calcReward } from "@/games/utils";
 import { createGameAudio } from "@/games/audio";
+import AddToNotebookButton from "@/components/AddToNotebookButton";
+import { useArcadeGameWords } from "@/components/games/ArcadeGameContext";
 
 const sora = Sora({
   subsets: ["latin"],
@@ -69,8 +71,17 @@ export default function GameShell({
   children,
 }: GameShellProps) {
   const audio = useMemo(() => createGameAudio(), []);
+  const allGameWords = useArcadeGameWords();
   const [muted, setMuted] = useState(() => audio.isMuted());
   const [showHowTo, setShowHowTo] = useState(false);
+
+  const wrongWordsList = useMemo(() => {
+    if (!result || result.wrongItemIds.length === 0) return [];
+    const uniqueIds = Array.from(new Set(result.wrongItemIds));
+    return uniqueIds
+      .map((id) => allGameWords.find((w) => w.id === id))
+      .filter((w): w is NonNullable<typeof w> => Boolean(w));
+  }, [result, allGameWords]);
 
   // Auto-pause when tab is hidden
   useEffect(() => {
@@ -260,6 +271,64 @@ export default function GameShell({
             </div>
 
             <div className="space-y-2.5 pt-1">
+              {wrongWordsList.length > 0 && (
+                <div
+                  style={{
+                    backgroundColor: "rgba(255, 255, 255, 0.06)",
+                    border: "1px solid rgba(255, 255, 255, 0.14)",
+                    borderRadius: "14px",
+                    padding: "12px",
+                    textAlign: "left",
+                    maxHeight: "190px",
+                    overflowY: "auto",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "8px",
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: "12px",
+                      fontWeight: 800,
+                      color: "#C5EF54",
+                    }}
+                  >
+                    Zorlandığın Kelimeler
+                  </div>
+                  {wrongWordsList.map((w) => (
+                    <div
+                      key={w.id}
+                      style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "8px",
+                        padding: "8px 10px",
+                        borderRadius: "10px",
+                        backgroundColor: "rgba(0, 0, 0, 0.25)",
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 800, fontSize: "13px", color: "#fff" }}>
+                          {w.en}
+                        </div>
+                        <div style={{ fontSize: "11.5px", color: "#cbd5e1" }}>
+                          {w.tr}
+                        </div>
+                      </div>
+                      <AddToNotebookButton
+                        word={w.en}
+                        meaning={w.tr}
+                        unit={w.category}
+                        variant="dark"
+                        compact
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {result.wrongItemIds.length > 0 && (
                 <button
                   type="button"

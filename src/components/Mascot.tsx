@@ -6,11 +6,13 @@ import {
   MASCOT_BASE_Z,
   MASCOT_ITEM_MAP,
   MASCOT_STAGE_SIZE,
+  getBackgroundCss,
   isSlotBlockedByHelmet,
   type EquippedBySlot,
   type MascotItem,
   type OffsetsByItem,
 } from "@/data/mascotShop";
+import "./Mascot.css";
 
 export interface CalibrationTransform {
   x: number;
@@ -25,6 +27,7 @@ export interface MascotProps {
   selectedItemId?: string | null;
   crop?: "full" | "head-body";
   bounce?: boolean;
+  showBackground?: boolean;
   className?: string;
 }
 
@@ -44,24 +47,20 @@ function MascotLayerImage({
   return (
     <div
       style={style}
-      className={`pointer-events-none select-none ${
-        isSelected
-          ? "ring-2 ring-[#FF7139] ring-offset-2 ring-offset-transparent rounded-xl"
-          : ""
+      className={`yg-mascot-layer${
+        isSelected ? " yg-mascot-layer--selected" : ""
       }`}
     >
       {failed ? (
-        <div
-          aria-label={alt}
-          className="w-full h-full rounded-2xl bg-slate-600/35 border border-slate-500/40"
-        />
+        <div aria-label={alt} className="yg-mascot-fallback" />
       ) : (
+        /* eslint-disable-next-line @next/next/no-img-element */
         <img
           src={src}
           alt={alt}
           draggable={false}
           onError={() => setFailed(true)}
-          className="w-full h-full object-contain block"
+          className="yg-mascot-img"
         />
       )}
     </div>
@@ -75,6 +74,7 @@ export default function Mascot({
   selectedItemId,
   crop = "full",
   bounce = false,
+  showBackground = false,
   className = "",
 }: MascotProps) {
   const activeItems: MascotItem[] = [];
@@ -84,7 +84,7 @@ export default function Mascot({
     const itemId = equipped[slot];
     if (!itemId) return;
     const item = MASCOT_ITEM_MAP[itemId];
-    if (item) activeItems.push(item);
+    if (item && item.src) activeItems.push(item);
   });
 
   const sortedItems = [...activeItems].sort((a, b) => a.z - b.z);
@@ -127,20 +127,28 @@ export default function Mascot({
 
   return (
     <div
-      className={`relative aspect-square w-full overflow-hidden ${
-        bounce ? "motion-safe:animate-[mascotBounce_320ms_ease-out]" : ""
-      } ${className}`}
+      className={`yg-mascot${bounce ? " yg-mascot--bounce" : ""}${
+        className ? ` ${className}` : ""
+      }`}
     >
+      {showBackground && (
+        <div
+          className="yg-mascot-bg"
+          aria-hidden="true"
+          style={{ background: getBackgroundCss(equipped) }}
+        />
+      )}
+
       <div
-        className={`relative w-full h-full ${
-          crop === "head-body" ? "scale-[1.18] translate-y-[4%]" : ""
+        className={`yg-mascot-inner${
+          crop === "head-body" ? " yg-mascot-inner--crop" : ""
         }`}
       >
         {behindItems.map(renderItem)}
 
         <MascotLayerImage
           src={MASCOT_BASE_SRC}
-          alt="Maskot"
+          alt="Bilge Baykuş Maskotu"
           style={{
             position: "absolute",
             inset: 0,

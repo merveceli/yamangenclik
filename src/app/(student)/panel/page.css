@@ -1,0 +1,862 @@
+/* ==========================================================================
+   Student Home Panel — Yaman Gençlik Refined Visual Identity
+   Warm Cream (#FAF5EE) · Deep Ink (#232120) · Brand Orange (#F26E35)
+   Soft Peach (#FDE5D2) · Sage (#DFE8DC) · Lilac (#E9E0F6) · Butter (#FDEBC8)
+   ========================================================================== */
+
+.sp-page {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 20px 32px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  font-family: var(--font-sans, "DM Sans", ui-sans-serif, system-ui, sans-serif);
+  color: var(--text-primary, #232120);
+  box-sizing: border-box;
+}
+
+/* ==========================================================================
+   1. HERO BANNER (Seamless Edge Blending, Generous Spacing)
+   ========================================================================== */
+.sp-hero {
+  position: relative;
+  border-radius: 28px;
+  background: linear-gradient(112deg, #FFF7EF 0%, #FBE7D8 48%, #F4E1D1 100%);
+  border: 1px solid rgba(242, 110, 53, 0.14);
+  box-shadow: 0 12px 30px rgba(35, 33, 32, 0.055);
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  align-items: center;
+  min-height: 256px;
+}
+
+.sp-hero-copy {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 36px 28px 36px 40px;
+}
+
+.sp-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(242, 110, 53, 0.18);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #a94f26;
+}
+
+.sp-hero-title {
+  margin: 0;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: clamp(30px, 3.2vw, 42px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: var(--text-primary, #232120);
+}
+
+.sp-hero-desc {
+  margin: 0;
+  max-width: 420px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.52;
+  color: #5b4d43;
+}
+
+.sp-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  margin-top: 4px;
+  padding: 0 24px;
+  border-radius: 999px;
+  background-color: var(--yg-orange, #F26E35);
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 10px 22px rgba(242, 110, 53, 0.28);
+  transition: transform 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+  white-space: nowrap;
+}
+
+.sp-cta-btn:hover {
+  background-color: var(--yg-orange-hover, #e05d25);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 26px rgba(242, 110, 53, 0.34);
+}
+
+.sp-cta-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.sp-hero-media {
+  position: relative;
+  height: 100%;
+  min-height: 256px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.45) 14%,
+    #000000 32%,
+    #000000 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.45) 14%,
+    #000000 32%,
+    #000000 100%
+  );
+}
+
+.sp-hero-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+  display: block;
+}
+
+/* ==========================================================================
+   2. MIDDLE SPLIT GRID (Bugünün Keşifleri 2x2 + Sınıf Rekabeti)
+   ========================================================================== */
+.sp-middle-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.sp-discover-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sp-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.sp-section-title {
+  margin: 0;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary, #232120);
+}
+
+.sp-section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--yg-orange, #F26E35);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sp-section-link:hover {
+  text-decoration: underline;
+}
+
+.sp-discover-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 14px;
+}
+
+/* Balanced Horizontal Card: ~42% image, ~58% text */
+.sp-discover-card {
+  display: grid;
+  grid-template-columns: 42% minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px 12px 12px;
+  border-radius: 22px;
+  text-decoration: none;
+  color: var(--text-primary, #232120);
+  border: 1px solid rgba(35, 33, 32, 0.055);
+  box-shadow: 0 6px 18px rgba(35, 33, 32, 0.045);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  min-width: 0;
+  min-height: 136px;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.sp-discover-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(35, 33, 32, 0.09);
+}
+
+.sp-discover-card:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.sp-discover-card--peach {
+  background-color: var(--yg-peach, #FDE5D2);
+}
+
+.sp-discover-card--sage {
+  background-color: var(--yg-sage, #DFE8DC);
+}
+
+.sp-discover-card--lilac {
+  background-color: var(--yg-lilac, #E9E0F6);
+}
+
+.sp-discover-card--yellow {
+  background-color: var(--yg-yellow, #FDEBC8);
+}
+
+.sp-discover-media {
+  width: 100%;
+  height: 100%;
+  min-height: 108px;
+  max-height: 140px;
+  aspect-ratio: 1 / 1;
+  border-radius: 15px;
+  overflow: hidden;
+  background-color: rgba(255, 255, 255, 0.52);
+  justify-self: stretch;
+}
+
+.sp-discover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sp-discover-card:hover .sp-discover-img {
+  transform: scale(1.045);
+}
+
+.sp-discover-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding-right: 2px;
+}
+
+.sp-discover-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.sp-discover-title {
+  margin: 0;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--text-primary, #232120);
+}
+
+.sp-discover-sub {
+  margin: 5px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #554e47;
+}
+
+.sp-discover-arrow {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background-color: #FFFFFF;
+  color: var(--text-primary, #232120);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 10px rgba(35, 33, 32, 0.08);
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+
+.sp-discover-card:hover .sp-discover-arrow {
+  background-color: var(--yg-orange, #F26E35);
+  color: #FFFFFF;
+  transform: translateX(2px);
+}
+
+/* ==========================================================================
+   3. CLASS RIVALRY DARK INK CARD (#232120) — Top-Anchored, Balanced
+   ========================================================================== */
+.sp-rival-card {
+  position: relative;
+  border-radius: 26px;
+  background-color: var(--bg-sidebar, #232120);
+  color: #FAF5EE;
+  padding: 20px 20px 18px;
+  box-shadow: 0 14px 30px rgba(35, 33, 32, 0.15);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 16px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.sp-rival-glow {
+  position: absolute;
+  top: -45px;
+  right: -45px;
+  width: 150px;
+  height: 150px;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    rgba(244, 185, 66, 0.22) 0%,
+    rgba(242, 110, 53, 0.08) 45%,
+    rgba(242, 110, 53, 0) 72%
+  );
+  pointer-events: none;
+}
+
+.sp-rival-head {
+  position: relative;
+  z-index: 1;
+}
+
+.sp-rival-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sp-rival-trophy-badge {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background-color: rgba(244, 185, 66, 0.18);
+  border: 1px solid rgba(244, 185, 66, 0.36);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 6px 14px rgba(244, 185, 66, 0.12);
+}
+
+.sp-rival-trophy {
+  color: var(--yg-gold, #F4B942);
+}
+
+.sp-rival-title {
+  margin: 0;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: #FFFFFF;
+  line-height: 1.15;
+}
+
+.sp-rival-sub {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: rgba(250, 245, 238, 0.66);
+}
+
+.sp-rival-bars {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sp-rival-empty {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(250, 245, 238, 0.72);
+}
+
+.sp-rival-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background-color: rgba(250, 245, 238, 0.055);
+  border: 1px solid rgba(250, 245, 238, 0.08);
+}
+
+.sp-rival-row--leader {
+  background-color: rgba(242, 110, 53, 0.11);
+  border-color: rgba(242, 110, 53, 0.28);
+}
+
+.sp-rival-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+.sp-rival-class-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sp-rival-rank {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background-color: rgba(250, 245, 238, 0.14);
+  color: #FAF5EE;
+  font-size: 11.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sp-rival-rank--gold {
+  background-color: var(--yg-gold, #F4B942);
+  color: #232120;
+}
+
+.sp-rival-class-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-rival-xp {
+  font-size: 14.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #FFFFFF;
+  white-space: nowrap;
+}
+
+.sp-rival-track {
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  background-color: rgba(250, 245, 238, 0.14);
+  overflow: hidden;
+}
+
+.sp-rival-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.sp-rival-fill--orange {
+  background: linear-gradient(90deg, #F26E35 0%, #FF965E 100%);
+}
+
+.sp-rival-fill--cream {
+  background-color: #EFE8DE;
+}
+
+.sp-rival-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.sp-rival-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background-color: rgba(250, 245, 238, 0.1);
+  color: rgba(250, 245, 238, 0.78);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sp-rival-btn {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background-color: rgba(250, 245, 238, 0.11);
+  color: #FFFFFF;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid rgba(250, 245, 238, 0.16);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.sp-rival-btn:hover {
+  background-color: var(--yg-orange, #F26E35);
+  border-color: var(--yg-orange, #F26E35);
+  color: #FFFFFF;
+}
+
+/* ==========================================================================
+   4. BOTTOM ROW (Devam Et Card + Mascot Motivation Card)
+   ========================================================================== */
+.sp-bottom-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.sp-continue-card {
+  background-color: #FFFFFF;
+  border: 1px solid rgba(35, 33, 32, 0.08);
+  border-radius: 26px;
+  padding: 20px 22px;
+  box-shadow: 0 8px 22px rgba(35, 33, 32, 0.045);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.sp-continue-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-primary, #232120);
+}
+
+.sp-continue-play {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background-color: var(--yg-orange, #F26E35);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sp-continue-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.sp-continue-thumb {
+  width: 132px;
+  aspect-ratio: 16 / 10;
+  border-radius: 16px;
+  overflow: hidden;
+  background-color: var(--yg-peach-soft, #FFF1E6);
+  flex-shrink: 0;
+  border: 1px solid rgba(35, 33, 32, 0.06);
+}
+
+.sp-continue-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+
+.sp-continue-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.sp-continue-title {
+  margin: 0;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: 17.5px;
+  font-weight: 800;
+  color: var(--text-primary, #232120);
+}
+
+.sp-continue-meta {
+  margin: 3px 0 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary, #686159);
+}
+
+.sp-continue-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background-color: #EFEAE2;
+  overflow: hidden;
+}
+
+.sp-continue-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #F26E35 0%, #FF965E 100%);
+  transition: width 0.35s ease;
+}
+
+.sp-continue-cta {
+  margin-top: 0;
+  min-height: 44px;
+  padding: 0 22px;
+}
+
+/* Mascot Motivation Card (Compact & Supportive) */
+.sp-cheer-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 18px 10px 22px;
+  border-radius: 26px;
+  background: linear-gradient(135deg, #FFF7EE 0%, #FDE5D2 100%);
+  border: 1px solid rgba(242, 110, 53, 0.16);
+  box-shadow: 0 8px 22px rgba(35, 33, 32, 0.045);
+  text-decoration: none;
+  color: var(--text-primary, #232120);
+  overflow: hidden;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.sp-cheer-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px rgba(35, 33, 32, 0.09);
+}
+
+.sp-cheer-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 6px;
+  min-width: 0;
+}
+
+.sp-cheer-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a94f26;
+}
+
+.sp-cheer-text {
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.08;
+  color: #2f2620;
+}
+
+.sp-cheer-sub {
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #7c6352;
+}
+
+.sp-cheer-media {
+  width: 112px;
+  height: 118px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sp-cheer-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  display: block;
+}
+
+/* ==========================================================================
+   Responsive Breakpoints (1440px, 768px, 390px, 360px)
+   ========================================================================== */
+@media (max-width: 1120px) {
+  .sp-middle-grid,
+  .sp-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 960px) {
+  .sp-page {
+    padding: 18px 20px 28px;
+    gap: 18px;
+  }
+
+  .sp-hero {
+    grid-template-columns: 1fr;
+    min-height: auto;
+  }
+
+  .sp-hero-copy {
+    padding: 24px 24px 12px;
+  }
+
+  .sp-hero-media {
+    min-height: auto;
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(0, 0, 0, 0.5) 14%,
+      #000000 30%,
+      #000000 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(0, 0, 0, 0.5) 14%,
+      #000000 30%,
+      #000000 100%
+    );
+  }
+}
+
+@media (max-width: 640px) {
+  .sp-page {
+    padding: 14px 14px 24px;
+    gap: 16px;
+  }
+
+  .sp-hero {
+    border-radius: 22px;
+  }
+
+  .sp-hero-copy {
+    padding: 20px 18px 10px;
+    gap: 10px;
+  }
+
+  .sp-hero-title {
+    font-size: 26px;
+  }
+
+  .sp-hero-desc {
+    font-size: 13.5px;
+  }
+
+  .sp-hero-copy .sp-cta-btn {
+    width: 100%;
+  }
+
+  .sp-hero-media {
+    aspect-ratio: 16 / 10;
+  }
+
+  .sp-discover-grid {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+
+  .sp-discover-card {
+    grid-template-columns: 40% minmax(0, 1fr);
+    min-height: 112px;
+    padding: 10px 12px 10px 10px;
+    gap: 12px;
+    border-radius: 20px;
+  }
+
+  .sp-discover-media {
+    min-height: 90px;
+    max-height: 118px;
+    border-radius: 13px;
+  }
+
+  .sp-discover-title {
+    font-size: 15.5px;
+  }
+
+  .sp-discover-sub {
+    font-size: 12.5px;
+  }
+
+  .sp-rival-card {
+    padding: 18px 16px 16px;
+    border-radius: 22px;
+  }
+
+  .sp-continue-card {
+    padding: 16px;
+    border-radius: 22px;
+  }
+
+  .sp-continue-body {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .sp-continue-thumb {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+  }
+
+  .sp-continue-cta {
+    width: 100%;
+  }
+
+  .sp-cheer-card {
+    padding: 14px 14px 8px 18px;
+    border-radius: 22px;
+  }
+
+  .sp-cheer-text {
+    font-size: 18.5px;
+  }
+
+  .sp-cheer-media {
+    width: 96px;
+    height: 102px;
+  }
+}

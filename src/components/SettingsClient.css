@@ -1,0 +1,359 @@
+/* ==========================================================================
+   SettingsClient — Vanilla CSS (Yaman Gençlik Palette)
+   ========================================================================== */
+
+.st-root {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 24px 20px 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  font-family: var(--font-sans, "DM Sans", ui-sans-serif, system-ui, sans-serif);
+  color: var(--text-primary, #202020);
+}
+
+.st-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.st-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background-color: #202020;
+  color: #c5ef54;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.st-title {
+  margin: 0;
+  font-family: var(--font-display, "Bricolage Grotesque", ui-sans-serif, sans-serif);
+  font-size: clamp(26px, 3vw, 32px);
+  font-weight: 900;
+  letter-spacing: -0.025em;
+}
+
+.st-subtitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary, #5c5c5c);
+}
+
+/* Save indicator */
+.st-status {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background-color: rgba(197, 239, 84, 0.35);
+  border: 1.5px solid #202020;
+  color: #202020;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* Cards */
+.st-card {
+  background-color: var(--bg-surface, #fcfbf7);
+  border: 1.5px solid var(--border-crisp, #d7cfbc);
+  border-radius: 20px;
+  padding: 22px;
+  box-shadow: 0 10px 24px rgba(32, 32, 32, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.st-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.st-icon-box {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background-color: #202020;
+  color: #c5ef54;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.st-icon-box--orange {
+  background-color: #ff7139;
+  color: #202020;
+}
+
+.st-card-title {
+  margin: 0;
+  font-family: var(--font-display, "Bricolage Grotesque", ui-sans-serif, sans-serif);
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.st-card-desc {
+  margin: 3px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary, #5c5c5c);
+}
+
+/* Row with switch */
+.st-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.st-toggle-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.st-switch {
+  appearance: none;
+  position: relative;
+  width: 58px;
+  height: 32px;
+  border-radius: 999px;
+  border: 2px solid #202020;
+  background-color: #ded7c6;
+  cursor: pointer;
+  transition: background-color 180ms ease;
+  flex-shrink: 0;
+}
+
+.st-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: #202020;
+  transition: transform 180ms ease;
+}
+
+.st-switch--on {
+  background-color: #c5ef54;
+}
+
+.st-switch--on::after {
+  transform: translateX(26px);
+}
+
+.st-switch-label {
+  font-size: 13.5px;
+  font-weight: 800;
+  min-width: 52px;
+}
+
+/* Option Grids */
+.st-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.st-options--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.st-option-btn {
+  appearance: none;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1.5px solid #d5ccb7;
+  background-color: #f6f3ea;
+  color: #202020;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 150ms ease, background-color 150ms ease, transform 120ms ease;
+}
+
+.st-option-btn:hover {
+  border-color: #202020;
+}
+
+.st-option-btn--active {
+  background-color: #202020;
+  color: #f6f3ea;
+  border-color: #202020;
+  box-shadow: 0 8px 18px rgba(32, 32, 32, 0.14);
+}
+
+.st-option-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.st-option-title {
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.st-option-btn--active .st-option-title {
+  color: #c5ef54;
+}
+
+.st-option-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: #5c5c5c;
+}
+
+.st-option-btn--active .st-option-sub {
+  color: rgba(246, 243, 234, 0.78);
+}
+
+.st-theme-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1.5px solid #202020;
+  flex-shrink: 0;
+}
+
+.st-theme-swatch--cream {
+  background: linear-gradient(135deg, #f6f3ea 50%, #c5ef54 50%);
+}
+
+.st-theme-swatch--soft {
+  background: linear-gradient(135deg, #efeae0 50%, #e5b887 50%);
+}
+
+.st-theme-swatch--contrast {
+  background: linear-gradient(135deg, #ffffff 50%, #202020 50%);
+}
+
+/* Action pill button */
+.st-test-btn {
+  appearance: none;
+  align-self: flex-start;
+  padding: 9px 15px;
+  border-radius: 10px;
+  border: 1.5px solid #202020;
+  background-color: #ffffff;
+  color: #202020;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.st-test-btn:hover {
+  background-color: #c5ef54;
+}
+
+/* Preview Box */
+.st-preview-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1.5px dashed #b9b09b;
+  background-color: var(--bg-canvas, #f6f3ea);
+  color: var(--text-primary, #202020);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.st-preview-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary, #5c5c5c);
+}
+
+/* Logout Section */
+.st-card--logout {
+  background-color: #202020;
+  color: #f6f3ea;
+  border-color: #202020;
+}
+
+.st-card--logout .st-card-desc {
+  color: rgba(246, 243, 234, 0.72);
+}
+
+.st-student-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background-color: rgba(246, 243, 234, 0.1);
+  border: 1px solid rgba(246, 243, 234, 0.16);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #f6f3ea;
+}
+
+.st-logout-btn {
+  appearance: none;
+  padding: 13px 22px;
+  border-radius: 12px;
+  border: none;
+  background-color: #ff7139;
+  color: #202020;
+  font-size: 14.5px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 140ms ease;
+}
+
+.st-logout-btn:hover:not(:disabled) {
+  background-color: #f25f24;
+  transform: translateY(-1px);
+}
+
+.st-logout-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+@media (max-width: 640px) {
+  .st-root {
+    padding: 16px 14px 36px;
+  }
+
+  .st-options,
+  .st-options--3 {
+    grid-template-columns: 1fr;
+  }
+
+  .st-logout-btn {
+    width: 100%;
+  }
+}

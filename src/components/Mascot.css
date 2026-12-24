@@ -1,0 +1,75 @@
+/* ==========================================================================
+   Mascot — Vanilla CSS layered Owl stage
+   ========================================================================== */
+
+.yg-mascot {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.yg-mascot--bounce {
+  animation: ygMascotBounce 320ms ease-out;
+}
+
+@keyframes ygMascotBounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-10px) scale(1.03);
+  }
+}
+
+.yg-mascot-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  transition: background 240ms ease;
+}
+
+.yg-mascot-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.yg-mascot-inner--crop {
+  transform: scale(1.18) translateY(4%);
+}
+
+.yg-mascot-layer {
+  pointer-events: none;
+  user-select: none;
+}
+
+.yg-mascot-layer--selected {
+  outline: 2px solid #ff7139;
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+.yg-mascot-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.yg-mascot-fallback {
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  background: rgba(146, 146, 146, 0.28);
+  border: 1px solid rgba(146, 146, 146, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yg-mascot--bounce {
+    animation: none;
+  }
+}

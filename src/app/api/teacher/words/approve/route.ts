@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { generateAndStoreWordAudio } from "@/lib/audio/tts";
+import { createVocabularyNotification } from "@/lib/notifications";
 
 export async function POST(request: NextRequest) {
   const teacher = await getTeacherSession();
@@ -39,6 +40,7 @@ export async function POST(request: NextRequest) {
   }
 
   const shouldGenerateAudio = body.generateAudio !== false;
+  const approvedIds: string[] = [];
 
   for (const w of words) {
     let audioUrl = w.audio_url;
@@ -46,7 +48,7 @@ export async function POST(request: NextRequest) {
       audioUrl = await generateAndStoreWordAudio(w.id, w.english);
     }
 
-    await supabase
+    const { error: upErr } = await supabase
       .from("words")
       .update({
         status: "approved",
@@ -55,7 +57,21 @@ export async function POST(request: NextRequest) {
       })
       .eq("id", w.id)
       .eq("school_id", teacher.school_id);
+
+    if (!upErr) {
+      approvedIds.push(w.id);
+    }
   }
 
-  return NextResponse.json({ ok: true, count: words.length });
+  if (approvedIds.length > 0) {
+    await createVocabularyNotification({
+      schoolId: teacher.school_id,
+      teacherId: teacher.id,
+      teacherName: teacher.full_name,
+      wordIds: approvedIds,
+      wordCount: approvedIds.length,
+    });
+  }
+
+  return NextResponse.json({ ok: true, count: approvedIds.length });
 }

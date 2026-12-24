@@ -1,157 +1,581 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Home,
   Gamepad2,
-  BookMarked,
   BookOpen,
-  BarChart3,
+  BookMarked,
   Trophy,
-  ClipboardCheck,
   ShoppingBag,
+  ClipboardCheck,
+  BarChart3,
   Settings,
-  Zap,
+  Flame,
+  Star,
   Bell,
-  ChevronRight,
+  ChevronDown,
+  LogOut,
+  Menu,
+  X,
+  Layers,
 } from "lucide-react";
-import StudentLogoutButton from "@/components/StudentLogoutButton";
+import PreferencesHydrator from "@/components/PreferencesHydrator";
+import PoolNotificationBanner from "@/components/PoolNotificationBanner";
+import type { PoolNotificationSummary } from "@/lib/notifications";
+import "./StudentShell.css";
 
 const NAV_ITEMS = [
-  { href: "/panel", label: "Ana Sayfa", icon: Home },
-  { href: "/oyunlar", label: "Oyunlar", icon: Gamepad2 },
-  { href: "/sozluk", label: "5. Sınıf Sözlük", icon: BookMarked },
-  { href: "/kelime-defterim", label: "Kelime Defterim", icon: BookOpen },
-  { href: "/ilerlemem", label: "İlerlemem", icon: BarChart3 },
-  { href: "/skor-tablosu", label: "Skor Tablosu", icon: Trophy },
-  { href: "/etkinlikler", label: "Ödevler", icon: ClipboardCheck },
-  { href: "/maskot-magazasi", label: "Maskot Mağazası", icon: ShoppingBag },
-  { href: "/ilerlemem#ayarlar", label: "Ayarlar", icon: Settings },
+  { href: "/panel", label: "Ana Sayfa", shortLabel: "Ana Sayfa", icon: Home },
+  { href: "/oyunlar", label: "Oyunlar", shortLabel: "Oyunlar", icon: Gamepad2 },
+  {
+    href: "/flash-kartlar",
+    label: "Flash Kartlar",
+    shortLabel: "Kartlar",
+    icon: Layers,
+  },
+  {
+    href: "/kelime-defterim",
+    label: "Kelime Defterim",
+    shortLabel: "Defterim",
+    icon: BookOpen,
+  },
+  {
+    href: "/skor-tablosu",
+    label: "Sıralama",
+    shortLabel: "Sıralama",
+    icon: Trophy,
+  },
+  {
+    href: "/maskot-magazasi",
+    label: "Maskot Mağazası",
+    shortLabel: "Mağaza",
+    icon: ShoppingBag,
+  },
+  {
+    href: "/etkinlikler",
+    label: "Ödevler",
+    shortLabel: "Ödevler",
+    icon: ClipboardCheck,
+  },
+  {
+    href: "/ilerlemem",
+    label: "İlerlemem",
+    shortLabel: "İlerlemem",
+    icon: BarChart3,
+  },
+  { href: "/ayarlar", label: "Ayarlar", shortLabel: "Ayarlar", icon: Settings },
+  {
+    href: "/sozluk?tab=havuz",
+    match: "/sozluk",
+    label: "Ortak Havuz",
+    shortLabel: "Havuz",
+    icon: BookMarked,
+  },
+];
+
+const MOBILE_PRIMARY_ITEMS = [
+  NAV_ITEMS[0], // Ana Sayfa
+  NAV_ITEMS[1], // Oyunlar
+  NAV_ITEMS[2], // Flash Kartlar
+  NAV_ITEMS[3], // Kelime Defterim
+];
+
+const MOBILE_MORE_ITEMS = [
+  NAV_ITEMS[4], // Sıralama
+  NAV_ITEMS[5], // Maskot Mağazası
+  NAV_ITEMS[6], // Ödevler
+  NAV_ITEMS[7], // İlerlemem
+  NAV_ITEMS[9], // Ortak Havuz
+  NAV_ITEMS[8], // Ayarlar
 ];
 
 export default function StudentShell({
+  studentId,
+  schoolNumber,
   firstName,
+  lastName,
   className,
+  gender,
   totalPoints,
+  stars,
+  initialPoolNotification = null,
   children,
 }: {
+  studentId: string;
+  schoolNumber: string;
   firstName: string;
+  lastName: string;
   className: string;
+  gender: string;
   totalPoints: number;
+  stars: number;
+  initialPoolNotification?: PoolNotificationSummary | null;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const isGames = pathname.startsWith("/oyunlar");
-  const level = Math.max(1, Math.floor(totalPoints / 200) + 1);
+  const router = useRouter();
+  const beaconSentRef = useRef(false);
+  const profileRef = useRef<HTMLDivElement>(null);
+
+  const [hasUnreadPoolNotif, setHasUnreadPoolNotif] = useState(
+    Boolean(initialPoolNotification)
+  );
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const streakDays = Math.max(
+    1,
+    Math.min(30, stars || (totalPoints > 0 ? 1 : 0))
+  );
+
+  // Close profile dropdown on outside click or Escape
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        profileRef.current &&
+        !profileRef.current.contains(event.target as Node)
+      ) {
+        setProfileOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setProfileOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  // Close drawers when route changes
+  useEffect(() => {
+    setProfileOpen(false);
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const sendLogoutBeacon = () => {
+      if (beaconSentRef.current) return;
+      beaconSentRef.current = true;
+      const url = "/api/auth/student-logout?mode=beacon";
+      if (
+        typeof navigator !== "undefined" &&
+        typeof navigator.sendBeacon === "function"
+      ) {
+        const blob = new Blob([JSON.stringify({ studentId })], {
+          type: "application/json",
+        });
+        navigator.sendBeacon(url, blob);
+      } else {
+        fetch(url, {
+          method: "POST",
+          keepalive: true,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ studentId }),
+        }).catch(() => {});
+      }
+    };
+
+    const handleBeforeUnload = () => {
+      sendLogoutBeacon();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        sendLogoutBeacon();
+      } else if (document.visibilityState === "visible") {
+        beaconSentRef.current = false;
+      }
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [studentId]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.localStorage.setItem(
+      "yaman_student_profile",
+      JSON.stringify({
+        id: studentId,
+        schoolNumber,
+        firstName,
+        lastName,
+        className,
+        gender,
+        totalPoints,
+        stars,
+      })
+    );
+  }, [
+    studentId,
+    schoolNumber,
+    firstName,
+    lastName,
+    className,
+    gender,
+    totalPoints,
+    stars,
+  ]);
+
+  function isActive(item: (typeof NAV_ITEMS)[number]) {
+    const base = item.match ?? item.href;
+    if (base === "/panel") return pathname === "/panel";
+    return pathname === base || pathname.startsWith(`${base}/`);
+  }
+
+  const isMoreActive = MOBILE_MORE_ITEMS.some((item) => isActive(item));
+
+  async function handleLogout() {
+    await fetch("/api/auth/student-logout", { method: "POST" });
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem("yaman_student_profile");
+    }
+    router.push("/");
+    router.refresh();
+  }
 
   return (
-    <div className={`min-h-screen ${isGames ? "bg-[#202020] text-[#F6F3EA]" : "bg-[#F6F3EA] text-[#202020]"}`}>
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[236px] flex-col border-r border-black/10 bg-[#202020] text-[#F6F3EA] md:flex">
-        <Link href="/panel" className="flex h-[92px] items-center gap-3 border-b border-white/10 px-5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] bg-[#F6F3EA] p-1">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/images/school/logo.png" alt="" className="h-full w-full object-contain" />
-          </div>
-          <div>
-            <div className="font-display text-[20px] font-black leading-[0.9] tracking-[-0.04em]">YAMAN</div>
-            <div className="mt-1 text-[12px] font-bold text-[#C5EF54]">GENÇLİK / 5. SINIF</div>
+    <div className="ys-root">
+      <PreferencesHydrator />
+
+      {/* LEFT SIDEBAR (#232120) */}
+      <aside className="ys-sidebar" aria-label="Ana menü">
+        <Link href="/panel" className="ys-brand">
+          <div className="ys-brand-row">
+            <div className="ys-brand-logo">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/images/school/logo.png" alt="Yaman Gençlik" />
+            </div>
+            <div className="ys-brand-text">
+              <span className="ys-brand-name">
+                YAMAN<span className="ys-brand-dot">.</span>
+              </span>
+              <span className="ys-brand-sub">Gençlik</span>
+            </div>
           </div>
         </Link>
 
-        <nav className="flex-1 space-y-1 px-3 py-5" aria-label="Öğrenci menüsü">
+        <nav className="ys-nav" aria-label="Öğrenci menüsü">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const active =
-              pathname === item.href ||
-              (item.href !== "/panel" && !item.href.includes("#") && pathname.startsWith(item.href));
+            const active = isActive(item);
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`group flex min-h-[46px] items-center gap-3 rounded-[8px] px-3 text-[14px] font-bold transition ${
-                  active
-                    ? "bg-[#C5EF54] text-[#202020]"
-                    : "text-[#D9D5C9] hover:bg-white/[0.07] hover:text-white"
-                }`}
+                className={`ys-nav-link ${active ? "ys-nav-link--active" : ""}`}
+                aria-current={active ? "page" : undefined}
               >
-                <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={active ? 2.5 : 2} />
-                <span className="truncate">{item.label}</span>
-                {active && <ChevronRight className="ml-auto h-4 w-4" />}
+                <span className="ys-nav-icon" aria-hidden="true">
+                  <Icon size={18} strokeWidth={active ? 2.4 : 1.9} />
+                </span>
+                <span className="ys-nav-label">{item.label}</span>
               </Link>
             );
           })}
         </nav>
 
-        <div className="border-t border-white/10 p-3">
-          <div className="rounded-[10px] border border-white/10 bg-white/[0.04] p-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#C5EF54]">Seviye {level}</div>
-                <div className="mt-1 text-[13px] font-black">{totalPoints.toLocaleString("tr-TR")} PUAN</div>
-              </div>
-              <div className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-[#FF7139] text-[#202020]">
-                <Zap className="h-5 w-5" fill="currentColor" />
-              </div>
-            </div>
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
-              <div className="h-full w-[68%] rounded-full bg-[#C5EF54]" />
-            </div>
+        <div className="ys-sidebar-footer">
+          <div className="ys-sidebar-wave" aria-hidden="true" />
+          <div className="ys-sidebar-quote">
+            Learn
+            <br />
+            Grow
+            <br />
+            Be the best!
           </div>
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1 md:pl-[236px]">
-        <header className={`sticky top-0 z-30 flex h-[76px] items-center justify-between border-b px-5 sm:px-8 ${
-          isGames ? "border-white/10 bg-[#202020]" : "border-[#DDD7C8] bg-[#F6F3EA]/95 backdrop-blur"
-        }`}>
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FF7139] font-display text-sm font-black text-[#202020]">
-              {firstName.slice(0, 1).toUpperCase()}
-            </div>
-            <div>
-              <div className="font-display text-[15px] font-black leading-tight">Merhaba, {firstName}</div>
-              <div className={`text-[12px] font-bold ${isGames ? "text-[#BDB8AA]" : "text-[#68665F]"}`}>{className} sınıfı</div>
-            </div>
+      {/* MAIN AREA */}
+      <div className="ys-main-wrap">
+        <header className="ys-topbar">
+          <div className="ys-greeting">
+            <h1 className="ys-greeting-title">Merhaba {firstName}!</h1>
+            <p className="ys-greeting-sub">
+              Bugün kendini biraz daha geliştir ({className} · {gender})
+            </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className={`hidden items-center gap-2 rounded-[8px] border px-3 py-2 text-[12px] font-black sm:flex ${
-              isGames ? "border-white/10 bg-white/[0.05]" : "border-[#DDD7C8] bg-[#FFFDF7]"
-            }`}>
-              <Trophy className="h-4 w-4 text-[#FF7139]" />
-              {totalPoints.toLocaleString("tr-TR")} PUAN
+          <div className="ys-topbar-right">
+            <div className="ys-stat-pill" aria-label="Günlük seri ve XP">
+              <span className="ys-stat-item">
+                <Flame size={15} fill="currentColor" className="ys-stat-flame" />
+                <span>{streakDays} Günlük Seri</span>
+              </span>
+              <span className="ys-stat-divider" aria-hidden="true" />
+              <span className="ys-stat-item">
+                <Star size={15} fill="currentColor" className="ys-stat-star" />
+                <span>{totalPoints.toLocaleString("tr-TR")} XP</span>
+              </span>
             </div>
-            <button type="button" className={`flex h-10 w-10 items-center justify-center rounded-[8px] border ${
-              isGames ? "border-white/10" : "border-[#DDD7C8] bg-[#FFFDF7]"
-            }`} aria-label="Bildirimler">
-              <Bell className="h-4 w-4" />
-            </button>
-            <StudentLogoutButton />
+
+            <Link
+              href={
+                hasUnreadPoolNotif ? "/sozluk?tab=havuz&yeni=1" : "/etkinlikler"
+              }
+              aria-label="Bildirimler ve Ödevler"
+              className="ys-icon-btn"
+            >
+              <Bell size={18} />
+              {hasUnreadPoolNotif && (
+                <span className="ys-notif-dot" aria-hidden="true" />
+              )}
+            </Link>
+
+            {/* Avatar + Profile Menu */}
+            <div className="ys-profile-wrap" ref={profileRef}>
+              <button
+                type="button"
+                className="ys-profile-trigger"
+                aria-expanded={profileOpen}
+                aria-haspopup="menu"
+                aria-label="Profil menüsü"
+                onClick={() => setProfileOpen((prev) => !prev)}
+              >
+                <div className="ys-avatar">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/images/student-avatar-default.webp"
+                    alt={`${firstName} ${lastName}`}
+                    className="ys-avatar-img"
+                  />
+                </div>
+                <ChevronDown
+                  size={15}
+                  className={`ys-profile-chevron ${
+                    profileOpen ? "ys-profile-chevron--open" : ""
+                  }`}
+                />
+              </button>
+
+              {profileOpen && (
+                <div className="ys-profile-menu" role="menu">
+                  <div className="ys-profile-menu-head">
+                    <div className="ys-profile-menu-avatar">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/images/student-avatar-default.webp"
+                        alt={`${firstName} ${lastName}`}
+                        className="ys-avatar-img"
+                      />
+                    </div>
+                    <div className="ys-profile-menu-info">
+                      <strong>
+                        {firstName} {lastName}
+                      </strong>
+                      <span>
+                        {className} · {gender} · No: {schoolNumber}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="ys-profile-menu-stats">
+                    <span>
+                      <Flame
+                        size={14}
+                        fill="currentColor"
+                        className="ys-stat-flame"
+                      />
+                      {streakDays} gün seri
+                    </span>
+                    <span>
+                      <Star
+                        size={14}
+                        fill="currentColor"
+                        className="ys-stat-star"
+                      />
+                      {totalPoints.toLocaleString("tr-TR")} XP
+                    </span>
+                  </div>
+
+                  <div className="ys-profile-menu-links">
+                    <Link
+                      href="/ilerlemem"
+                      role="menuitem"
+                      className="ys-profile-menu-link"
+                    >
+                      <BarChart3 size={16} />
+                      İlerlemem
+                    </Link>
+                    <Link
+                      href="/maskot-magazasi"
+                      role="menuitem"
+                      className="ys-profile-menu-link"
+                    >
+                      <ShoppingBag size={16} />
+                      Maskot Mağazası
+                    </Link>
+                    <Link
+                      href="/ayarlar"
+                      role="menuitem"
+                      className="ys-profile-menu-link"
+                    >
+                      <Settings size={16} />
+                      Ayarlar
+                    </Link>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="ys-profile-menu-logout"
+                      onClick={handleLogout}
+                    >
+                      <LogOut size={16} />
+                      Çıkış Yap
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
-        <nav className={`fixed bottom-0 left-0 right-0 z-50 grid grid-cols-5 border-t px-1 pb-[env(safe-area-inset-bottom)] md:hidden ${
-          isGames ? "border-white/10 bg-[#202020]" : "border-[#DDD7C8] bg-[#FFFDF7]"
-        }`} aria-label="Mobil menü">
-          {NAV_ITEMS.slice(0, 5).map((item) => {
-            const Icon = item.icon;
-            const active = pathname === item.href || (item.href !== "/panel" && pathname.startsWith(item.href));
-            return (
-              <Link key={item.href} href={item.href} className={`flex min-h-[62px] flex-col items-center justify-center gap-1 text-[10px] font-bold ${
-                active ? "text-[#FF7139]" : isGames ? "text-[#BDB8AA]" : "text-[#68665F]"
-              }`}>
-                <Icon className="h-5 w-5" strokeWidth={active ? 2.5 : 2} />
-                {item.label === "Ana Sayfa" ? "Ana" : item.label === "Kelime Defterim" ? "Defter" : item.label.split(" ")[0]}
-              </Link>
-            );
-          })}
-        </nav>
+        {/* Compact Mobile Stats Strip */}
+        <div className="ys-mobile-stats" aria-label="Günlük seri ve XP özeti">
+          <span className="ys-mobile-stat-chip">
+            <Flame size={14} fill="currentColor" className="ys-stat-flame" />
+            {streakDays} Günlük Seri
+          </span>
+          <span className="ys-mobile-stat-chip">
+            <Star size={14} fill="currentColor" className="ys-stat-star" />
+            {totalPoints.toLocaleString("tr-TR")} XP
+          </span>
+        </div>
 
-        <main className={`pb-20 md:pb-0 ${isGames ? "bg-[#202020]" : ""}`}>
-          {children}
-        </main>
+        <PoolNotificationBanner
+          initialNotification={initialPoolNotification}
+          onUnreadChange={setHasUnreadPoolNotif}
+        />
+
+        <main className="ys-main-content">{children}</main>
       </div>
+
+      {/* MOBILE BOTTOM NAVIGATION */}
+      <nav className="ys-mobile-nav" aria-label="Mobil menü">
+        {MOBILE_PRIMARY_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const active = isActive(item);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`ys-mobile-link ${
+                active ? "ys-mobile-link--active" : ""
+              }`}
+              aria-current={active ? "page" : undefined}
+            >
+              <Icon size={19} strokeWidth={active ? 2.4 : 1.9} />
+              <span>{item.shortLabel}</span>
+            </Link>
+          );
+        })}
+
+        <button
+          type="button"
+          className={`ys-mobile-link ${
+            mobileMenuOpen || isMoreActive ? "ys-mobile-link--active" : ""
+          }`}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="ys-mobile-drawer"
+          onClick={() => setMobileMenuOpen((prev) => !prev)}
+        >
+          {mobileMenuOpen ? (
+            <X size={19} strokeWidth={2.4} />
+          ) : (
+            <Menu size={19} strokeWidth={isMoreActive ? 2.4 : 1.9} />
+          )}
+          <span>Profil</span>
+        </button>
+      </nav>
+
+      {/* MOBILE MORE / PROFILE SHEET */}
+      {mobileMenuOpen && (
+        <div
+          className="ys-mobile-backdrop"
+          onClick={() => setMobileMenuOpen(false)}
+          role="presentation"
+        >
+          <div
+            id="ys-mobile-drawer"
+            className="ys-mobile-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Profil ve diğer menüler"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ys-mobile-sheet-head">
+              <div className="ys-profile-menu-avatar">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/student-avatar-default.webp"
+                  alt={`${firstName} ${lastName}`}
+                  className="ys-avatar-img"
+                />
+              </div>
+              <div className="ys-profile-menu-info">
+                <strong>
+                  {firstName} {lastName}
+                </strong>
+                <span>
+                  {className} · {gender} · {totalPoints.toLocaleString("tr-TR")} XP
+                </span>
+              </div>
+              <button
+                type="button"
+                className="ys-sheet-close"
+                aria-label="Menüyü kapat"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="ys-mobile-sheet-grid">
+              {MOBILE_MORE_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = isActive(item);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`ys-mobile-sheet-link ${
+                      active ? "ys-mobile-sheet-link--active" : ""
+                    }`}
+                  >
+                    <Icon size={19} />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              className="ys-mobile-sheet-logout"
+              onClick={handleLogout}
+            >
+              <LogOut size={17} />
+              Çıkış Yap
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

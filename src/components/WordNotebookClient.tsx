@@ -1,339 +1,459 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import Link from "next/link";
 import {
-  Volume2,
-  Star,
-  Search,
-  AlertTriangle,
-  CheckCircle2,
+  ArrowLeft,
   BookmarkCheck,
+  BookOpen,
+  CheckCircle2,
+  Play,
   RotateCcw,
+  Search,
+  Sparkles,
+  Volume2,
 } from "lucide-react";
+import "./WordNotebookClient.css";
 
 export interface NotebookWord {
   id: string;
-  english: string;
-  turkish: string;
-  phonetic: string | null;
-  example_sentence: string | null;
-  example_sentence_tr: string | null;
-  memory_tip: string | null;
-  audio_url: string | null;
-  progress: {
-    mastery_level: number;
-    correct_count: number;
-    wrong_count: number;
-    is_favorite: boolean;
-    needs_review: boolean;
-  } | null;
+  student_id: string;
+  word: string;
+  meaning: string;
+  unit: string | null;
+  example: string | null;
+  created_at: string;
 }
 
-function playAudio(english: string, audioUrl: string | null) {
-  if (audioUrl) {
-    const a = new Audio(audioUrl);
-    a.play().catch(() => {
-      if ("speechSynthesis" in window) {
-        const u = new SpeechSynthesisUtterance(english);
-        u.lang = "en-US";
-        window.speechSynthesis.speak(u);
-      }
-    });
-    return;
-  }
+function speakWord(text: string) {
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
-    const u = new SpeechSynthesisUtterance(english);
-    u.lang = "en-US";
-    window.speechSynthesis.speak(u);
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "en-US";
+    utterance.rate = 0.92;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
   }
+}
+
+function formatDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("tr-TR", {
+    timeZone: "Europe/Istanbul",
+    day: "numeric",
+    month: "long",
+  }).format(date);
 }
 
 export default function WordNotebookClient({
   initialItems,
+  loadError,
 }: {
   initialItems: NotebookWord[];
+  loadError?: string | null;
 }) {
   const [items, setItems] = useState<NotebookWord[]>(initialItems);
-  const [filter, setFilter] = useState<
-    "all" | "learned" | "needs_review" | "favorites"
-  >("all");
   const [query, setQuery] = useState("");
+  const [unitFilter, setUnitFilter] = useState<string>("ALL");
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  async function toggleFavorite(wordId: string, current: boolean) {
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === wordId
-          ? {
-              ...item,
-              progress: {
-                mastery_level: item.progress?.mastery_level ?? 0,
-                correct_count: item.progress?.correct_count ?? 0,
-                wrong_count: item.progress?.wrong_count ?? 0,
-                needs_review: item.progress?.needs_review ?? false,
-                is_favorite: !current,
-              },
-            }
-          : item
-      )
-    );
+  // Short review / practice mode state
+  const [reviewActive, setReviewActive] = useState(false);
+  const [reviewQueue, setReviewQueue] = useState<NotebookWord[]>([]);
+  const [reviewIndex, setReviewIndex] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const [reviewDone, setReviewDone] = useState(false);
+  const [learnedInSession, setLearnedInSession] = useState(0);
 
-    await fetch("/api/student/notebook", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ wordId, isFavorite: !current }),
-    });
-  }
-
-  async function toggleNeedsReview(wordId: string, current: boolean) {
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === wordId
-          ? {
-              ...item,
-              progress: {
-                mastery_level: item.progress?.mastery_level ?? 0,
-                correct_count: item.progress?.correct_count ?? 0,
-                wrong_count: item.progress?.wrong_count ?? 0,
-                is_favorite: item.progress?.is_favorite ?? false,
-                needs_review: !current,
-              },
-            }
-          : item
-      )
-    );
-
-    await fetch("/api/student/notebook", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ wordId, needsReview: !current }),
-    });
-  }
-
-  const personalItems = items.filter((w) => {
-    const p = w.progress;
-    if (!p) return false;
-    return (
-      p.is_favorite ||
-      p.needs_review ||
-      p.mastery_level >= 1 ||
-      p.correct_count > 0 ||
-      p.wrong_count > 0
-    );
-  });
-
-  const filtered = personalItems.filter((w) => {
-    const q = query.trim().toLowerCase();
-    if (
-      q &&
-      !w.english.toLowerCase().includes(q) &&
-      !w.turkish.toLowerCase().includes(q)
-    ) {
-      return false;
+  const units = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of items) {
+      if (item.unit && item.unit.trim()) set.add(item.unit.trim());
     }
-    if (filter === "learned") return (w.progress?.mastery_level ?? 0) >= 1;
-    if (filter === "needs_review") return Boolean(w.progress?.needs_review);
-    if (filter === "favorites") return Boolean(w.progress?.is_favorite);
-    return true;
-  });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "tr"));
+  }, [items]);
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-black uppercase tracking-wide text-amber-800">
-            <BookmarkCheck className="h-3.5 w-3.5" />
-            Kişisel Alanın • İlerleme &amp; Favoriler
+  const filteredItems = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase("tr-TR");
+    return items.filter((item) => {
+      if (unitFilter !== "ALL" && (item.unit ?? "").trim() !== unitFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.word.toLocaleLowerCase("tr-TR").includes(q) ||
+        item.meaning.toLocaleLowerCase("tr-TR").includes(q) ||
+        (item.unit ?? "").toLocaleLowerCase("tr-TR").includes(q)
+      );
+    });
+  }, [items, query, unitFilter]);
+
+  async function markAsLearned(id: string): Promise<boolean> {
+    setRemovingId(id);
+    setActionError(null);
+    try {
+      const response = await fetch(
+        `/api/student/notebook?id=${encodeURIComponent(id)}`,
+        { method: "DELETE" }
+      );
+      if (!response.ok) {
+        const data = (await response.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        setActionError(data.error ?? "Kelime silinemedi. Lütfen tekrar dene.");
+        return false;
+      }
+      setItems((prev) => prev.filter((item) => item.id !== id));
+      return true;
+    } catch {
+      setActionError("Bağlantı hatası. Lütfen tekrar dene.");
+      return false;
+    } finally {
+      setRemovingId(null);
+    }
+  }
+
+  function startReviewMode() {
+    const source = filteredItems.length > 0 ? filteredItems : items;
+    if (source.length === 0) return;
+    setReviewQueue([...source]);
+    setReviewIndex(0);
+    setRevealed(false);
+    setReviewDone(false);
+    setLearnedInSession(0);
+    setReviewActive(true);
+  }
+
+  function exitReviewMode() {
+    setReviewActive(false);
+    setReviewDone(false);
+    setRevealed(false);
+  }
+
+  function advanceReview() {
+    setRevealed(false);
+    if (reviewIndex + 1 >= reviewQueue.length) {
+      setReviewDone(true);
+    } else {
+      setReviewIndex((i) => i + 1);
+    }
+  }
+
+  async function handleReviewLearned() {
+    const current = reviewQueue[reviewIndex];
+    if (!current) return;
+    const ok = await markAsLearned(current.id);
+    if (ok) {
+      setLearnedInSession((n) => n + 1);
+      advanceReview();
+    }
+  }
+
+  // Review Mode View
+  if (reviewActive) {
+    const current = reviewQueue[reviewIndex];
+    const progressPct =
+      reviewQueue.length > 0
+        ? Math.round(
+            ((reviewDone ? reviewQueue.length : reviewIndex) /
+              reviewQueue.length) *
+              100
+          )
+        : 0;
+
+    return (
+      <div className="wn-root">
+        <div className="wn-review-shell">
+          <div className="wn-review-topbar">
+            <button
+              type="button"
+              className="wn-secondary-btn"
+              onClick={exitReviewMode}
+            >
+              <ArrowLeft size={15} />
+              Deftere Dön
+            </button>
+            <span className="wn-progress-label">
+              {reviewDone
+                ? `Tamamlandı (${reviewQueue.length} / ${reviewQueue.length})`
+                : `${reviewIndex + 1} / ${reviewQueue.length}`}
+            </span>
           </div>
-          <h1 className="text-2xl font-black text-slate-900">
-            Kişisel Kelime Defterim
-          </h1>
-          <p className="text-sm text-slate-500 font-semibold">
-            Yalnızca favorilediğin, &ldquo;tekrar et&rdquo; olarak işaretlediğin veya
-            çalıştığın kelimeler burada toplanır.
+
+          <div className="wn-progress-track">
+            <div
+              className="wn-progress-fill"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+
+          {actionError && (
+            <div className="wn-notice" role="alert">
+              {actionError}
+            </div>
+          )}
+
+          {reviewDone || !current ? (
+            <div className="wn-review-done">
+              <div className="wn-empty-icon">
+                <Sparkles size={28} />
+              </div>
+              <h2 className="wn-done-title">Harika Çalışma!</h2>
+              <p className="wn-done-stats">
+                {reviewQueue.length} kelimeyi tekrar ettin ·{" "}
+                {learnedInSession} kelimeyi &ldquo;Öğrendim&rdquo; olarak
+                defterinden çıkardın.
+              </p>
+              <div className="wn-header-actions">
+                <button
+                  type="button"
+                  className="wn-secondary-btn"
+                  onClick={exitReviewMode}
+                >
+                  <ArrowLeft size={15} />
+                  Defterime Dön
+                </button>
+                {items.length > 0 && (
+                  <button
+                    type="button"
+                    className="wn-primary-btn"
+                    onClick={startReviewMode}
+                  >
+                    <RotateCcw size={15} />
+                    Kalanlarla Tekrar Başlat
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div
+                role="button"
+                tabIndex={0}
+                className={`wn-flashcard ${
+                  revealed ? "wn-flashcard--revealed" : ""
+                }`}
+                onClick={() => setRevealed((prev) => !prev)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setRevealed((prev) => !prev);
+                  }
+                }}
+              >
+                {current.unit && (
+                  <span className="wn-unit-tag">{current.unit}</span>
+                )}
+                <h2 className="wn-flashcard-word">{current.word}</h2>
+                <button
+                  type="button"
+                  className="wn-secondary-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    speakWord(current.word);
+                  }}
+                >
+                  <Volume2 size={16} />
+                  Dinle
+                </button>
+
+                {revealed ? (
+                  <>
+                    <div className="wn-flashcard-meaning">
+                      {current.meaning || "Anlam eklenmemiş"}
+                    </div>
+                    {current.example && (
+                      <p className="wn-example">{current.example}</p>
+                    )}
+                  </>
+                ) : (
+                  <div className="wn-flashcard-hint">
+                    Anlamını görmek için karta dokun
+                  </div>
+                )}
+              </div>
+
+              <div className="wn-review-actions">
+                <button
+                  type="button"
+                  className="wn-keep-btn"
+                  onClick={advanceReview}
+                >
+                  <RotateCcw size={16} />
+                  Sonra Tekrar Et
+                </button>
+                <button
+                  type="button"
+                  className="wn-master-btn"
+                  disabled={removingId === current.id}
+                  onClick={handleReviewLearned}
+                >
+                  <CheckCircle2 size={16} />
+                  {removingId === current.id
+                    ? "Çıkarılıyor..."
+                    : "Öğrendim (Listeden Çıkar)"}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Main Notebook View
+  return (
+    <div className="wn-root">
+      <header className="wn-header">
+        <div className="wn-header-text">
+          <span className="wn-badge">
+            <BookmarkCheck size={13} />
+            Sana Özel • Supabase Kayıtlı
+          </span>
+          <h1 className="wn-title">Kişisel Kelime Defterim</h1>
+          <p className="wn-subtitle">
+            Oyunlarda ve testlerde &ldquo;Bu kelimeyi bilmiyorum / Defterime
+            Ekle&rdquo; diyerek kaydettiğin kelimeler yalnızca senin hesabında
+            listelenir.
           </p>
         </div>
 
-        <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Kelime ara..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-[#DDD7C8] focus:border-[#DDD7C8] focus:outline-none text-sm font-semibold"
-          />
-        </div>
-      </div>
-
-      {/* Filter Tabs */}
-      <div className="flex flex-wrap gap-2">
-        {[
-          { key: "all", label: `Defterimdekiler (${personalItems.length})` },
-          {
-            key: "favorites",
-            label: `Favoriler (${
-              personalItems.filter((i) => i.progress?.is_favorite).length
-            })`,
-          },
-          {
-            key: "needs_review",
-            label: `Tekrar Et (${
-              personalItems.filter((i) => i.progress?.needs_review).length
-            })`,
-          },
-          {
-            key: "learned",
-            label: `Öğrendiklerim (${
-              personalItems.filter((i) => (i.progress?.mastery_level ?? 0) >= 1)
-                .length
-            })`,
-          },
-        ].map((tab) => (
+        <div className="wn-header-actions">
           <button
-            key={tab.key}
-            onClick={() =>
-              setFilter(
-                tab.key as "all" | "learned" | "needs_review" | "favorites"
-              )
-            }
-            className={`px-4 py-2 rounded-2xl text-xs font-extrabold transition cursor-pointer ${
-              filter === tab.key
-                ? "bg-amber-500 text-white shadow-sm"
-                : "bg-white text-slate-600 border border-amber-200 hover:border-amber-400"
-            }`}
+            type="button"
+            className="wn-primary-btn"
+            disabled={items.length === 0}
+            onClick={startReviewMode}
           >
-            {tab.label}
+            <Play size={16} fill="currentColor" />
+            Defterimle Tekrar Başlat
           </button>
-        ))}
-      </div>
+        </div>
+      </header>
 
-      {filtered.length === 0 ? (
-        <div className="bg-amber-50/50 rounded-3xl p-10 text-center border border-amber-200 text-slate-500 font-bold space-y-1">
-          <div>
-            {personalItems.length === 0
-              ? "Kişisel kelime defterin henüz boş."
-              : "Bu filtrede kelime bulunamadı."}
+      {loadError && (
+        <div className="wn-notice" role="alert">
+          Kelime defteri tablosu okunamadı: {loadError}. Lütfen{" "}
+          <code>
+            supabase/migrations/20261223_student_vocabulary_notebook.sql
+          </code>{" "}
+          migration dosyasının Supabase üzerinde çalıştırıldığından emin olun.
+        </div>
+      )}
+
+      {actionError && (
+        <div className="wn-notice" role="alert">
+          {actionError}
+        </div>
+      )}
+
+      {items.length > 0 && (
+        <div className="wn-toolbar">
+          <div className="wn-search-wrap">
+            <Search size={16} className="wn-search-icon" />
+            <input
+              type="text"
+              className="wn-search-input"
+              placeholder="Kelime veya anlam ara..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
           </div>
-          {personalItems.length === 0 && (
-            <div className="text-xs font-semibold text-slate-400">
-              Alıştırmalarda çalıştığın, favorilediğin veya tekrar etmek istediğin kelimeler burada listelenir.
-            </div>
-          )}
+
+          <div className="wn-unit-filters">
+            <button
+              type="button"
+              className={`wn-chip ${
+                unitFilter === "ALL" ? "wn-chip--active" : ""
+              }`}
+              onClick={() => setUnitFilter("ALL")}
+            >
+              Tümü ({items.length})
+            </button>
+            {units.map((u) => (
+              <button
+                key={u}
+                type="button"
+                className={`wn-chip ${
+                  unitFilter === u ? "wn-chip--active" : ""
+                }`}
+                onClick={() => setUnitFilter(u)}
+              >
+                {u}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {items.length === 0 ? (
+        <div className="wn-empty">
+          <div className="wn-empty-icon">
+            <BookOpen size={26} />
+          </div>
+          <h2 className="wn-empty-title">Kelime defterin henüz boş</h2>
+          <p className="wn-empty-text">
+            Oyunlarda veya kelime testlerinde bilemediğin kelimelerin yanındaki{" "}
+            <strong>&ldquo;Bu kelimeyi bilmiyorum / Defterime Ekle&rdquo;</strong>{" "}
+            butonuna basarak buraya ekleyebilirsin.
+          </p>
+          <Link href="/oyunlar" className="wn-primary-btn">
+            <Play size={15} fill="currentColor" />
+            Oyunlara Git
+          </Link>
+        </div>
+      ) : filteredItems.length === 0 ? (
+        <div className="wn-empty">
+          <h2 className="wn-empty-title">Aramana uygun kelime bulunamadı</h2>
+          <p className="wn-empty-text">
+            Arama kelimesini veya ünite filtresini değiştirerek tekrar dene.
+          </p>
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((w) => {
-            const isFav = Boolean(w.progress?.is_favorite);
-            const needsRev = Boolean(w.progress?.needs_review);
-            const mastery = w.progress?.mastery_level ?? 0;
-
-            return (
-              <div
-                key={w.id}
-                className="bg-white rounded-xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between gap-3 hover:border-slate-300 transition"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => playAudio(w.english, w.audio_url)}
-                        className="w-10 h-10 rounded-2xl bg-[#FFFDF7] hover:bg-[#FFFDF7] text-[#202020] flex items-center justify-center shrink-0 cursor-pointer"
-                        title="Telaffuzu dinle"
-                      >
-                        <Volume2 className="w-5 h-5" />
-                      </button>
-                      <div>
-                        <h3 className="font-black text-lg text-slate-900 leading-tight">
-                          {w.english}
-                        </h3>
-                        {w.phonetic && (
-                          <div className="text-xs text-slate-400 font-mono">
-                            {w.phonetic}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => toggleFavorite(w.id, isFav)}
-                      className="p-1.5 rounded-xl hover:bg-amber-50 cursor-pointer"
-                      title="Favorilere ekle"
-                    >
-                      <Star
-                        className={`w-5 h-5 ${
-                          isFav
-                            ? "fill-amber-400 text-amber-500"
-                            : "text-slate-300"
-                        }`}
-                      />
-                    </button>
-                  </div>
-
-                  <div className="text-base font-extrabold text-[#202020]">
-                    {w.turkish}
-                  </div>
-
-                  {w.example_sentence && (
-                    <div className="text-xs bg-slate-50 rounded-2xl p-3 space-y-0.5">
-                      <div className="font-bold text-slate-700">
-                        {w.example_sentence}
-                      </div>
-                      {w.example_sentence_tr && (
-                        <div className="text-slate-400">
-                          {w.example_sentence_tr}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {w.memory_tip && (
-                    <div className="text-xs bg-[#FFFDF7] text-[#202020] rounded-2xl p-3 font-semibold">
-                      💡 {w.memory_tip}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs font-bold gap-2">
-                  <div className="flex items-center gap-2">
-                    {needsRev ? (
-                      <span className="inline-flex items-center gap-1 text-rose-600">
-                        <AlertTriangle className="w-3.5 h-3.5" />
-                        Tekrar Et
-                      </span>
-                    ) : mastery > 0 ? (
-                      <span className="inline-flex items-center gap-1 text-emerald-600">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Seviye {mastery}/5
-                      </span>
-                    ) : (
-                      <span className="text-slate-400">Yeni Kelime</span>
-                    )}
-                    {(w.progress?.correct_count || w.progress?.wrong_count) ? (
-                      <span className="text-[11px] text-slate-400 font-semibold">
-                        ({w.progress?.correct_count ?? 0}✓ / {w.progress?.wrong_count ?? 0}✗)
-                      </span>
-                    ) : null}
-                  </div>
-
+        <div className="wn-grid">
+          {filteredItems.map((item) => (
+            <article key={item.id} className="wn-card">
+              <div className="wn-card-top">
+                <div className="wn-card-word-group">
                   <button
                     type="button"
-                    onClick={() => toggleNeedsReview(w.id, needsRev)}
-                    className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-extrabold transition cursor-pointer ${
-                      needsRev
-                        ? "bg-rose-100 text-rose-700 hover:bg-rose-200"
-                        : "bg-slate-100 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
-                    }`}
-                    title="Tekrar et olarak işaretle"
+                    className="wn-audio-btn"
+                    title="Telaffuzu dinle"
+                    aria-label={`${item.word} kelimesini dinle`}
+                    onClick={() => speakWord(item.word)}
                   >
-                    <RotateCcw className="w-3 h-3" />
-                    {needsRev ? "Tekrarda" : "Tekrar Et"}
+                    <Volume2 size={18} />
                   </button>
+                  <div>
+                    <h3 className="wn-word">{item.word}</h3>
+                    {item.unit && (
+                      <span className="wn-unit-tag">{item.unit}</span>
+                    )}
+                  </div>
                 </div>
               </div>
-            );
-          })}
+
+              <div className="wn-meaning">
+                {item.meaning || "Anlam belirtilmemiş"}
+              </div>
+
+              {item.example && <p className="wn-example">{item.example}</p>}
+
+              <div className="wn-card-footer">
+                <span className="wn-date">{formatDate(item.created_at)}</span>
+                <button
+                  type="button"
+                  className="wn-learned-btn"
+                  disabled={removingId === item.id}
+                  onClick={() => markAsLearned(item.id)}
+                >
+                  <CheckCircle2 size={14} />
+                  {removingId === item.id ? "Çıkarılıyor..." : "Öğrendim"}
+                </button>
+              </div>
+            </article>
+          ))}
         </div>
       )}
     </div>

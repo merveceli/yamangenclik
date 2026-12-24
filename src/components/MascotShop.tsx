@@ -1,44 +1,38 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Sora, DM_Sans } from "next/font/google";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Check,
+  Coins,
+  Info,
   Minus,
   Plus,
   RotateCcw,
   SlidersHorizontal,
-  Star,
+  Sparkles,
   X,
 } from "lucide-react";
 import {
+  FREE_ITEM_IDS,
   MASCOT_CATEGORIES,
   MASCOT_ITEM_MAP,
   MASCOT_MANIFEST,
-  MASCOT_STAGE_SIZE,
   isSlotBlockedByHelmet,
+  type EquippedBySlot,
+  type ItemOffset,
   type MascotItem,
   type MascotRarity,
   type MascotSlot,
+  type OffsetsByItem,
 } from "@/data/mascotShop";
-import { useMascotShop } from "@/hooks/useMascotShop";
-import Mascot, { type CalibrationTransform } from "@/components/Mascot";
-import CalibrationPanel from "@/components/CalibrationPanel";
-
-const sora = Sora({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
-  variable: "--font-sora",
-});
-
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-dm-sans",
-});
+import { playUiChime } from "@/lib/preferences";
+import Mascot from "@/components/Mascot";
+import "./MascotShop.css";
 
 const RARITY_LABEL: Record<MascotRarity, string> = {
   common: "Yaygın",
@@ -46,105 +40,72 @@ const RARITY_LABEL: Record<MascotRarity, string> = {
   legendary: "Efsane",
 };
 
-const RARITY_CARD_STYLE: Record<MascotRarity, string> = {
-  common: "border-white/10",
-  rare: "border-[#FF7139] shadow-[0_0_20px_rgba(108,92,231,0.3)]",
-  legendary:
-    "border-[#FF7139] shadow-[0_0_24px_rgba(255,184,77,0.35)] bg-gradient-to-b from-[#202020] to-[#202020]",
-};
-
 function getDailyFeaturedItem(): MascotItem {
-  const legendary = MASCOT_MANIFEST.filter((i) => i.rarity === "legendary");
-  const dayIndex = Math.floor(Date.now() / 86_400_000) % legendary.length;
-  return legendary[dayIndex] ?? MASCOT_MANIFEST[0];
+  const specials = MASCOT_MANIFEST.filter(
+    (i) => i.rarity === "legendary" && i.price > 0
+  );
+  const dayIndex = Math.floor(Date.now() / 86_400_000) % specials.length;
+  return specials[dayIndex] ?? MASCOT_MANIFEST[1];
+}
+
+export interface MascotShopInitialData {
+  totalPoints: number;
+  spentPoints: number;
+  availablePoints: number;
+  mascotLevel: number;
+  ownedIds: string[];
+  equippedBySlot: EquippedBySlot;
+  offsetsByItem: OffsetsByItem;
 }
 
 export default function MascotShop({
-  initialBalance,
+  initialData,
 }: {
-  initialBalance?: number;
+  initialData: MascotShopInitialData;
 }) {
-  const {
-    state,
-    previewItemId,
-    setPreviewItemId,
-    effectiveEquipped,
-    equipItem,
-    unequipSlot,
-    buyItem,
-    setItemOffset,
-    resetItemOffset,
-  } = useMascotShop(initialBalance);
+  const router = useRouter();
+  const [totalPoints, setTotalPoints] = useState(initialData.totalPoints);
+  const [availablePoints, setAvailablePoints] = useState(
+    initialData.availablePoints
+  );
+  const [ownedIds, setOwnedIds] = useState<string[]>(() =>
+    Array.from(new Set([...FREE_ITEM_IDS, ...initialData.ownedIds]))
+  );
+  const [equippedBySlot, setEquippedBySlot] = useState<EquippedBySlot>(
+    initialData.equippedBySlot
+  );
+  const [offsetsByItem, setOffsetsByItem] = useState<OffsetsByItem>(
+    initialData.offsetsByItem
+  );
 
   const [activeTab, setActiveTab] = useState<MascotSlot | "all">("all");
+  const [previewItemId, setPreviewItemId] = useState<string | null>(null);
   const [confirmItem, setConfirmItem] = useState<MascotItem | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [bounce, setBounce] = useState(false);
-  const [displayBalance, setDisplayBalance] = useState(state.balance);
 
-  // Student fine-tuning mode (default OFF)
+  // Fine-tuning panel
   const [fineTuneOpen, setFineTuneOpen] = useState(false);
   const [fineTuneItemId, setFineTuneItemId] = useState<string | null>(null);
 
-  // Developer calibration mode (#kalibre)
-  const [isCalibrating, setIsCalibrating] = useState(false);
-  const [calSelectedId, setCalSelectedId] = useState<string>(
-    MASCOT_MANIFEST[0].id
+  const [displayBalance, setDisplayBalance] = useState(
+    initialData.availablePoints
   );
-  const [calTransforms, setCalTransforms] = useState<
-    Record<string, CalibrationTransform>
-  >(() =>
-    Object.fromEntries(
-      MASCOT_MANIFEST.map((item) => [
-        item.id,
-        { x: item.x, y: item.y, scale: item.scale },
-      ])
-    )
-  );
-  const [history, setHistory] = useState<
-    Record<string, CalibrationTransform>[]
-  >([]);
-  const [redoStack, setRedoStack] = useState<
-    Record<string, CalibrationTransform>[]
-  >([]);
-
-  // Pointer tracking for calibration drag & pinch
-  const stageRef = useRef<HTMLDivElement | null>(null);
-  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
-  const pinchStartRef = useRef<{
-    dist: number;
-    scale: number;
-    midX: number;
-    midY: number;
-    itemX: number;
-    itemY: number;
-  } | null>(null);
-  const dragStartRef = useRef<{
-    ptrX: number;
-    ptrY: number;
-    itemX: number;
-    itemY: number;
-  } | null>(null);
 
   useEffect(() => {
-    const checkHash = () => {
-      setIsCalibrating(window.location.hash === "#kalibre");
-    };
-    checkHash();
-    window.addEventListener("hashchange", checkHash);
-    return () => window.removeEventListener("hashchange", checkHash);
-  }, []);
-
-  // Animate star balance counter
-  useEffect(() => {
-    if (displayBalance === state.balance) return;
-    const diff = state.balance - displayBalance;
-    const step = diff > 0 ? Math.max(1, Math.ceil(diff / 8)) : Math.min(-1, Math.floor(diff / 8));
+    if (displayBalance === availablePoints) return;
+    const diff = availablePoints - displayBalance;
+    const step =
+      diff > 0
+        ? Math.max(1, Math.ceil(diff / 8))
+        : Math.min(-1, Math.floor(diff / 8));
     const timer = window.setTimeout(() => {
       setDisplayBalance((prev) => prev + step);
     }, 24);
     return () => window.clearTimeout(timer);
-  }, [displayBalance, state.balance]);
+  }, [displayBalance, availablePoints]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -157,112 +118,112 @@ export default function MascotShop({
     window.setTimeout(() => setBounce(false), 360);
   };
 
-  const pushCalTransform = (id: string, next: CalibrationTransform) => {
-    setHistory((prev) => [...prev.slice(-24), calTransforms]);
-    setRedoStack([]);
-    setCalTransforms((prev) => ({ ...prev, [id]: next }));
+  const applyServerSnapshot = (data: {
+    totalPoints?: number;
+    availablePoints?: number;
+    ownedIds?: string[];
+    equippedBySlot?: EquippedBySlot;
+    offsetsByItem?: OffsetsByItem;
+  }) => {
+    if (typeof data.totalPoints === "number") setTotalPoints(data.totalPoints);
+    if (typeof data.availablePoints === "number")
+      setAvailablePoints(data.availablePoints);
+    if (Array.isArray(data.ownedIds)) setOwnedIds(data.ownedIds);
+    if (data.equippedBySlot) setEquippedBySlot(data.equippedBySlot);
+    if (data.offsetsByItem) setOffsetsByItem(data.offsetsByItem);
   };
 
-  const handleUndo = () => {
-    if (history.length === 0) return;
-    const previous = history[history.length - 1];
-    setRedoStack((prev) => [...prev, calTransforms]);
-    setHistory((prev) => prev.slice(0, -1));
-    setCalTransforms(previous);
-  };
-
-  const handleRedo = () => {
-    if (redoStack.length === 0) return;
-    const next = redoStack[redoStack.length - 1];
-    setHistory((prev) => [...prev, calTransforms]);
-    setRedoStack((prev) => prev.slice(0, -1));
-    setCalTransforms(next);
-  };
-
-  // Pointer Events for calibration stage
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isCalibrating || !stageRef.current) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-    const t = calTransforms[calSelectedId] ?? { x: 800, y: 800, scale: 0.6 };
-
-    if (pointersRef.current.size === 1) {
-      dragStartRef.current = {
-        ptrX: e.clientX,
-        ptrY: e.clientY,
-        itemX: t.x,
-        itemY: t.y,
-      };
-      pinchStartRef.current = null;
-    } else if (pointersRef.current.size === 2) {
-      const pts = Array.from(pointersRef.current.values());
-      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-      pinchStartRef.current = {
-        dist: Math.max(1, dist),
-        scale: t.scale,
-        midX: (pts[0].x + pts[1].x) / 2,
-        midY: (pts[0].y + pts[1].y) / 2,
-        itemX: t.x,
-        itemY: t.y,
-      };
-      dragStartRef.current = null;
-    }
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isCalibrating || !stageRef.current) return;
-    if (!pointersRef.current.has(e.pointerId)) return;
-    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-    const rect = stageRef.current.getBoundingClientRect();
-    const pxToStage = MASCOT_STAGE_SIZE / Math.max(1, rect.width);
-
-    if (pointersRef.current.size === 1 && dragStartRef.current) {
-      const dx = (e.clientX - dragStartRef.current.ptrX) * pxToStage;
-      const dy = (e.clientY - dragStartRef.current.ptrY) * pxToStage;
-      const cur = calTransforms[calSelectedId] ?? { x: 800, y: 800, scale: 0.6 };
-      setCalTransforms((prev) => ({
-        ...prev,
-        [calSelectedId]: {
-          ...cur,
-          x: Math.round(dragStartRef.current!.itemX + dx),
-          y: Math.round(dragStartRef.current!.itemY + dy),
-        },
-      }));
-    } else if (pointersRef.current.size === 2 && pinchStartRef.current) {
-      const pts = Array.from(pointersRef.current.values());
-      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-      const ratio = dist / pinchStartRef.current.dist;
-      const newScale = Number(
-        Math.max(0.15, Math.min(1.6, pinchStartRef.current.scale * ratio)).toFixed(3)
-      );
-      const midX = (pts[0].x + pts[1].x) / 2;
-      const midY = (pts[0].y + pts[1].y) / 2;
-      const dx = (midX - pinchStartRef.current.midX) * pxToStage;
-      const dy = (midY - pinchStartRef.current.midY) * pxToStage;
-      setCalTransforms((prev) => ({
-        ...prev,
-        [calSelectedId]: {
-          x: Math.round(pinchStartRef.current!.itemX + dx),
-          y: Math.round(pinchStartRef.current!.itemY + dy),
-          scale: newScale,
-        },
-      }));
-    }
-  };
-
-  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    pointersRef.current.delete(e.pointerId);
-    if (pointersRef.current.size === 0) {
-      if (dragStartRef.current || pinchStartRef.current) {
-        setHistory((prev) => [...prev.slice(-24), calTransforms]);
-        setRedoStack([]);
+  const sendMascotAction = async (
+    payload: Record<string, unknown>,
+    idForBusy: string
+  ) => {
+    setBusyId(idForBusy);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/student/mascot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error ?? "İşlem kaydedilemedi.");
+        return false;
       }
-      dragStartRef.current = null;
-      pinchStartRef.current = null;
+      applyServerSnapshot(data);
+      router.refresh();
+      return true;
+    } catch {
+      setErrorMsg("Sunucuya bağlanılamadı. Lütfen tekrar dene.");
+      return false;
+    } finally {
+      setBusyId(null);
     }
   };
+
+  const handleBuy = async (item: MascotItem) => {
+    const ok = await sendMascotAction(
+      { action: "buy", itemId: item.id },
+      item.id
+    );
+    if (ok) {
+      setPreviewItemId(null);
+      setConfirmItem(null);
+      triggerBounce();
+      playUiChime("buy");
+      showToast(`${item.name} satın alındı ve baykuşuna giydirildi!`);
+    }
+  };
+
+  const handleEquip = async (item: MascotItem) => {
+    const ok = await sendMascotAction(
+      { action: "equip", itemId: item.id },
+      item.id
+    );
+    if (ok) {
+      setPreviewItemId(null);
+      triggerBounce();
+      playUiChime("equip");
+      showToast(`${item.name} kuşandı!`);
+    }
+  };
+
+  const handleUnequip = async (slot: MascotSlot) => {
+    const ok = await sendMascotAction({ action: "unequip", slot }, slot);
+    if (ok) {
+      if (previewItemId && MASCOT_ITEM_MAP[previewItemId]?.slot === slot) {
+        setPreviewItemId(null);
+      }
+      playUiChime("tap");
+    }
+  };
+
+  const handleOffset = async (itemId: string, next: ItemOffset) => {
+    setOffsetsByItem((prev) => ({ ...prev, [itemId]: next }));
+    await sendMascotAction(
+      { action: "offset", itemId, offset: next },
+      itemId
+    );
+  };
+
+  const handleResetOffset = async (itemId: string) => {
+    setOffsetsByItem((prev) => {
+      const copy = { ...prev };
+      delete copy[itemId];
+      return copy;
+    });
+    await sendMascotAction({ action: "reset_offset", itemId }, itemId);
+  };
+
+  const effectiveEquipped: EquippedBySlot = useMemo(() => {
+    if (!previewItemId) return equippedBySlot;
+    const item = MASCOT_ITEM_MAP[previewItemId];
+    if (!item) return equippedBySlot;
+    return {
+      ...equippedBySlot,
+      [item.slot]: item.id,
+    };
+  }, [equippedBySlot, previewItemId]);
 
   const dailyItem = useMemo(() => getDailyFeaturedItem(), []);
   const filteredItems = useMemo(
@@ -273,37 +234,35 @@ export default function MascotShop({
     [activeTab]
   );
 
-  // Equipped items list for student fine-tuning
-  const equippedIds = Object.values(state.equippedBySlot).filter(
-    Boolean
-  ) as string[];
-  const activeFineTuneId =
-    fineTuneItemId && equippedIds.includes(fineTuneItemId)
-      ? fineTuneItemId
-      : equippedIds[0] ?? null;
+  const equippedWearableIds = (
+    ["sapka", "gozluk", "kiyafet", "kulaklik"] as const
+  )
+    .map((slot) => equippedBySlot[slot])
+    .filter((id): id is string => Boolean(id));
 
-  const stageEquipped = isCalibrating
-    ? {
-        ...effectiveEquipped,
-        [MASCOT_ITEM_MAP[calSelectedId]?.slot ?? "sapka"]: calSelectedId,
-      }
-    : effectiveEquipped;
+  const activeFineTuneId =
+    fineTuneItemId && equippedWearableIds.includes(fineTuneItemId)
+      ? fineTuneItemId
+      : equippedWearableIds[0] ?? null;
 
   const renderCardButton = (item: MascotItem) => {
-    const isOwned = state.ownedIds.includes(item.id);
-    const isEquipped = state.equippedBySlot[item.slot] === item.id;
+    const isOwned = ownedIds.includes(item.id);
+    const isEquipped = equippedBySlot[item.slot] === item.id;
+    const isBusy = busyId === item.id;
 
     if (isEquipped) {
       return (
         <button
           type="button"
+          disabled={isBusy}
           onClick={(e) => {
             e.stopPropagation();
-            unequipSlot(item.slot);
+            handleUnequip(item.slot);
           }}
-          className="w-full py-2.5 rounded-xl bg-[#C5EF54]/20 border border-[#C5EF54] text-[#C5EF54] text-sm font-semibold"
+          className="ms-btn ms-btn--equipped"
         >
-          Takılı
+          <Check size={15} />
+          Takılı (Çıkar)
         </button>
       );
     }
@@ -312,27 +271,23 @@ export default function MascotShop({
       return (
         <button
           type="button"
+          disabled={isBusy}
           onClick={(e) => {
             e.stopPropagation();
-            equipItem(item.id);
-            triggerBounce();
+            handleEquip(item);
           }}
-          className="w-full py-2.5 rounded-xl bg-[#FF7139] hover:bg-[#5B4BD6] text-white text-sm font-semibold transition-colors"
+          className="ms-btn ms-btn--equip"
         >
-          Tak
+          {isBusy ? "Kaydediliyor..." : "Giydir"}
         </button>
       );
     }
 
-    const missing = item.price - state.balance;
+    const missing = item.price - availablePoints;
     if (missing > 0) {
       return (
-        <button
-          type="button"
-          disabled
-          className="w-full py-2.5 rounded-xl bg-white/5 text-slate-400 text-sm font-medium cursor-not-allowed"
-        >
-          {missing} yıldız daha lazım
+        <button type="button" disabled className="ms-btn ms-btn--locked">
+          {missing.toLocaleString("tr-TR")} P daha gerekli
         </button>
       );
     }
@@ -340,149 +295,130 @@ export default function MascotShop({
     return (
       <button
         type="button"
+        disabled={isBusy}
         onClick={(e) => {
           e.stopPropagation();
           setConfirmItem(item);
         }}
-        className="w-full py-2.5 rounded-xl bg-[#FF7139] hover:bg-[#F2A73B] text-[#202020] text-sm font-bold transition-colors"
+        className="ms-btn ms-btn--buy"
       >
-        Satın al · {item.price}
+        Satın Al · {item.price} P
       </button>
     );
   };
 
   return (
-    <div
-      className={`${sora.variable} ${dmSans.variable} min-h-screen bg-[#202020] text-white font-[family-name:var(--font-dm-sans)] p-4 md:p-6 rounded-3xl`}
-    >
-      <style jsx global>{`
-        @keyframes mascotBounce {
-          0%,
-          100% {
-            transform: translateY(0);
-          }
-          45% {
-            transform: translateY(-10px) scale(1.02);
-          }
-        }
-      `}</style>
-
+    <div className="ms-root">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="font-[family-name:var(--font-sora)] text-2xl md:text-3xl font-bold tracking-tight">
-            Maskot Mağazası
-          </h1>
-          <p className="text-sm text-slate-300 mt-0.5">
-            Baykuşunu tarzına göre giydir ve sahneye çık.
+      <header className="ms-header">
+        <div className="ms-header-copy">
+          <span className="ms-eyebrow">
+            <Sparkles size={12} />
+            Bilgelik Sembolü · Baykuş
+          </span>
+          <h1 className="ms-title">Baykuş Maskot Mağazası</h1>
+          <p className="ms-subtitle">
+            Oyunlardan kazandığın gerçek puanlarla şapka, gözlük, atkı,
+            kulaklık ve arka plan al; baykuşunu tarzına göre giydir.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 bg-[#202020] border border-[#FF7139]/40 px-4 py-2.5 rounded-2xl shadow-lg">
-          <Star className="w-5 h-5 text-[#FF7139] fill-[#FF7139]" />
-          <span className="font-[family-name:var(--font-sora)] text-lg font-bold tabular-nums">
-            {displayBalance}
-          </span>
-          <span className="text-xs text-slate-300">yıldız</span>
-        </div>
-      </div>
-
-      {/* Main 2-column layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT: Sticky Mascot Stage */}
-        <div className="lg:col-span-5 lg:sticky lg:top-6 bg-[#202020] border border-white/10 rounded-3xl p-5 flex flex-col">
-          <div
-            ref={stageRef}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            style={{ touchAction: isCalibrating ? "none" : "auto" }}
-            className="relative w-full min-h-[360px] md:min-h-[420px] flex items-center justify-center rounded-2xl bg-[#202020]/70 overflow-hidden"
-          >
-            {/* Soft radial glow */}
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(108,92,231,0.38),transparent_68%)]"
-            />
-
-            {/* Preview badge */}
-            {previewItemId && !isCalibrating && (
-              <span className="absolute top-3 left-3 z-20 px-3 py-1 rounded-full bg-[#FF7139] text-[#202020] text-xs font-bold">
-                Önizleme
-              </span>
-            )}
-
-            {/* Mascot */}
-            <div className="relative z-10 w-[82%] max-w-[380px]">
-              <Mascot
-                equipped={stageEquipped}
-                offsets={isCalibrating ? undefined : state.offsetsByItem}
-                calibrationOverrides={isCalibrating ? calTransforms : undefined}
-                selectedItemId={isCalibrating ? calSelectedId : null}
-                bounce={bounce}
-              />
+        <div className="ms-wallet">
+          <div className="ms-balance-card">
+            <div className="ms-balance-icon">
+              <Coins size={18} />
             </div>
-
-            {/* Platform & shadow */}
-            <div
-              aria-hidden="true"
-              className="absolute bottom-4 left-1/2 -translate-x-1/2 w-[62%] h-6 rounded-full bg-black/40 blur-md"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute bottom-3 left-1/2 -translate-x-1/2 w-[56%] h-3 rounded-full bg-gradient-to-r from-[#2E3585] via-[#FF7139]/60 to-[#2E3585] border border-white/15"
-            />
+            <div>
+              <div className="ms-balance-value">
+                {displayBalance.toLocaleString("tr-TR")} P
+              </div>
+              <div className="ms-balance-label">Harcanabilir Puan</div>
+            </div>
           </div>
 
-          {/* 4 Slot Rows */}
-          <div className="mt-4 space-y-2">
+          <div className="ms-total-chip">
+            <span>Toplam: {totalPoints.toLocaleString("tr-TR")} P</span>
+            <small>Skor tablosu puanın sabit kalır</small>
+          </div>
+        </div>
+      </header>
+
+      <div className="ms-fair-note">
+        <Info size={16} />
+        <span>
+          Mağazada harcadığın puanlar <strong>skor tablosundaki sıralamanı
+          ve sınıf puanını düşürmez</strong>. Tüm eşyaların Supabase
+          hesabında saklanır ve arkadaşların maskotunu görebilir!
+        </span>
+      </div>
+
+      {errorMsg && <div className="ms-error">{errorMsg}</div>}
+
+      {/* Main 2-column grid */}
+      <div className="ms-grid">
+        {/* LEFT: Sticky Mascot Stage */}
+        <aside className="ms-stage-card" aria-label="Baykuş maskot sahnesi">
+          <div className="ms-stage-viewport">
+            {previewItemId && <span className="ms-stage-badge">Önizleme</span>}
+            <span className="ms-stage-level">
+              Seviye {initialData.mascotLevel}
+            </span>
+
+            <div className="ms-stage-mascot-wrap">
+              <Mascot
+                equipped={effectiveEquipped}
+                offsets={offsetsByItem}
+                bounce={bounce}
+                showBackground
+              />
+            </div>
+          </div>
+
+          {/* Slot Rows */}
+          <div className="ms-slots">
             {MASCOT_CATEGORIES.map((cat) => {
-              const blocked = isSlotBlockedByHelmet(cat.id, stageEquipped);
-              const equippedId = state.equippedBySlot[cat.id];
-              const item = equippedId ? MASCOT_ITEM_MAP[equippedId] : null;
+              const blocked = isSlotBlockedByHelmet(cat.id, effectiveEquipped);
+              const eqId = equippedBySlot[cat.id];
+              const item = eqId ? MASCOT_ITEM_MAP[eqId] : null;
 
               return (
-                <div
-                  key={cat.id}
-                  className="flex items-center justify-between gap-3 bg-[#202020]/70 border border-white/5 rounded-xl px-3 py-2"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-lg bg-[#202020] border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
+                <div key={cat.id} className="ms-slot-row">
+                  <div className="ms-slot-left">
+                    <div className="ms-slot-thumb">
                       {item && !blocked ? (
-                        <img
-                          src={item.src}
-                          alt={item.name}
-                          className="w-7 h-7 object-contain"
-                        />
+                        item.slot === "arkaplan" && item.bgCss ? (
+                          <div
+                            className="ms-slot-swatch"
+                            style={{ background: item.bgCss }}
+                          />
+                        ) : (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img src={item.src} alt={item.name} />
+                        )
                       ) : (
-                        <span className="text-[10px] text-slate-500">
-                          {cat.label[0]}
-                        </span>
+                        <span>{cat.label[0]}</span>
                       )}
                     </div>
-                    <div className="min-w-0">
-                      <div className="text-[11px] text-slate-400">
-                        {cat.label}
-                      </div>
-                      <div className="text-sm font-medium truncate text-slate-100">
+                    <div className="ms-slot-meta">
+                      <span className="ms-slot-cat">{cat.label}</span>
+                      <span className="ms-slot-name">
                         {blocked
-                          ? "Kaskla kullanılamaz"
+                          ? "Uzay kaskıyla kullanılamaz"
                           : item
                           ? item.name
                           : "Boş"}
-                      </div>
+                      </span>
                     </div>
                   </div>
 
                   {item && !blocked && (
                     <button
                       type="button"
-                      onClick={() => unequipSlot(cat.id)}
+                      className="ms-slot-remove"
+                      onClick={() => handleUnequip(cat.id)}
                       aria-label={`${cat.label} çıkar`}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
                     >
-                      <X className="w-4 h-4" />
+                      <X size={15} />
                     </button>
                   )}
                 </div>
@@ -490,64 +426,28 @@ export default function MascotShop({
             })}
           </div>
 
-          {/* Student fine-tuning toggle (optional, default OFF) */}
-          {!isCalibrating && equippedIds.length > 0 && (
-            <div className="mt-3">
+          {/* Optional Fine-Tuning */}
+          {equippedWearableIds.length > 0 && (
+            <div>
               <button
                 type="button"
+                className="ms-tune-toggle"
                 onClick={() => setFineTuneOpen((v) => !v)}
-                className="w-full py-2 px-3 rounded-xl bg-[#202020]/80 hover:bg-[#202020] border border-white/10 text-xs font-medium text-slate-200 flex items-center justify-center gap-2"
               >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                {fineTuneOpen ? "İnce ayarı kapat" : "İnce ayar"}
+                <SlidersHorizontal size={14} />
+                {fineTuneOpen ? "İnce Ayarı Kapat" : "Aksesuar İnce Ayarı"}
               </button>
 
               {fineTuneOpen && activeFineTuneId && (
-                <div
-                  className="mt-2 p-3 rounded-xl bg-[#202020] border border-white/10 space-y-2.5"
-                  onKeyDown={(e) => {
-                    const cur = state.offsetsByItem[activeFineTuneId] ?? {
-                      dx: 0,
-                      dy: 0,
-                      scale: 1,
-                    };
-                    if (e.key === "ArrowLeft") {
-                      e.preventDefault();
-                      setItemOffset(activeFineTuneId, { ...cur, dx: cur.dx - 8 });
-                    } else if (e.key === "ArrowRight") {
-                      e.preventDefault();
-                      setItemOffset(activeFineTuneId, { ...cur, dx: cur.dx + 8 });
-                    } else if (e.key === "ArrowUp") {
-                      e.preventDefault();
-                      setItemOffset(activeFineTuneId, { ...cur, dy: cur.dy - 8 });
-                    } else if (e.key === "ArrowDown") {
-                      e.preventDefault();
-                      setItemOffset(activeFineTuneId, { ...cur, dy: cur.dy + 8 });
-                    } else if (e.key === "+" || e.key === "=") {
-                      e.preventDefault();
-                      setItemOffset(activeFineTuneId, {
-                        ...cur,
-                        scale: cur.scale + 0.03,
-                      });
-                    } else if (e.key === "-") {
-                      e.preventDefault();
-                      setItemOffset(activeFineTuneId, {
-                        ...cur,
-                        scale: cur.scale - 0.03,
-                      });
-                    }
-                  }}
-                >
-                  <div className="flex gap-1.5 overflow-x-auto pb-1">
-                    {equippedIds.map((id) => (
+                <div className="ms-tune-panel">
+                  <div className="ms-tune-pills">
+                    {equippedWearableIds.map((id) => (
                       <button
                         key={id}
                         type="button"
                         onClick={() => setFineTuneItemId(id)}
-                        className={`px-2.5 py-1 rounded-lg text-xs shrink-0 ${
-                          activeFineTuneId === id
-                            ? "bg-[#FF7139] text-white font-semibold"
-                            : "bg-[#202020] text-slate-300"
+                        className={`ms-tune-pill${
+                          activeFineTuneId === id ? " ms-tune-pill--active" : ""
                         }`}
                       >
                         {MASCOT_ITEM_MAP[id]?.name}
@@ -555,126 +455,126 @@ export default function MascotShop({
                     ))}
                   </div>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1">
+                  <div className="ms-tune-controls">
+                    <div className="ms-tune-group">
                       <button
                         type="button"
+                        className="ms-tune-btn"
                         aria-label="Sola kaydır"
                         onClick={() => {
-                          const cur = state.offsetsByItem[activeFineTuneId] ?? {
+                          const cur = offsetsByItem[activeFineTuneId] ?? {
                             dx: 0,
                             dy: 0,
                             scale: 1,
                           };
-                          setItemOffset(activeFineTuneId, {
+                          handleOffset(activeFineTuneId, {
                             ...cur,
                             dx: cur.dx - 12,
                           });
                         }}
-                        className="p-2 rounded-lg bg-[#202020] hover:bg-[#D95727]"
                       >
-                        <ArrowLeft className="w-4 h-4" />
+                        <ArrowLeft size={15} />
                       </button>
                       <button
                         type="button"
+                        className="ms-tune-btn"
                         aria-label="Yukarı kaydır"
                         onClick={() => {
-                          const cur = state.offsetsByItem[activeFineTuneId] ?? {
+                          const cur = offsetsByItem[activeFineTuneId] ?? {
                             dx: 0,
                             dy: 0,
                             scale: 1,
                           };
-                          setItemOffset(activeFineTuneId, {
+                          handleOffset(activeFineTuneId, {
                             ...cur,
                             dy: cur.dy - 12,
                           });
                         }}
-                        className="p-2 rounded-lg bg-[#202020] hover:bg-[#D95727]"
                       >
-                        <ArrowUp className="w-4 h-4" />
+                        <ArrowUp size={15} />
                       </button>
                       <button
                         type="button"
+                        className="ms-tune-btn"
                         aria-label="Aşağı kaydır"
                         onClick={() => {
-                          const cur = state.offsetsByItem[activeFineTuneId] ?? {
+                          const cur = offsetsByItem[activeFineTuneId] ?? {
                             dx: 0,
                             dy: 0,
                             scale: 1,
                           };
-                          setItemOffset(activeFineTuneId, {
+                          handleOffset(activeFineTuneId, {
                             ...cur,
                             dy: cur.dy + 12,
                           });
                         }}
-                        className="p-2 rounded-lg bg-[#202020] hover:bg-[#D95727]"
                       >
-                        <ArrowDown className="w-4 h-4" />
+                        <ArrowDown size={15} />
                       </button>
                       <button
                         type="button"
+                        className="ms-tune-btn"
                         aria-label="Sağa kaydır"
                         onClick={() => {
-                          const cur = state.offsetsByItem[activeFineTuneId] ?? {
+                          const cur = offsetsByItem[activeFineTuneId] ?? {
                             dx: 0,
                             dy: 0,
                             scale: 1,
                           };
-                          setItemOffset(activeFineTuneId, {
+                          handleOffset(activeFineTuneId, {
                             ...cur,
                             dx: cur.dx + 12,
                           });
                         }}
-                        className="p-2 rounded-lg bg-[#202020] hover:bg-[#D95727]"
                       >
-                        <ArrowRight className="w-4 h-4" />
+                        <ArrowRight size={15} />
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-1">
+                    <div className="ms-tune-group">
                       <button
                         type="button"
+                        className="ms-tune-btn"
                         aria-label="Küçült"
                         onClick={() => {
-                          const cur = state.offsetsByItem[activeFineTuneId] ?? {
+                          const cur = offsetsByItem[activeFineTuneId] ?? {
                             dx: 0,
                             dy: 0,
                             scale: 1,
                           };
-                          setItemOffset(activeFineTuneId, {
+                          handleOffset(activeFineTuneId, {
                             ...cur,
-                            scale: cur.scale - 0.04,
+                            scale: Math.max(0.85, cur.scale - 0.04),
                           });
                         }}
-                        className="p-2 rounded-lg bg-[#202020] hover:bg-[#D95727]"
                       >
-                        <Minus className="w-4 h-4" />
+                        <Minus size={15} />
                       </button>
                       <button
                         type="button"
+                        className="ms-tune-btn"
                         aria-label="Büyüt"
                         onClick={() => {
-                          const cur = state.offsetsByItem[activeFineTuneId] ?? {
+                          const cur = offsetsByItem[activeFineTuneId] ?? {
                             dx: 0,
                             dy: 0,
                             scale: 1,
                           };
-                          setItemOffset(activeFineTuneId, {
+                          handleOffset(activeFineTuneId, {
                             ...cur,
-                            scale: cur.scale + 0.04,
+                            scale: Math.min(1.15, cur.scale + 0.04),
                           });
                         }}
-                        className="p-2 rounded-lg bg-[#202020] hover:bg-[#D95727]"
                       >
-                        <Plus className="w-4 h-4" />
+                        <Plus size={15} />
                       </button>
                       <button
                         type="button"
+                        className="ms-tune-btn"
                         aria-label="Sıfırla"
-                        onClick={() => resetItemOffset(activeFineTuneId)}
-                        className="p-2 rounded-lg bg-[#202020] hover:bg-[#D95727] text-slate-300"
+                        onClick={() => handleResetOffset(activeFineTuneId)}
                       >
-                        <RotateCcw className="w-4 h-4" />
+                        <RotateCcw size={15} />
                       </button>
                     </div>
                   </div>
@@ -682,46 +582,29 @@ export default function MascotShop({
               )}
             </div>
           )}
+        </aside>
 
-          {/* Developer Calibration Panel (#kalibre) */}
-          {isCalibrating && (
-            <CalibrationPanel
-              selectedId={calSelectedId}
-              onSelectId={setCalSelectedId}
-              transforms={calTransforms}
-              onChangeTransform={pushCalTransform}
-              onUndo={handleUndo}
-              onRedo={handleRedo}
-              canUndo={history.length > 0}
-              canRedo={redoStack.length > 0}
-            />
-          )}
-        </div>
-
-        {/* RIGHT: Shop */}
-        <div className="lg:col-span-7 space-y-5">
-          {/* Category tabs */}
-          <div className="flex flex-wrap gap-2">
+        {/* RIGHT: Shop Catalog */}
+        <section className="ms-shop-col" aria-label="Mağaza ürünleri">
+          <div className="ms-tabs" role="tablist" aria-label="Eşya kategorileri">
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === "all"}
               onClick={() => setActiveTab("all")}
-              className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
-                activeTab === "all"
-                  ? "bg-[#FF7139] text-white"
-                  : "bg-[#202020] text-slate-300 hover:text-white"
-              }`}
+              className={`ms-tab${activeTab === "all" ? " ms-tab--active" : ""}`}
             >
-              Tümü
+              Tümü ({MASCOT_MANIFEST.length})
             </button>
             {MASCOT_CATEGORIES.map((cat) => (
               <button
                 key={cat.id}
                 type="button"
+                role="tab"
+                aria-selected={activeTab === cat.id}
                 onClick={() => setActiveTab(cat.id)}
-                className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
-                  activeTab === cat.id
-                    ? "bg-[#FF7139] text-white"
-                    : "bg-[#202020] text-slate-300 hover:text-white"
+                className={`ms-tab${
+                  activeTab === cat.id ? " ms-tab--active" : ""
                 }`}
               >
                 {cat.label}
@@ -729,116 +612,135 @@ export default function MascotShop({
             ))}
           </div>
 
-          {/* Daily Featured Card */}
+          {/* Daily Featured */}
           <div
+            className="ms-featured"
             onClick={() => setPreviewItemId(dailyItem.id)}
-            className="cursor-pointer rounded-3xl bg-gradient-to-r from-[#202020] to-[#202020] border-2 border-[#FF7139] shadow-[0_0_28px_rgba(255,184,77,0.28)] p-5 flex flex-col sm:flex-row items-center gap-5"
           >
-            <div className="w-36 h-36 rounded-2xl bg-[#202020]/80 overflow-hidden shrink-0">
+            <div className="ms-featured-preview">
               <Mascot
-                equipped={{ [dailyItem.slot]: dailyItem.id }}
+                equipped={{
+                  ...equippedBySlot,
+                  [dailyItem.slot]: dailyItem.id,
+                }}
                 crop="head-body"
+                showBackground
               />
             </div>
-            <div className="flex-1 text-center sm:text-left space-y-2">
-              <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#FF7139]/20 text-[#FF7139] text-xs font-semibold">
-                Günün ürünü
+            <div className="ms-featured-body">
+              <span className="ms-featured-tag">
+                <Sparkles size={11} />
+                Günün Öne Çıkanı
               </span>
-              <h2 className="font-[family-name:var(--font-sora)] text-xl font-bold">
-                {dailyItem.name}
-              </h2>
-              <p className="text-xs text-slate-300">
-                {RARITY_LABEL[dailyItem.rarity]}
-              </p>
-              <div className="max-w-[220px] mx-auto sm:mx-0 pt-1">
+              <h2 className="ms-featured-title">{dailyItem.name}</h2>
+              <span className="ms-featured-meta">
+                {RARITY_LABEL[dailyItem.rarity]} · Önizlemek için karta tıkla
+              </span>
+              <div className="ms-featured-action">
                 {renderCardButton(dailyItem)}
               </div>
             </div>
           </div>
 
-          {/* 3-Column Item Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {/* Item Grid */}
+          <div className="ms-items-grid">
             {filteredItems.map((item) => {
-              const isPreviewing = previewItemId === item.id;
+              const isOwned = ownedIds.includes(item.id);
+              const isPreview = previewItemId === item.id;
+              const previewEq: EquippedBySlot =
+                item.slot === "arkaplan"
+                  ? { arkaplan: item.id }
+                  : { arkaplan: equippedBySlot.arkaplan, [item.slot]: item.id };
+
               return (
-                <div
+                <article
                   key={item.id}
                   onClick={() => setPreviewItemId(item.id)}
-                  className={`cursor-pointer rounded-2xl bg-[#202020] border p-3.5 flex flex-col gap-3 transition-transform hover:-translate-y-0.5 ${
-                    RARITY_CARD_STYLE[item.rarity]
-                  } ${isPreviewing ? "ring-2 ring-[#C5EF54]" : ""}`}
+                  className={`ms-item-card ms-item-card--${item.rarity}${
+                    isPreview ? " ms-item-card--preview" : ""
+                  }`}
                 >
-                  <div className="relative aspect-square rounded-xl bg-[#202020]/80 overflow-hidden">
+                  <div className="ms-item-visual">
                     <Mascot
-                      equipped={{ [item.slot]: item.id }}
-                      crop="head-body"
+                      equipped={previewEq}
+                      crop={item.slot === "arkaplan" ? "full" : "head-body"}
+                      showBackground
                     />
-                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#202020]/85 text-[11px] font-medium text-slate-200">
+                    <span
+                      className={`ms-rarity-pill ms-rarity-pill--${item.rarity}`}
+                    >
                       {RARITY_LABEL[item.rarity]}
                     </span>
+                    {isOwned && <span className="ms-owned-dot">Sahip</span>}
                   </div>
 
-                  <div className="flex-1 flex flex-col justify-between gap-2.5">
-                    <h3 className="font-[family-name:var(--font-sora)] text-sm font-semibold truncate">
-                      {item.name}
-                    </h3>
-                    {renderCardButton(item)}
+                  <div className="ms-item-info">
+                    <h3 className="ms-item-name">{item.name}</h3>
+                    <p className="ms-item-desc">
+                      {item.description ??
+                        (item.price === 0
+                          ? "Ücretsiz başlangıç eşyası"
+                          : `${item.price} Puan`)}
+                    </p>
                   </div>
-                </div>
+
+                  {renderCardButton(item)}
+                </article>
               );
             })}
           </div>
-        </div>
+        </section>
       </div>
 
-      {/* In-page Purchase Confirmation Modal */}
+      {/* Purchase Confirmation Modal */}
       {confirmItem && (
-        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-[#202020] border border-white/15 p-6 space-y-4 shadow-2xl">
-            <h2 className="font-[family-name:var(--font-sora)] text-lg font-bold">
-              Satın almayı onayla
-            </h2>
-            <p className="text-sm text-slate-200">
-              <span className="font-semibold text-white">{confirmItem.name}</span>{" "}
-              eşyasını{" "}
-              <span className="font-semibold text-[#FF7139]">
-                {confirmItem.price} yıldız
-              </span>{" "}
-              karşılığında almak istiyor musun?
+        <div
+          className="ms-modal-backdrop"
+          onClick={() => setConfirmItem(null)}
+        >
+          <div className="ms-modal" onClick={(e) => e.stopPropagation()}>
+            <h2 className="ms-modal-title">Satın Almayı Onayla</h2>
+            <div className="ms-modal-preview">
+              <Mascot
+                equipped={{
+                  ...equippedBySlot,
+                  [confirmItem.slot]: confirmItem.id,
+                }}
+                crop="head-body"
+                showBackground
+              />
+            </div>
+            <p className="ms-modal-text">
+              <strong>{confirmItem.name}</strong> eşyasını{" "}
+              <strong>{confirmItem.price} puan</strong> karşılığında almak
+              istiyor musun? (Kalan:{" "}
+              <strong>
+                {(availablePoints - confirmItem.price).toLocaleString("tr-TR")} P
+              </strong>
+              )
             </p>
-            <div className="flex gap-2.5 pt-1">
+            <div className="ms-modal-actions">
               <button
                 type="button"
+                className="ms-modal-cancel"
                 onClick={() => setConfirmItem(null)}
-                className="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-sm font-semibold"
               >
                 Vazgeç
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  const ok = buyItem(confirmItem.id);
-                  if (ok) {
-                    triggerBounce();
-                    showToast(`${confirmItem.name} satın alındı ve takıldı.`);
-                  }
-                  setConfirmItem(null);
-                }}
-                className="flex-1 py-2.5 rounded-xl bg-[#FF7139] hover:bg-[#F2A73B] text-[#202020] text-sm font-bold"
+                disabled={busyId === confirmItem.id}
+                className="ms-btn ms-btn--buy"
+                onClick={() => handleBuy(confirmItem)}
               >
-                Satın al
+                {busyId === confirmItem.id ? "Alınıyor..." : "Satın Al"}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Toast */}
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl bg-[#C5EF54] text-[#202020] text-sm font-bold shadow-xl">
-          {toast}
-        </div>
-      )}
+      {toast && <div className="ms-toast">{toast}</div>}
     </div>
   );
 }

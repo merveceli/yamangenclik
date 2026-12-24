@@ -5,63 +5,128 @@ import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import TeacherActivitiesManager from "@/components/TeacherActivitiesManager";
 
+export const dynamic = "force-dynamic";
+
 export default async function TeacherActivitiesPage() {
   const teacher = await getTeacherSession();
   if (!teacher) redirect("/ogretmen/giris");
 
   const supabase = await createSupabaseServerClient();
-  const [{ data: classes }, { data: units }, { data: activities }] =
-    await Promise.all([
-      supabase
-        .from("classes")
-        .select("id, name")
-        .eq("school_id", teacher.school_id)
-        .order("name", { ascending: true }),
-      supabase
-        .from("units")
-        .select("id, title")
-        .eq("school_id", teacher.school_id)
-        .order("order_index", { ascending: true }),
-      supabase
-        .from("activities")
-        .select(
-          "id, title, type, question_count, created_at, activity_submissions(id, score)"
-        )
-        .eq("school_id", teacher.school_id)
-        .order("created_at", { ascending: false }),
-    ]);
+  const [
+    { data: classes },
+    { data: units },
+    { data: activities },
+    { data: students },
+    { count: approvedWordCount },
+  ] = await Promise.all([
+    supabase
+      .from("classes")
+      .select("id, name, label")
+      .eq("school_id", teacher.school_id)
+      .order("name", { ascending: true }),
+    supabase
+      .from("units")
+      .select("id, title")
+      .eq("school_id", teacher.school_id)
+      .order("order_index", { ascending: true }),
+    supabase
+      .from("activities")
+      .select(
+        "id, title, description, type, target_class_ids, question_count, due_date, is_published, created_at, activity_submissions(id, score, correct_count, wrong_count, student_id, completed_at, students(first_name, last_name, class_id, school_number))"
+      )
+      .eq("school_id", teacher.school_id)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("students")
+      .select(
+        "id, class_id, first_name, last_name, school_number, class_name, gender, is_active"
+      )
+      .eq("school_id", teacher.school_id)
+      .eq("is_active", true)
+      .order("first_name", { ascending: true }),
+    supabase
+      .from("words")
+      .select("id", { count: "exact", head: true })
+      .eq("school_id", teacher.school_id)
+      .eq("status", "approved"),
+  ]);
 
   return (
-    <main className="min-h-screen bg-slate-50">
-      <header className="bg-white border-b border-slate-200 px-6 py-4">
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
+    <main style={{ minHeight: "100vh", background: "var(--yg-cream, #F6F3EA)" }}>
+      <header
+        style={{
+          background: "#FCFBF7",
+          borderBottom: "1.5px solid rgba(32, 32, 32, 0.14)",
+          padding: "16px 24px",
+        }}
+      >
+        <div
+          style={{
+            maxWidth: "1180px",
+            margin: "0 auto",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "16px",
+            flexWrap: "wrap",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
             <Link
               href="/ogretmen"
-              className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-600 hover:text-[#202020]"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                fontSize: "14px",
+                fontWeight: 800,
+                color: "#5c5c5c",
+                textDecoration: "none",
+              }}
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft size={16} />
               Panele Dön
             </Link>
-            <h1 className="text-xl font-extrabold text-slate-900">
-              Etkinlikler, Ödevler &amp; Sınavlar
+            <h1
+              style={{
+                fontSize: "21px",
+                fontWeight: 900,
+                color: "#202020",
+                margin: 0,
+                letterSpacing: "-0.02em",
+              }}
+            >
+              Ödev Oluşturma &amp; Takip
             </h1>
           </div>
           <Link
             href="/ogretmen/raporlar"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FFFDF7] text-[#202020] text-xs font-extrabold"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "9px 14px",
+              borderRadius: "10px",
+              background: "#202020",
+              color: "#C5EF54",
+              fontSize: "12.5px",
+              fontWeight: 800,
+              textDecoration: "none",
+            }}
           >
-            <BarChart3 className="w-4 h-4" />
+            <BarChart3 size={15} />
             Sınıf Raporları
           </Link>
         </div>
       </header>
 
-      <div className="max-w-6xl mx-auto px-6 py-8">
+      <div style={{ maxWidth: "1180px", margin: "0 auto", padding: "26px 20px 56px" }}>
         <TeacherActivitiesManager
           classes={classes ?? []}
           units={units ?? []}
-          initialActivities={activities ?? []}
+          initialActivities={(activities ?? []) as never[]}
+          students={students ?? []}
+          approvedWordCount={approvedWordCount ?? 0}
         />
       </div>
     </main>

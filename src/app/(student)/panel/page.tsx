@@ -1,187 +1,390 @@
 import Link from "next/link";
-import { ArrowUpRight, Target, Trophy, Flame, ChevronRight } from "lucide-react";
+import { redirect } from "next/navigation";
+import { ArrowRight, ChevronRight, Play, Trophy } from "lucide-react";
 import { getStudentSession } from "@/lib/auth/student-session";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
-import { GameCover, HeroWorld, type GameCoverKind } from "@/components/art/YamanVisuals";
+import { deriveClassInfo } from "@/lib/auth/student-class";
+import NewHomeworkAlert from "@/components/NewHomeworkAlert";
+import "./page.css";
 
-const GAMES = [
-  { slug: "listen_find", title: "Dinle & Bul", category: "Dinleme", mark: "01", kind: "listen" as GameCoverKind },
-  { slug: "word_hunt", title: "Kelime Avı", category: "Keşfet", mark: "02", kind: "hunt" as GameCoverKind },
-  { slug: "quick_fill", title: "Hızlı Doldur", category: "Hız", mark: "03", kind: "speed" as GameCoverKind },
-  { slug: "matching", title: "Eşleştirme", category: "Bağlantı", mark: "04", kind: "matching" as GameCoverKind },
-];
+export const dynamic = "force-dynamic";
+
+const DISCOVERY_CARDS = [
+  {
+    href: "/oyunlar",
+    title: "Kelime Oyunları",
+    subtitle: "Yeni kelimeler keşfet",
+    image: "/images/discovery-word-games.webp",
+    alt: "3D oyun kumandası ve harf küpleri illüstrasyonu",
+    variant: "peach",
+  },
+  {
+    href: "/oyunlar/hafiza-kartlari",
+    title: "Hafıza Kartları",
+    subtitle: "Hafızanı test et",
+    image: "/images/discovery-memory-cards.webp",
+    alt: "3D eşleştirme kartları illüstrasyonu",
+    variant: "sage",
+  },
+  {
+    href: "/ilerlemem",
+    title: "Başarılarım",
+    subtitle: "Rozetlerini gör",
+    image: "/images/discovery-achievements.webp",
+    alt: "3D kupa ve madalya illüstrasyonu",
+    variant: "lilac",
+  },
+  {
+    href: "/maskot-magazasi",
+    title: "Maskot Mağazası",
+    subtitle: "Karakterini özelleştir",
+    image: "/images/discovery-mascot-shop.webp",
+    alt: "3D hediye kutusu ve kep illüstrasyonu",
+    variant: "yellow",
+  },
+] as const;
 
 export default async function StudentHomePage() {
   const session = await getStudentSession();
-  let goal = 5;
-  let practiced = 3;
-  let classScores = [
-    { id: "5a", name: "5-A", label: "A Şubesi", points: 12450 },
-    { id: "5b", name: "5-B", label: "B Şubesi", points: 12320 },
-  ];
-  let top3 = [
-    { id: "1", first_name: "Aylin", last_name: "Kaya", total_points: 9850 },
-    { id: "2", first_name: "Efe", last_name: "Yılmaz", total_points: 9230 },
-    { id: "3", first_name: "Deniz", last_name: "Arslan", total_points: 8910 },
-  ];
-
-  if (session) {
-    const admin = createSupabaseAdminClient();
-    const today = new Date().toISOString().slice(0, 10);
-    const [{ data: student }, { data: daily }, { data: classes }, { data: allStudents }] =
-      await Promise.all([
-        admin.from("students").select("daily_word_goal").eq("id", session.studentId).single(),
-        admin.from("daily_progress").select("words_practiced").eq("student_id", session.studentId).eq("progress_date", today).maybeSingle(),
-        admin.from("classes").select("id, name, label").eq("school_id", session.schoolId).order("name", { ascending: true }),
-        admin.from("students").select("id, first_name, last_name, class_id, total_points").eq("school_id", session.schoolId).order("total_points", { ascending: false }),
-      ]);
-    goal = student?.daily_word_goal ?? 5;
-    practiced = daily?.words_practiced ?? 0;
-    if (classes?.length) {
-      classScores = classes.map((c) => ({
-        id: c.id,
-        name: c.name,
-        label: c.label ?? "",
-        points: (allStudents ?? []).filter((s) => s.class_id === c.id).reduce((sum, s) => sum + s.total_points, 0),
-      }));
-    }
-    if (allStudents?.length) top3 = allStudents.slice(0, 3);
+  if (!session) {
+    redirect("/");
   }
 
+  const admin = createSupabaseAdminClient();
+  const today = new Date().toISOString().slice(0, 10);
+
+  const [
+    { data: student, error: studentError },
+    { data: daily, error: dailyError },
+    { data: classes, error: classesError },
+    { data: allStudents, error: allStudentsError },
+    { data: publishedActivities },
+    { data: studentSubmissions },
+    { data: units },
+  ] = await Promise.all([
+    admin
+      .from("students")
+      .select("daily_word_goal, total_points, class_name, gender")
+      .eq("id", session.studentId)
+      .single(),
+    admin
+      .from("daily_progress")
+      .select("words_practiced")
+      .eq("student_id", session.studentId)
+      .eq("progress_date", today)
+      .maybeSingle(),
+    admin
+      .from("classes")
+      .select("id, name, label")
+      .eq("school_id", session.schoolId)
+      .order("name", { ascending: true }),
+    admin
+      .from("students")
+      .select(
+        "id, first_name, last_name, class_id, class_name, gender, total_points"
+      )
+      .eq("school_id", session.schoolId)
+      .eq("is_active", true)
+      .order("total_points", { ascending: false }),
+    admin
+      .from("activities")
+      .select("id, title, target_class_ids, due_date")
+      .eq("school_id", session.schoolId)
+      .eq("is_published", true)
+      .order("created_at", { ascending: false }),
+    admin
+      .from("activity_submissions")
+      .select("activity_id")
+      .eq("student_id", session.studentId),
+    admin
+      .from("units")
+      .select("id, title")
+      .eq("school_id", session.schoolId)
+      .order("order_index", { ascending: false })
+      .limit(1),
+  ]);
+
+  if (studentError || dailyError || classesError || allStudentsError) {
+    console.error("StudentHomePage Supabase query error:", {
+      studentError: studentError?.message,
+      dailyError: dailyError?.message,
+      classesError: classesError?.message,
+      allStudentsError: allStudentsError?.message,
+    });
+  }
+
+  const submittedIds = new Set(
+    (studentSubmissions ?? []).map((s) => s.activity_id)
+  );
+  const pendingHomeworks = (publishedActivities ?? []).filter(
+    (a) =>
+      !submittedIds.has(a.id) &&
+      (a.target_class_ids.length === 0 ||
+        a.target_class_ids.includes(session.classId))
+  );
+  const latestHomework = pendingHomeworks[0] ?? null;
+
+  const goal = Number(student?.daily_word_goal ?? 5);
+  const practiced = Number(daily?.words_practiced ?? 0);
+  const goalPct = Math.min(
+    100,
+    Math.round((practiced / Math.max(goal, 1)) * 100)
+  );
+
+  const classScores = (classes ?? [])
+    .map((c) => {
+      const cInfo = deriveClassInfo(c.name, c.label);
+      const members = (allStudents ?? []).filter((s) => {
+        if (s.class_id && s.class_id === c.id) return true;
+        if (!s.class_id && s.class_name) {
+          return deriveClassInfo(s.class_name).className === cInfo.className;
+        }
+        return false;
+      });
+      const info = deriveClassInfo(c.name, members[0]?.gender ?? c.label);
+      return {
+        id: c.id,
+        name: info.className || c.name,
+        gender: info.gender,
+        count: members.length,
+        points: members.reduce((sum, s) => sum + Number(s.total_points ?? 0), 0),
+      };
+    })
+    .sort((a, b) => b.points - a.points);
+
+  const maxClassPoints = Math.max(100, ...classScores.map((c) => c.points));
+
+  const featuredUnitTitle = units?.[0]?.title || "Unit 5 · Health & Body";
+
   return (
-    <div className="mx-auto max-w-[1380px] px-5 py-6 sm:px-8 lg:px-10">
-      <section className="grid overflow-hidden border border-[#202020] bg-[#FF7139] lg:grid-cols-[1.55fr_0.45fr]">
-        <div className="relative px-6 py-8 sm:px-10 sm:py-10">
-          <div className="absolute right-[-70px] top-[-90px] h-52 w-52 rounded-full border-[26px] border-[#F6F3EA]/25" />
-          <div className="relative max-w-[690px]">
-            <div className="mb-5 inline-flex items-center gap-2 border border-[#202020]/25 bg-[#F6F3EA] px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.14em]">
-              <span className="h-2 w-2 rounded-full bg-[#C5EF54] ring-2 ring-[#202020]" />
-              Günün Kulüp Oturumu
-            </div>
-            <h1 className="font-display text-[clamp(42px,6vw,82px)] font-black leading-[0.86] tracking-[-0.065em] text-[#202020]">
-              İNGİLİZCEYİ
-              <span className="mt-2 block text-[#F6F3EA]">OYUNA ÇEVİR.</span>
-            </h1>
-            <p className="mt-5 max-w-[520px] text-[15px] font-bold leading-relaxed text-[#202020]/80 sm:text-[17px]">
-              Bugün kelimeleri keşfet, serini koru ve sınıfının puanına katkı yap.
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Link href="/oyunlar" className="inline-flex min-h-[52px] items-center gap-3 bg-[#202020] px-5 text-[14px] font-black text-[#F6F3EA] transition hover:-translate-y-0.5">
-                Oyun Kütüphanesi <ArrowUpRight className="h-5 w-5" />
-              </Link>
-              <Link href="/sozluk" className="inline-flex min-h-[52px] items-center border border-[#202020] px-5 text-[14px] font-black transition hover:bg-[#F6F3EA]">
-                Kelimelere Git
-              </Link>
-            </div>
-          </div>
-        </div>
+    <div className="sp-page">
+      {latestHomework && (
+        <NewHomeworkAlert
+          pendingCount={pendingHomeworks.length}
+          latestId={latestHomework.id}
+          latestTitle={latestHomework.title}
+          latestDueDate={latestHomework.due_date}
+        />
+      )}
 
-        <div className="relative min-h-[220px] overflow-hidden border-t border-[#202020] bg-[#202020] lg:border-l lg:border-t-0">
-          <div className="absolute inset-0 p-3">
-            <HeroWorld className="h-full w-full object-contain" />
-          </div>
-          <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between rounded-[10px] border border-white/15 bg-[#202020]/92 p-3 text-[#F6F3EA] backdrop-blur">
-            <div>
-              <div className="text-[10px] font-black uppercase tracking-[0.14em] text-[#C5EF54]">Günlük hedef</div>
-              <div className="mt-1 text-[12px] font-black">{practiced}/{goal} kelime</div>
-            </div>
-            <Flame className="h-7 w-7 text-[#FF7139]" fill="currentColor" />
-          </div>
-        </div>
-      </section>
-
-      <section className="mt-8">
-        <div className="mb-4 flex items-end justify-between">
-          <div>
-            <div className="text-[11px] font-black uppercase tracking-[0.14em] text-[#FF7139]">Oyun Kütüphanesi</div>
-            <h2 className="mt-1 font-display text-[30px] font-black tracking-[-0.04em]">Sonra ne oynayalım?</h2>
-          </div>
-          <Link href="/oyunlar" className="hidden items-center gap-2 text-[13px] font-black sm:flex">
-            Tümünü aç <ChevronRight className="h-4 w-4" />
+      {/* 1. HAFTALIK ÜNİTE HERO BANNER */}
+      <section className="sp-hero" aria-label="Haftalık ünite">
+        <div className="sp-hero-copy">
+          <span className="sp-hero-eyebrow">Bugün neler öğreneceğiz?</span>
+          <h2 className="sp-hero-title">{featuredUnitTitle}</h2>
+          <p className="sp-hero-desc">
+            Yeni kelimeler keşfet, eğlenceli oyunları tamamla ve sınıfın için
+            XP kazan.
+          </p>
+          <Link href="/sozluk?tab=havuz" className="sp-cta-btn">
+            Öğrenmeye Başla
+            <ArrowRight size={16} strokeWidth={2.5} />
           </Link>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {GAMES.map((game, index) => (
-            <Link key={game.slug} href={`/oyunlar/${game.slug}`} className={`group border border-[#202020] transition hover:-translate-y-1 ${
-              index === 0 ? "bg-[#C5EF54]" : index === 1 ? "bg-[#FFFDF7]" : index === 2 ? "bg-[#202020] text-[#F6F3EA]" : "bg-[#FF7139]"
-            }`}>
-              <div className="flex h-44 items-end justify-between overflow-hidden p-4">
-                <div className="self-start text-[12px] font-black">/{game.mark}</div>
-                <GameCover
-                  kind={game.kind}
-                  title={game.title}
-                  className="h-36 w-full object-contain transition duration-300 group-hover:scale-[1.03]"
-                />
-              </div>
-              <div className={`flex min-h-[82px] items-center justify-between border-t px-4 ${index === 2 ? "border-white/15" : "border-[#202020]"}`}>
-                <div>
-                  <div className="text-[11px] font-black uppercase tracking-[0.12em] opacity-60">{game.category}</div>
-                  <div className="mt-1 font-display text-[19px] font-black">{game.title}</div>
-                </div>
-                <ArrowUpRight className="h-5 w-5 transition group-hover:translate-x-1 group-hover:-translate-y-1" />
-              </div>
-            </Link>
-          ))}
+        <div className="sp-hero-media">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/hero-learning-3d.webp"
+            alt="İngilizce öğrenme kitapları, kulaklık, ABC harfleri ve Big Ben 3D illüstrasyonu"
+            className="sp-hero-img"
+            loading="eager"
+          />
         </div>
       </section>
 
-      <section className="mt-8 grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
-        <div className="border border-[#202020] bg-[#FFFDF7] p-5 sm:p-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Target className="h-5 w-5 text-[#FF7139]" />
-              <h2 className="font-display text-[20px] font-black">Günlük Görevler</h2>
-            </div>
-            <div className="text-[12px] font-black">{practiced}/{goal}</div>
+      {/* 2. BUGÜNÜN KEŞİFLERİ (2x2) + SINIF REKABETİ */}
+      <section className="sp-middle-grid">
+        <div className="sp-discover-col">
+          <div className="sp-section-head">
+            <h2 className="sp-section-title">Bugünün keşifleri</h2>
+            <Link href="/oyunlar" className="sp-section-link">
+              Tümünü gör
+              <ArrowRight size={14} />
+            </Link>
           </div>
-          <div className="mt-5 space-y-3">
-            {[
-              ["Kelime çalışması", `${Math.min(practiced, goal)} / ${goal} kelime`, practiced >= goal],
-              ["Bir oyun tamamla", "0 / 1 oyun", false],
-              ["Tekrar kartı aç", "3 / 5 kart", false],
-            ].map(([label, count, done]) => (
-              <div key={String(label)} className="grid grid-cols-[22px_1fr_auto] items-center gap-3 border-b border-[#DDD7C8] pb-3">
-                <div className={`flex h-5 w-5 items-center justify-center border ${done ? "border-[#202020] bg-[#C5EF54]" : "border-[#C6BFAF]"}`}>
-                  {done && <span className="h-2 w-2 bg-[#202020]" />}
+
+          <div className="sp-discover-grid">
+            {DISCOVERY_CARDS.map((card) => (
+              <Link
+                key={card.href}
+                href={card.href}
+                className={`sp-discover-card sp-discover-card--${card.variant}`}
+              >
+                <div className="sp-discover-media">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={card.image}
+                    alt={card.alt}
+                    className="sp-discover-img"
+                  />
                 </div>
-                <div className="text-[13px] font-black">{label}</div>
-                <div className="text-[11px] font-bold text-[#68665F]">{count}</div>
-              </div>
+
+                <div className="sp-discover-footer">
+                  <div className="sp-discover-body">
+                    <h3 className="sp-discover-title">{card.title}</h3>
+                    <p className="sp-discover-sub">{card.subtitle}</p>
+                  </div>
+                  <span className="sp-discover-arrow" aria-hidden="true">
+                    <ChevronRight size={16} strokeWidth={2.6} />
+                  </span>
+                </div>
+              </Link>
             ))}
           </div>
         </div>
 
-        <div className="border border-[#202020] bg-[#202020] p-5 text-[#F6F3EA] sm:p-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Trophy className="h-5 w-5 text-[#C5EF54]" />
-              <h2 className="font-display text-[20px] font-black">Haftalık Yarış</h2>
+        {/* SINIF REKABETİ KARTI */}
+        <aside className="sp-rival-card" aria-label="Sınıf rekabeti">
+          <div className="sp-rival-glow" aria-hidden="true" />
+          <div className="sp-rival-head">
+            <div className="sp-rival-title-wrap">
+              <span className="sp-rival-trophy-badge" aria-hidden="true">
+                <Trophy size={22} className="sp-rival-trophy" />
+              </span>
+              <div>
+                <h2 className="sp-rival-title">Sınıf Rekabeti</h2>
+                <p className="sp-rival-sub">Haftalık XP yarışı</p>
+              </div>
             </div>
-            <Link href="/skor-tablosu" className="text-[12px] font-black text-[#C5EF54]">Sıralama</Link>
           </div>
 
-          <div className="mt-5 grid gap-2">
-            {top3.map((student, index) => (
-              <div key={student.id} className={`grid grid-cols-[34px_1fr_auto] items-center border px-3 py-3 ${
-                index === 0 ? "border-[#C5EF54] bg-[#C5EF54] text-[#202020]" : "border-white/10 bg-white/[0.04]"
-              }`}>
-                <div className="font-display text-[18px] font-black">0{index + 1}</div>
-                <div className="text-[13px] font-black">{student.first_name} {student.last_name}</div>
-                <div className="text-[12px] font-black">{student.total_points.toLocaleString("tr-TR")} P</div>
-              </div>
-            ))}
+          <div className="sp-rival-bars">
+            {classScores.length === 0 ? (
+              <p className="sp-rival-empty">Sınıf puanları hazırlanıyor.</p>
+            ) : (
+              classScores.slice(0, 2).map((item, idx) => {
+                const widthPct = Math.max(
+                  item.points > 0 ? 10 : 4,
+                  Math.round((item.points / maxClassPoints) * 100)
+                );
+                const genderLabel =
+                  item.gender === "Kız"
+                    ? "Kızlar"
+                    : item.gender === "Erkek"
+                    ? "Erkekler"
+                    : item.gender;
+                return (
+                  <div
+                    key={item.id}
+                    className={`sp-rival-row ${
+                      idx === 0 ? "sp-rival-row--leader" : ""
+                    }`}
+                  >
+                    <div className="sp-rival-label-row">
+                      <div className="sp-rival-class-group">
+                        <span
+                          className={`sp-rival-rank ${
+                            idx === 0 ? "sp-rival-rank--gold" : ""
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                        <span className="sp-rival-class-name">
+                          {item.name} · {genderLabel}
+                        </span>
+                      </div>
+                      <span className="sp-rival-xp">
+                        {item.points.toLocaleString("tr-TR")} XP
+                      </span>
+                    </div>
+                    <div className="sp-rival-track">
+                      <div
+                        className={`sp-rival-fill ${
+                          idx === 0
+                            ? "sp-rival-fill--orange"
+                            : "sp-rival-fill--cream"
+                        }`}
+                        style={{ width: `${widthPct}%` }}
+                      />
+                    </div>
+                    <div className="sp-rival-meta-row">
+                      <span className="sp-rival-chip">
+                        {item.count} aktif öğrenci
+                      </span>
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-2">
-            {classScores.map((item) => (
-              <div key={item.id} className="border border-white/10 p-3">
-                <div className="text-[11px] font-black text-[#C5EF54]">{item.name}</div>
-                <div className="mt-1 text-[16px] font-black">{item.points.toLocaleString("tr-TR")} P</div>
+          <Link href="/skor-tablosu" className="sp-rival-btn">
+            Detayları Gör
+            <ArrowRight size={14} />
+          </Link>
+        </aside>
+      </section>
+
+      {/* 3. ALT SATIR: DEVAM ET + MASKOT MOTİVASYON */}
+      <section className="sp-bottom-grid">
+        <div className="sp-continue-card">
+          <div className="sp-continue-head">
+            <span className="sp-continue-play" aria-hidden="true">
+              <Play size={11} fill="currentColor" />
+            </span>
+            <span>Devam Et</span>
+          </div>
+
+          <div className="sp-continue-body">
+            <div className="sp-continue-thumb">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/unit-health-body-thumb.webp"
+                alt={featuredUnitTitle}
+                className="sp-continue-img"
+              />
+            </div>
+
+            <div className="sp-continue-info">
+              <h3 className="sp-continue-title">{featuredUnitTitle}</h3>
+              <p className="sp-continue-meta">
+                Günlük hedef: {practiced}/{goal} kelime · %{goalPct} tamamlandı
+              </p>
+              <div
+                className="sp-continue-track"
+                role="progressbar"
+                aria-valuenow={goalPct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Günlük öğrenme ilerlemesi"
+              >
+                <div
+                  className="sp-continue-fill"
+                  style={{ width: `${goalPct}%` }}
+                />
               </div>
-            ))}
+            </div>
+
+            <Link
+              href="/flash-kartlar"
+              className="sp-cta-btn sp-continue-cta"
+            >
+              Flash Kartlar
+              <ArrowRight size={15} strokeWidth={2.5} />
+            </Link>
           </div>
         </div>
+
+        <Link href="/maskot-magazasi" className="sp-cheer-card">
+          <div className="sp-cheer-copy">
+            <span className="sp-cheer-badge">Maskot Mesajı</span>
+            <div className="sp-cheer-text">
+              Harika
+              <br />
+              gidiyorsun!
+            </div>
+            <div className="sp-cheer-sub">Maskotunu ziyaret et →</div>
+          </div>
+          <div className="sp-cheer-media">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/mascot-owl-cheer.png"
+              alt="Tebrik eden Yaman Gençlik baykuş maskotu"
+              className="sp-cheer-img"
+            />
+          </div>
+        </Link>
       </section>
     </div>
   );

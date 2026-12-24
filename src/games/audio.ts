@@ -1,4 +1,5 @@
 import type { GameAudio } from "@/games/types";
+import { getTtsRateFromPreferences } from "@/lib/preferences";
 
 const MUTE_STORAGE_KEY = "englishStudio_gameAudioMuted";
 
@@ -61,7 +62,7 @@ export function createGameAudio(): GameAudio {
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = "en-GB";
-        utterance.rate = 0.95;
+        utterance.rate = getTtsRateFromPreferences();
         window.speechSynthesis.speak(utterance);
       } catch {
         // Silently skip if speech synthesis fails

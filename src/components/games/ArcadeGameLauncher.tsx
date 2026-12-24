@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import sampleData from "@/data/gameSampleData.json";
 import type { Difficulty, Word } from "@/games/types";
+import { ArcadeGameWordsProvider } from "@/components/games/ArcadeGameContext";
 
 const BalonPatlatGame = dynamic(
   () => import("@/games/balon-patlat/BalonPatlatGame"),
@@ -47,6 +48,7 @@ export default function ArcadeGameLauncher({
   const onOtherGame = () => router.push("/oyunlar");
 
   return (
+    <ArcadeGameWordsProvider words={words}>
     <div className="space-y-3">
       <div className="flex items-center justify-end gap-2">
         {(
@@ -117,5 +119,6 @@ export default function ArcadeGameLauncher({
         />
       )}
     </div>
+    </ArcadeGameWordsProvider>
   );
 }

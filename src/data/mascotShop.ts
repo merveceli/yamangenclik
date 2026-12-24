@@ -1,4 +1,9 @@
-export type MascotSlot = "sapka" | "gozluk" | "kulaklik" | "kiyafet";
+export type MascotSlot =
+  | "sapka"
+  | "gozluk"
+  | "kulaklik"
+  | "kiyafet"
+  | "arkaplan";
 
 export type MascotRarity = "common" | "rare" | "legendary";
 
@@ -18,6 +23,12 @@ export interface MascotItem {
   x: number;
   y: number;
   z: number;
+  /** Optional CSS background value for `arkaplan` items */
+  bgCss?: string;
+  /** Optional subtle border/accent color for `arkaplan` items */
+  bgAccent?: string;
+  /** Short Turkish description shown in shop cards */
+  description?: string;
 }
 
 export interface ItemOffset {
@@ -36,8 +47,9 @@ export const MASCOT_BASE_Z = 2;
 export const MASCOT_CATEGORIES: MascotCategoryInfo[] = [
   { id: "sapka", label: "Şapka" },
   { id: "gozluk", label: "Gözlük" },
+  { id: "kiyafet", label: "Atkı & Kıyafet" },
   { id: "kulaklik", label: "Kulaklık" },
-  { id: "kiyafet", label: "Kıyafet" },
+  { id: "arkaplan", label: "Arka Plan" },
 ];
 
 export const MASCOT_MANIFEST: MascotItem[] = [
@@ -58,7 +70,7 @@ export const MASCOT_MANIFEST: MascotItem[] = [
     id: "item_gradcap",
     slot: "sapka",
     src: "/masqot/item_gradcap.png",
-    name: "Mezuniyet Kepi",
+    name: "Bilge Kepi",
     price: 30,
     rarity: "common",
     scale: 0.74,
@@ -70,7 +82,7 @@ export const MASCOT_MANIFEST: MascotItem[] = [
     id: "item_london_hat",
     slot: "sapka",
     src: "/masqot/item_london_hat.png",
-    name: "Londra Beresi",
+    name: "Londra Şapkası",
     price: 65,
     rarity: "rare",
     scale: 0.62,
@@ -120,7 +132,7 @@ export const MASCOT_MANIFEST: MascotItem[] = [
     id: "item_smart_glasses",
     slot: "gozluk",
     src: "/masqot/item_smart_glasses.png",
-    name: "Akıllı Gözlük",
+    name: "Bilgelik Gözlüğü",
     price: 45,
     rarity: "rare",
     scale: 0.5,
@@ -151,6 +163,56 @@ export const MASCOT_MANIFEST: MascotItem[] = [
     x: 800,
     y: 415,
     z: 5,
+  },
+
+  // Atkı & Kıyafet (z = 3, cape z = 1 behind base)
+  {
+    id: "item_hoodie",
+    slot: "kiyafet",
+    src: "/masqot/item_hoodie.png",
+    name: "Kapüşonlu",
+    price: 0,
+    rarity: "common",
+    scale: 0.72,
+    x: 800,
+    y: 940,
+    z: 3,
+  },
+  {
+    id: "item_london_scarf",
+    slot: "kiyafet",
+    src: "/masqot/item_london_scarf.png",
+    name: "Londra Atkısı",
+    price: 60,
+    rarity: "rare",
+    scale: 0.55,
+    x: 800,
+    y: 780,
+    z: 3,
+  },
+  {
+    id: "item_varsity",
+    slot: "kiyafet",
+    src: "/masqot/item_varsity.png",
+    name: "Kolej Ceketi",
+    price: 110,
+    rarity: "legendary",
+    scale: 0.78,
+    x: 800,
+    y: 950,
+    z: 3,
+  },
+  {
+    id: "item_cape",
+    slot: "kiyafet",
+    src: "/masqot/item_cape.png",
+    name: "Kahraman Pelerini",
+    price: 135,
+    rarity: "legendary",
+    scale: 0.79,
+    x: 800,
+    y: 930,
+    z: 1,
   },
 
   // Kulaklık (z = 4)
@@ -203,54 +265,102 @@ export const MASCOT_MANIFEST: MascotItem[] = [
     z: 4,
   },
 
-  // Kıyafet (z = 3, cape z = 1 behind base)
+  // Arka Plan (CSS temaları — z = 0)
   {
-    id: "item_hoodie",
-    slot: "kiyafet",
-    src: "/masqot/item_hoodie.png",
-    name: "Kapüşonlu",
+    id: "bg_cream",
+    slot: "arkaplan",
+    src: "",
+    name: "Krem Stüdyo",
     price: 0,
     rarity: "common",
-    scale: 0.72,
+    scale: 1,
     x: 800,
-    y: 940,
-    z: 3,
+    y: 800,
+    z: 0,
+    bgCss:
+      "radial-gradient(circle at 50% 35%, #fffdf7 0%, #f1ebdc 65%, #e3dbc6 100%)",
+    bgAccent: "#ddd7c8",
+    description: "Sade ve ferah çalışma köşesi.",
   },
   {
-    id: "item_london_scarf",
-    slot: "kiyafet",
-    src: "/masqot/item_london_scarf.png",
-    name: "Londra Atkısı",
-    price: 60,
+    id: "bg_yaman_campus",
+    slot: "arkaplan",
+    src: "",
+    name: "Yaman Kampüsü",
+    price: 35,
+    rarity: "common",
+    scale: 1,
+    x: 800,
+    y: 800,
+    z: 0,
+    bgCss:
+      "radial-gradient(circle at 50% 30%, #e4f7a8 0%, #c5ef54 45%, #8ec229 100%)",
+    bgAccent: "#202020",
+    description: "Okulumuzun enerjik lime sahnesi.",
+  },
+  {
+    id: "bg_sunrise",
+    slot: "arkaplan",
+    src: "",
+    name: "Altın Şafak",
+    price: 50,
     rarity: "rare",
-    scale: 0.55,
+    scale: 1,
     x: 800,
-    y: 780,
-    z: 3,
+    y: 800,
+    z: 0,
+    bgCss:
+      "radial-gradient(circle at 50% 25%, #fff0c2 0%, #ffad66 48%, #ff7139 100%)",
+    bgAccent: "#ff7139",
+    description: "Sıcak turuncu sabah ışıkları.",
   },
   {
-    id: "item_varsity",
-    slot: "kiyafet",
-    src: "/masqot/item_varsity.png",
-    name: "Kolej Ceketi",
-    price: 110,
-    rarity: "legendary",
-    scale: 0.78,
+    id: "bg_library",
+    slot: "arkaplan",
+    src: "",
+    name: "Bilgelik Kütüphanesi",
+    price: 75,
+    rarity: "rare",
+    scale: 1,
     x: 800,
-    y: 950,
-    z: 3,
+    y: 800,
+    z: 0,
+    bgCss:
+      "linear-gradient(160deg, #3c2f24 0%, #2b2119 52%, #1d1610 100%)",
+    bgAccent: "#d99f59",
+    description: "Baykuşun en sevdiği okuma salonu.",
   },
   {
-    id: "item_cape",
-    slot: "kiyafet",
-    src: "/masqot/item_cape.png",
-    name: "Kahraman Pelerini",
-    price: 135,
-    rarity: "legendary",
-    scale: 0.79,
+    id: "bg_london",
+    slot: "arkaplan",
+    src: "",
+    name: "Londra Akşamı",
+    price: 95,
+    rarity: "rare",
+    scale: 1,
     x: 800,
-    y: 930,
-    z: 1,
+    y: 800,
+    z: 0,
+    bgCss:
+      "radial-gradient(circle at 50% 30%, #ff8a5b 0%, #6b3d4a 45%, #202020 100%)",
+    bgAccent: "#ff7139",
+    description: "Gün batımında Londra esintisi.",
+  },
+  {
+    id: "bg_night_stars",
+    slot: "arkaplan",
+    src: "",
+    name: "Yıldızlı Gece",
+    price: 125,
+    rarity: "legendary",
+    scale: 1,
+    x: 800,
+    y: 800,
+    z: 0,
+    bgCss:
+      "radial-gradient(circle at 25% 22%, rgba(255,255,255,0.65) 0 1.5px, transparent 2px), radial-gradient(circle at 75% 18%, rgba(197,239,84,0.85) 0 2px, transparent 2.5px), radial-gradient(circle at 82% 62%, rgba(255,255,255,0.5) 0 1.5px, transparent 2px), radial-gradient(circle at 18% 70%, rgba(255,113,57,0.7) 0 1.8px, transparent 2.2px), radial-gradient(circle at 50% 35%, #373737 0%, #202020 70%, #121212 100%)",
+    bgAccent: "#c5ef54",
+    description: "Bilge baykuşun yıldızlı gökyüzü.",
   },
 ];
 
@@ -272,4 +382,13 @@ export function isSlotBlockedByHelmet(
     equipped.sapka === SPACE_HELMET_ID &&
     (slot === "gozluk" || slot === "kulaklik")
   );
+}
+
+export function getBackgroundCss(equipped: EquippedBySlot): string {
+  const bgId = equipped.arkaplan;
+  if (bgId) {
+    const item = MASCOT_ITEM_MAP[bgId];
+    if (item?.bgCss) return item.bgCss;
+  }
+  return "radial-gradient(circle at 50% 35%, #fffdf7 0%, #f1ebdc 65%, #e3dbc6 100%)";
 }

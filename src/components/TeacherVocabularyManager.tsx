@@ -85,6 +85,7 @@ export default function TeacherVocabularyManager({
   const [singleTurkish, setSingleTurkish] = useState("");
   const [singlePhonetic, setSinglePhonetic] = useState("");
   const [singleExample, setSingleExample] = useState("");
+  const [publishImmediately, setPublishImmediately] = useState(true);
 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
@@ -160,7 +161,7 @@ export default function TeacherVocabularyManager({
         body: JSON.stringify({
           unitId: targetUnitId || null,
           words: parsed,
-          autoApprove: false,
+          autoApprove: publishImmediately,
         }),
       });
       const data = await res.json();
@@ -169,10 +170,18 @@ export default function TeacherVocabularyManager({
         return;
       }
       setPasteText("");
-      setStatusFilter("pending_approval");
+      const approvedCount = Number(data.approvedCount ?? 0);
+      setStatusFilter(approvedCount > 0 ? "approved" : "pending_approval");
       setMsg({
         type: "ok",
-        text: `${data.count} kelime onay kuyruğuna eklendi. Şimdi AI ile zenginleştirip onaylayabilirsiniz.`,
+        text:
+          approvedCount > 0
+            ? `${approvedCount} kelime anında Ortak Kelime Havuzuna yayınlandı ve 5A & 5B öğrencilerine bildirim gönderildi!${
+                data.count > approvedCount
+                  ? ` (${data.count - approvedCount} kelime anlamı eksik olduğu için onay kuyruğunda)`
+                  : ""
+              }`
+            : `${data.count} kelime onay kuyruğuna eklendi. Şimdi AI ile zenginleştirip onaylayabilirsiniz.`,
       });
       await refreshAll();
     } finally {
@@ -239,7 +248,7 @@ export default function TeacherVocabularyManager({
           body: JSON.stringify({
             unitId: targetUnitId || null,
             words: parsed,
-            autoApprove: false,
+            autoApprove: publishImmediately,
           }),
         });
         const data = await res.json();
@@ -247,10 +256,14 @@ export default function TeacherVocabularyManager({
           setMsg({ type: "err", text: data.error ?? "Yükleme hatası." });
           return;
         }
-        setStatusFilter("pending_approval");
+        const approvedCount = Number(data.approvedCount ?? 0);
+        setStatusFilter(approvedCount > 0 ? "approved" : "pending_approval");
         setMsg({
           type: "ok",
-          text: `${data.count} kelime Excel/CSV'den aktarıldı.`,
+          text:
+            approvedCount > 0
+              ? `${approvedCount} kelime Excel/CSV'den anında Ortak Kelime Havuzuna yayınlandı ve öğrencilere bildirim gönderildi!`
+              : `${data.count} kelime Excel/CSV'den aktarıldı.`,
         });
         await refreshAll();
       } catch {
@@ -265,6 +278,16 @@ export default function TeacherVocabularyManager({
   async function handleMediaUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    const MAX_BYTES = 10 * 1024 * 1024;
+    if (file.size > MAX_BYTES) {
+      setMsg({
+        type: "err",
+        text: "Dosya boyutu en fazla 10 MB olabilir.",
+      });
+      e.target.value = "";
+      return;
+    }
+
     setBusy(true);
     setMsg(null);
     try {
@@ -275,7 +298,9 @@ export default function TeacherVocabularyManager({
         method: "POST",
         body: formData,
       });
-      const extractData = await extractRes.json();
+      const extractData = await extractRes
+        .json()
+        .catch(() => ({ error: "Sunucudan geçersiz yanıt alındı." }));
       if (!extractRes.ok) {
         setMsg({
           type: "err",
@@ -313,10 +338,12 @@ export default function TeacherVocabularyManager({
               exampleSentence: item.example_sentence ?? "",
             })
           ),
-          autoApprove: false,
+          autoApprove: publishImmediately,
         }),
       });
-      const bulkData = await bulkRes.json();
+      const bulkData = await bulkRes
+        .json()
+        .catch(() => ({ error: "Sunucudan geçersiz yanıt alındı." }));
       if (!bulkRes.ok) {
         setMsg({
           type: "err",
@@ -325,16 +352,27 @@ export default function TeacherVocabularyManager({
         return;
       }
 
-      setStatusFilter("pending_approval");
+      const approvedCount = Number(bulkData.approvedCount ?? 0);
+      setStatusFilter(approvedCount > 0 ? "approved" : "pending_approval");
       setMsg({
         type: "ok",
-        text: `${bulkData.count} kelime dosyadan otomatik okundu ve onay kuyruğuna eklendi.`,
+        text:
+          approvedCount > 0
+            ? `${approvedCount} kelime dosyadan AI ile okundu, Ortak Kelime Havuzuna yayınlandı ve 5A & 5B öğrencilerine bildirim gönderildi!`
+            : `${bulkData.count} kelime dosyadan otomatik okundu ve onay kuyruğuna eklendi.`,
       });
       await refreshAll();
-    } catch {
-      setMsg({ type: "err", text: "Fotoğraf/PDF işlenirken hata oluştu." });
+    } catch (err) {
+      setMsg({
+        type: "err",
+        text:
+          err instanceof Error
+            ? `Yükleme hatası: ${err.message}`
+            : "Fotoğraf/PDF işlenirken hata oluştu (bağlantı veya bucket iznini kontrol edin).",
+      });
     } finally {
       setBusy(false);
+      e.target.value = "";
     }
   }
 
@@ -600,6 +638,16 @@ export default function TeacherVocabularyManager({
               ))}
             </select>
           </div>
+
+          <label className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-extrabold text-emerald-900 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={publishImmediately}
+              onChange={(e) => setPublishImmediately(e.target.checked)}
+              className="h-4 w-4 accent-emerald-600"
+            />
+            Anında Ortak Havuza Yayınla (5A &amp; 5B öğrencileri hemen görsün ve bildirim alsın)
+          </label>
 
           {addTab === "paste" && (
             <form onSubmit={handlePasteSubmit} className="space-y-3">

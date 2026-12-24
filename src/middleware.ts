@@ -3,10 +3,12 @@ import { createServerClient } from "@supabase/ssr";
 import {
   STUDENT_COOKIE_NAME,
   verifyStudentSessionToken,
-} from "@/lib/auth/student-session";
+} from "@/lib/auth/student-session-edge";
 
 const STUDENT_PROTECTED_PREFIXES = [
+  "/panel",
   "/oyunlar",
+  "/flash-kartlar",
   "/kelime-defterim",
   "/ilerlemem",
   "/skor-tablosu",
@@ -17,12 +19,20 @@ const STUDENT_PROTECTED_PREFIXES = [
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // 1. Student routes are accessible in guest/preview mode while security is deferred.
+  // 1. Protect Student Routes (require real signed Supabase-backed student session)
   const isStudentRoute = STUDENT_PROTECTED_PREFIXES.some((prefix) =>
     pathname.startsWith(prefix)
   );
 
   if (isStudentRoute) {
+    const token = request.cookies.get(STUDENT_COOKIE_NAME)?.value;
+    const session = token ? await verifyStudentSessionToken(token) : null;
+
+    if (!session) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/";
+      return NextResponse.redirect(url);
+    }
     return NextResponse.next();
   }
 
@@ -76,6 +86,7 @@ export const config = {
   matcher: [
     "/panel/:path*",
     "/oyunlar/:path*",
+    "/flash-kartlar/:path*",
     "/kelime-defterim/:path*",
     "/ilerlemem/:path*",
     "/skor-tablosu/:path*",

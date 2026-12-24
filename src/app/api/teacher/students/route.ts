@@ -1,7 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { hashStudentPin, validateStudentPin } from "@/lib/auth/student-credentials";
+import {
+  deriveClassInfo,
+  hashStudentPin,
+  validateStudentPin,
+} from "@/lib/auth/student-credentials";
 
 export async function GET(request: NextRequest) {
   const teacher = await getTeacherSession();
@@ -10,18 +14,22 @@ export async function GET(request: NextRequest) {
   }
 
   const classId = request.nextUrl.searchParams.get("classId");
+  const gender = request.nextUrl.searchParams.get("gender");
   const supabase = await createSupabaseServerClient();
 
   let query = supabase
     .from("students")
     .select(
-      "id, class_id, school_number, first_name, last_name, total_points, stars, mascot_level, is_active, classes(name, label)"
+      "id, class_id, class_name, gender, school_number, first_name, last_name, total_points, stars, mascot_level, is_active, classes(name, label)"
     )
     .eq("school_id", teacher.school_id)
     .order("school_number", { ascending: true });
 
   if (classId) {
     query = query.eq("class_id", classId);
+  }
+  if (gender === "Kız" || gender === "Erkek") {
+    query = query.eq("gender", gender);
   }
 
   const { data, error } = await query;
@@ -43,6 +51,8 @@ export async function POST(request: NextRequest) {
     schoolNumber?: string;
     firstName?: string;
     lastName?: string;
+    className?: string;
+    gender?: string;
     pin?: string;
   };
   try {
@@ -53,35 +63,28 @@ export async function POST(request: NextRequest) {
 
   const classId = body.classId?.trim();
   const schoolNumber = body.schoolNumber?.trim();
-  const firstName = body.firstName?.trim();
-  const lastName = body.lastName?.trim();
+  const firstName = body.firstName?.trim().toLocaleUpperCase("tr-TR");
+  const lastName = body.lastName?.trim().toLocaleUpperCase("tr-TR");
   const pin = body.pin?.trim();
 
-  if (!classId || !schoolNumber || !firstName || !lastName || !pin) {
+  if (!classId || !schoolNumber || !firstName || !lastName) {
     return NextResponse.json(
-      { error: "Tüm alanlar zorunludur." },
+      { error: "Sınıf, okul numarası, ad ve soyad zorunludur." },
       { status: 400 }
     );
   }
 
-  if (!validateStudentPin(pin)) {
+  if (pin && !validateStudentPin(pin)) {
     return NextResponse.json(
-      { error: "PIN 4-6 rakamdan oluşmalıdır." },
+      { error: "PIN girilecekse 4-6 rakamdan oluşmalıdır." },
       { status: 400 }
     );
-  }
-
-  let loginPinHash: string;
-  try {
-    loginPinHash = hashStudentPin(pin);
-  } catch {
-    return NextResponse.json({ error: "PIN oluşturulamadı." }, { status: 400 });
   }
 
   const supabase = await createSupabaseServerClient();
   const { data: cls } = await supabase
     .from("classes")
-    .select("id")
+    .select("id, name")
     .eq("id", classId)
     .eq("school_id", teacher.school_id)
     .single();
@@ -93,21 +96,30 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const { className, gender } = deriveClassInfo(
+    body.className ?? cls.name,
+    body.gender
+  );
+
+  const payload: Record<string, unknown> = {
+    school_id: teacher.school_id,
+    class_id: classId,
+    class_name: className,
+    gender,
+    school_number: schoolNumber,
+    first_name: firstName,
+    last_name: lastName,
+    is_active: true,
+  };
+
+  if (pin) {
+    payload.login_pin_hash = hashStudentPin(pin);
+  }
+
   const { data, error } = await supabase
     .from("students")
-    .upsert(
-      {
-        school_id: teacher.school_id,
-        class_id: classId,
-        school_number: schoolNumber,
-        first_name: firstName,
-        last_name: lastName,
-        login_pin_hash: loginPinHash,
-        is_active: true,
-      },
-      { onConflict: "class_id,school_number" }
-    )
-    .select("id, class_id, school_number, first_name, last_name")
+    .upsert(payload, { onConflict: "class_id,school_number" })
+    .select("id, class_id, class_name, gender, school_number, first_name, last_name")
     .single();
 
   if (error) {

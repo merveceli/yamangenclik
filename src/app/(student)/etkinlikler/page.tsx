@@ -1,48 +1,48 @@
 import Link from "next/link";
-import { ClipboardCheck, CheckCircle2, Clock, ArrowRight } from "lucide-react";
+import { redirect } from "next/navigation";
+import {
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
+} from "lucide-react";
 import { getStudentSession } from "@/lib/auth/student-session";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
 
 const TYPE_LABEL: Record<string, string> = {
   study: "Kelime Çalışması",
   game: "Oyun Etkinliği",
   homework: "Ev Ödevi",
-  exam: "Sınav",
+  exam: "Çoktan Seçmeli",
 };
+
+function formatDueTr(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  return new Intl.DateTimeFormat("tr-TR", {
+    timeZone: "Europe/Istanbul",
+    day: "numeric",
+    month: "long",
+  }).format(d);
+}
 
 export default async function StudentActivitiesPage() {
   const session = await getStudentSession();
   if (!session) {
-    return (
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900">Etkinlikler &amp; Ödevler</h1>
-          <p className="text-sm text-slate-500 font-semibold">
-            Öğretmeninin atadığı kelime çalışmaları, ödevler ve sınavlar burada görünür.
-          </p>
-        </div>
-        <div className="bg-[#FFFDF7] rounded-[14px] border border-[#202020] p-10 text-center space-y-3">
-          <ClipboardCheck className="w-10 h-10 text-[#202020] mx-auto" />
-          <p className="font-bold text-slate-700">
-            Şu anda misafir modundasın. Kendi oyunlarını ve sözlüğünü hemen kullanabilirsin!
-          </p>
-          <Link
-            href="/oyunlar"
-            className="inline-flex items-center gap-2 rounded-2xl bg-[#FFFDF7] px-5 py-2.5 text-sm font-extrabold text-white hover:bg-[#FFFDF7]"
-          >
-            Oyunlara Geç
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
-      </div>
-    );
+    redirect("/");
   }
 
   const admin = createSupabaseAdminClient();
   const [{ data: activities }, { data: submissions }] = await Promise.all([
     admin
       .from("activities")
-      .select("id, title, description, type, target_class_ids, question_count")
+      .select(
+        "id, title, description, type, target_class_ids, question_count, due_date"
+      )
       .eq("school_id", session.schoolId)
       .eq("is_published", true)
       .order("created_at", { ascending: false }),
@@ -63,68 +63,219 @@ export default async function StudentActivitiesPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <div
+      style={{
+        maxWidth: "1200px",
+        margin: "0 auto",
+        padding: "28px 20px 48px",
+        display: "flex",
+        flexDirection: "column",
+        gap: "22px",
+      }}
+    >
       <div>
-        <h1 className="text-2xl font-black text-slate-900">
-          Etkinliklerim &amp; Sınavlar
+        <h1
+          style={{
+            margin: 0,
+            fontSize: "28px",
+            fontWeight: 900,
+            color: "#202020",
+            letterSpacing: "-0.025em",
+          }}
+        >
+          Ödevlerim &amp; Sınavlar
         </h1>
-        <p className="text-sm text-slate-500 font-semibold">
-          Öğretmeninin senin için hazırladığı ödev ve kelime sınavları.
+        <p
+          style={{
+            margin: "6px 0 0",
+            fontSize: "14px",
+            fontWeight: 600,
+            color: "#5c5c5c",
+          }}
+        >
+          Hasan Hoca&apos;nın sınıfına atadığı tüm ödevler burada listelenir.
         </p>
       </div>
 
       {visible.length === 0 ? (
-        <div className="bg-white rounded-3xl p-10 text-center border border-[#DDD7C8] text-slate-400 font-bold">
-          Şu an atanmış bir etkinlik veya sınav bulunmuyor.
+        <div
+          style={{
+            background: "#FCFBF7",
+            borderRadius: "18px",
+            padding: "46px 24px",
+            textAlign: "center",
+            border: "2px dashed #d5cebd",
+            color: "#5c5c5c",
+            fontWeight: 700,
+          }}
+        >
+          Şu an atanmış bir ödev veya sınav bulunmuyor.
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
+            gap: "16px",
+          }}
+        >
           {visible.map((act) => {
             const score = subMap.get(act.id);
             const done = score !== undefined;
             return (
-              <div
+              <article
                 key={act.id}
-                className="bg-white rounded-3xl p-6 border border-[#DDD7C8] shadow-sm flex flex-col justify-between gap-4"
+                style={{
+                  background: done ? "#FFFFFF" : "#FCFBF7",
+                  borderRadius: "18px",
+                  padding: "20px",
+                  border: done ? "1px solid #ddd7c8" : "2px solid #202020",
+                  boxShadow: "0 8px 22px rgba(32, 32, 32, 0.05)",
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                  gap: "14px",
+                }}
               >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="px-3 py-1 rounded-xl bg-[#FFFDF7] text-[#202020] text-xs font-extrabold">
-                      {TYPE_LABEL[act.type] ?? act.type}
-                    </span>
-                    <span className="text-xs font-bold text-slate-400 inline-flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" />
+                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "8px",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                      {!done && (
+                        <span
+                          style={{
+                            padding: "3px 9px",
+                            borderRadius: "999px",
+                            background: "#FF7139",
+                            color: "#202020",
+                            fontSize: "10.5px",
+                            fontWeight: 900,
+                            textTransform: "uppercase",
+                          }}
+                        >
+                          Yeni
+                        </span>
+                      )}
+                      <span
+                        style={{
+                          padding: "3px 10px",
+                          borderRadius: "999px",
+                          background: "#202020",
+                          color: "#C5EF54",
+                          fontSize: "11px",
+                          fontWeight: 800,
+                        }}
+                      >
+                        {TYPE_LABEL[act.type] ?? act.type}
+                      </span>
+                    </div>
+
+                    <span
+                      style={{
+                        fontSize: "12px",
+                        fontWeight: 700,
+                        color: "#5c5c5c",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "4px",
+                      }}
+                    >
+                      <Clock size={14} />
                       {act.question_count} Soru
                     </span>
                   </div>
-                  <h2 className="font-black text-lg text-slate-900">
+
+                  <h2
+                    style={{
+                      margin: 0,
+                      fontSize: "18px",
+                      fontWeight: 900,
+                      color: "#202020",
+                    }}
+                  >
                     {act.title}
                   </h2>
+
                   {act.description && (
-                    <p className="text-xs text-slate-500 font-medium">
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: "13px",
+                        fontWeight: 600,
+                        color: "#5c5c5c",
+                        lineHeight: 1.4,
+                      }}
+                    >
                       {act.description}
                     </p>
+                  )}
+
+                  {act.due_date && (
+                    <div
+                      style={{
+                        fontSize: "12px",
+                        fontWeight: 800,
+                        color: done ? "#78716c" : "#9a3412",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "5px",
+                      }}
+                    >
+                      <Calendar size={13} />
+                      Son teslim: {formatDueTr(act.due_date)}
+                    </div>
                   )}
                 </div>
 
                 {done ? (
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                    <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-emerald-600">
-                      <CheckCircle2 className="w-4 h-4" />
-                      Tamamlandı · Puan: {score}/100
-                    </span>
+                  <div
+                    style={{
+                      paddingTop: "10px",
+                      borderTop: "1px solid #ece7da",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      fontSize: "13.5px",
+                      fontWeight: 900,
+                      color: "#166534",
+                    }}
+                  >
+                    <CheckCircle2 size={16} />
+                    Tamamlandı · Puan: {score}/100
                   </div>
                 ) : (
                   <Link
                     href={`/etkinlikler/${act.id}`}
-                    className="inline-flex items-center justify-center gap-2 w-full py-3 rounded-2xl bg-gradient-to-r from-[#202020] to-[#202020] text-white font-extrabold text-sm shadow-sm hover:opacity-95 transition"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "8px",
+                      width: "100%",
+                      padding: "12px 16px",
+                      borderRadius: "12px",
+                      background: "#C5EF54",
+                      border: "2px solid #202020",
+                      color: "#202020",
+                      fontWeight: 900,
+                      fontSize: "14px",
+                      textDecoration: "none",
+                      boxSizing: "border-box",
+                    }}
                   >
-                    <ClipboardCheck className="w-4 h-4" />
+                    <ClipboardCheck size={16} />
                     Başla
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight size={16} />
                   </Link>
                 )}
-              </div>
+              </article>
             );
           })}
         </div>

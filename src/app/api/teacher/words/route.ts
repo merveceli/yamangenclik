@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createVocabularyNotification } from "@/lib/notifications";
 
 export async function GET(request: NextRequest) {
   const teacher = await getTeacherSession();
@@ -91,6 +92,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  if (data && status === "approved") {
+    await createVocabularyNotification({
+      schoolId: teacher.school_id,
+      teacherId: teacher.id,
+      teacherName: teacher.full_name,
+      wordIds: [data.id],
+      wordCount: 1,
+    });
+  }
+
   return NextResponse.json({ ok: true, word: data });
 }
 
@@ -147,6 +158,16 @@ export async function PATCH(request: NextRequest) {
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  if (data && status === "approved") {
+    await createVocabularyNotification({
+      schoolId: teacher.school_id,
+      teacherId: teacher.id,
+      teacherName: teacher.full_name,
+      wordIds: [data.id],
+      wordCount: 1,
+    });
   }
 
   return NextResponse.json({ ok: true, word: data });

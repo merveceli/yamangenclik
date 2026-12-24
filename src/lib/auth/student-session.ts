@@ -1,59 +1,19 @@
-import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { deriveClassInfo } from "@/lib/auth/student-class";
+import {
+  STUDENT_COOKIE_NAME,
+  signStudentSessionToken,
+  verifyStudentSessionToken,
+  type StudentSessionPayload,
+} from "@/lib/auth/student-session-edge";
 
-export const STUDENT_COOKIE_NAME = "elp_student_session";
-
-export interface StudentSessionPayload {
-  studentId: string;
-  schoolId: string;
-  classId: string;
-  className: string;
-  schoolNumber: string;
-  firstName: string;
-}
-
-function getSecretKey(): Uint8Array {
-  const secret =
-    process.env.STUDENT_SESSION_SECRET ||
-    "dev-only-insecure-secret-change-in-production";
-  return new TextEncoder().encode(secret);
-}
-
-export async function signStudentSessionToken(
-  payload: StudentSessionPayload
-): Promise<string> {
-  return new SignJWT({ ...payload })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime("7d")
-    .sign(getSecretKey());
-}
-
-export async function verifyStudentSessionToken(
-  token: string
-): Promise<StudentSessionPayload | null> {
-  try {
-    const { payload } = await jwtVerify(token, getSecretKey());
-    if (
-      typeof payload.studentId !== "string" ||
-      typeof payload.classId !== "string" ||
-      typeof payload.schoolNumber !== "string"
-    ) {
-      return null;
-    }
-    return {
-      studentId: payload.studentId,
-      schoolId: String(payload.schoolId ?? ""),
-      classId: payload.classId,
-      className: String(payload.className ?? ""),
-      schoolNumber: payload.schoolNumber,
-      firstName: String(payload.firstName ?? ""),
-    };
-  } catch {
-    return null;
-  }
-}
+export {
+  STUDENT_COOKIE_NAME,
+  signStudentSessionToken,
+  verifyStudentSessionToken,
+  type StudentSessionPayload,
+};
 
 export async function getStudentSession(): Promise<StudentSessionPayload | null> {
   const cookieStore = await cookies();
@@ -67,7 +27,7 @@ export async function getStudentSession(): Promise<StudentSessionPayload | null>
     const { data: student } = await admin
       .from("students")
       .select(
-        "id, school_id, class_id, school_number, first_name, is_active, classes!inner(id, name, is_active)"
+        "id, school_id, class_id, school_number, first_name, last_name, class_name, gender, is_active, classes!inner(id, name, is_active)"
       )
       .eq("id", payload.studentId)
       .eq("school_id", payload.schoolId)
@@ -81,11 +41,18 @@ export async function getStudentSession(): Promise<StudentSessionPayload | null>
       : student.classes;
     if (!classRecord?.is_active) return null;
 
+    const { className, gender } = deriveClassInfo(
+      student.class_name ?? classRecord.name,
+      student.gender
+    );
+
     return {
       ...payload,
       schoolNumber: student.school_number,
       firstName: student.first_name,
-      className: classRecord.name,
+      lastName: student.last_name,
+      className,
+      gender,
     };
   } catch {
     return null;

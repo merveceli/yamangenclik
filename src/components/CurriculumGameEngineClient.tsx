@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import { curriculumData, type CurriculumWord } from "@/data/curriculum";
 import { useLearningEngine } from "@/hooks/useLearningEngine";
+import AddToNotebookButton from "@/components/AddToNotebookButton";
 
 interface AnswerLog {
   wordId: string;
@@ -212,6 +213,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
   const [isDraggingGrid, setIsDraggingGrid] = useState(false);
   const [matchLeft, setMatchLeft] = useState<string | null>(null);
   const [matchedIds, setMatchedIds] = useState<string[]>([]);
+  const [weakWordIds, setWeakWordIds] = useState<string[]>([]);
   const startedAt = useRef(0);
   const questionStartedAt = useRef(0);
   const weakAtStart = useRef(new Set<string>());
@@ -245,11 +247,11 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
       );
     });
 
-    weakAtStart.current = new Set(
-      selected
-        .filter((question) => weakWords.includes(question.id))
-        .map((question) => question.id)
-    );
+    const weakIds = selected
+      .filter((question) => weakWords.includes(question.id))
+      .map((question) => question.id);
+    weakAtStart.current = new Set(weakIds);
+    setWeakWordIds(weakIds);
     startedAt.current = Date.now();
     questionStartedAt.current = startedAt.current;
     hasSubmitted.current = false;
@@ -496,7 +498,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
     : "";
 
   const isReviewWord = currentWord
-    ? weakAtStart.current.has(currentWord.id)
+    ? weakWordIds.includes(currentWord.id)
     : false;
 
   const hintWord =
@@ -673,6 +675,15 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
           <p className="mt-1.5 text-xs font-semibold text-amber-900">
             {hintWord.grammarNote}
           </p>
+          <div className="mt-3">
+            <AddToNotebookButton
+              word={hintWord.word}
+              meaning={hintWord.turkishMeaning}
+              unit={hintWord.theme}
+              example={fullSentence(hintWord)}
+              compact
+            />
+          </div>
         </div>
       )}
 
@@ -1053,12 +1064,20 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
           }`}
         >
           {feedback === "wrong" ? (
-            <div className="text-center">
+            <div className="text-center space-y-2">
               <p>Neredeyse oluyordu! İpucuna bakalım:</p>
               <p className="mt-1 font-semibold">{feedbackWord.grammarNote}</p>
               <p className="mt-1 text-xs font-bold">
                 Bir kez daha deneyebilirsin.
               </p>
+              <div className="pt-1">
+                <AddToNotebookButton
+                  word={feedbackWord.word}
+                  meaning={feedbackWord.turkishMeaning}
+                  unit={feedbackWord.theme}
+                  example={fullSentence(feedbackWord)}
+                />
+              </div>
             </div>
           ) : (
             <>

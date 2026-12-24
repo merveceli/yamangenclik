@@ -20,7 +20,40 @@ body {
 }
 
 body {
-  background: #F6F3EA;
+  background: var(--bg-canvas, #F6F3EA);
+}
+
+/* ==========================================================================
+   Öğrenci Tema ve Yazı Boyutu Rahatlığı (Ayarlar Sayfası)
+   ========================================================================== */
+html[data-yg-theme="soft"] {
+  --yg-cream: #efeae0;
+  --bg-canvas: #efeae0;
+  --bg-main: #efeae0;
+  --bg-surface: #f7f3eb;
+  --text-primary: #2a2621;
+  --text-secondary: #5c554c;
+  --border-crisp: rgba(42, 38, 33, 0.22);
+}
+
+html[data-yg-theme="contrast"] {
+  --yg-cream: #ffffff;
+  --bg-canvas: #ffffff;
+  --bg-main: #ffffff;
+  --bg-surface: #fcfcfc;
+  --text-primary: #0f0f0f;
+  --text-secondary: #2e2e2e;
+  --border-crisp: #202020;
+}
+
+html[data-yg-font="large"],
+html[data-yg-font="large"] body {
+  font-size: 17.5px;
+}
+
+html[data-yg-font="xlarge"],
+html[data-yg-font="xlarge"] body {
+  font-size: 19px;
 }
 
 h1,
@@ -126,4 +159,123 @@ select:focus-visible {
     border-radius: 10px !important;
   }
 
+}
+
+/* ==========================================================================
+   PRINTABLE A4 EXAM SHEET (@media print)
+   ========================================================================== */
+.print-only-exam {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  header,
+  nav,
+  button,
+  main > div > div > section {
+    display: none !important;
+  }
+
+  .print-only-exam {
+    display: block !important;
+    width: 100%;
+    color: #000000;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12pt;
+    line-height: 1.45;
+  }
+
+  .print-exam-header {
+    text-align: center;
+    border-bottom: 2px solid #000000;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+
+  .print-exam-school {
+    font-size: 15pt;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+  }
+
+  .print-exam-title {
+    font-size: 12pt;
+    font-weight: 700;
+    margin-top: 4px;
+  }
+
+  .print-exam-date {
+    font-size: 10pt;
+    margin-top: 2px;
+  }
+
+  .print-student-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 8px 16px;
+    padding: 10px 12px;
+    border: 1px solid #000000;
+    margin-bottom: 18px;
+    font-size: 10.5pt;
+  }
+
+  .print-questions-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .print-question-item {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-question-text {
+    margin-bottom: 6px;
+  }
+
+  .print-options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 16px;
+    padding-left: 16px;
+  }
+
+  .print-blank-line {
+    border-bottom: 1px dotted #000000;
+    height: 20px;
+    margin-left: 16px;
+    width: 75%;
+  }
+
+  .print-answer-key {
+    margin-top: 24px;
+    padding-top: 12px;
+    border-top: 2px dashed #000000;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-answer-key h3 {
+    font-size: 12pt;
+    font-weight: 800;
+    margin: 0 0 8px;
+  }
+
+  .print-answer-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px 12px;
+    font-size: 10pt;
+  }
 }
