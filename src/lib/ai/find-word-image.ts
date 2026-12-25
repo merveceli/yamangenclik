@@ -104,7 +104,7 @@ async function fetchWikipediaSummaryCandidate(
           "User-Agent": "YamanGenclikEnglishApp/1.0 (Educational Flashcards)",
           Accept: "application/json",
         },
-        signal: AbortSignal.timeout(5500),
+        signal: AbortSignal.timeout(2500),
       }
     );
     if (!res.ok) return null;
@@ -361,6 +361,26 @@ export async function findWordImageWithAI(params: {
     }
   }
 
+  // Fast path: try direct Wikipedia REST summary BEFORE invoking Gemini LLM
+  if (!params.refresh) {
+    const directWiki = await fetchWikipediaSummaryCandidate(english);
+    if (directWiki) {
+      const fastResult: FoundWordImageResult = {
+        imageUrl: directWiki.url,
+        source: "wikipedia",
+        alt: `${english} görseli`,
+        queryUsed: directWiki.title,
+        attribution: directWiki.attribution ?? null,
+        aiError: null,
+      };
+      serverImageCache.set(cacheKey, {
+        result: fastResult,
+        expiresAt: Date.now() + IMAGE_CACHE_TTL_MS,
+      });
+      return fastResult;
+    }
+  }
+
   const { plan, error: aiError } = await planSearchWithGemini(
     english,
     turkish,
@@ -371,7 +391,6 @@ export async function findWordImageWithAI(params: {
   const wikiTitles = Array.from(
     new Set(
       [
-        ...(params.refresh ? [] : [english]),
         ...(plan?.wikipediaTitles ?? []),
         ...(params.refresh ? [english] : []),
       ]

@@ -6,43 +6,81 @@ const MAX_PRELOADED_AUDIO = 100;
 const audioCache = new Map<string, HTMLAudioElement>();
 
 let cachedEnglishVoice: SpeechSynthesisVoice | null = null;
+let cachedTurkishVoice: SpeechSynthesisVoice | null = null;
 let voicesInitialized = false;
+let activeAudio: HTMLAudioElement | null = null;
+let playbackToken = 0;
 
-function resolveEnglishVoice(): SpeechSynthesisVoice | null {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-    return null;
-  }
+export interface PronunciationCallbacks {
+  onStart?: () => void;
+  onEnd?: () => void;
+  onError?: () => void;
+}
 
+function resolveVoices(): void {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
   const voices = window.speechSynthesis.getVoices();
-  if (!voices.length) return cachedEnglishVoice;
+  if (!voices.length) return;
 
   cachedEnglishVoice =
     voices.find((v) => v.lang === "en-US" && v.localService) ??
     voices.find((v) => v.lang === "en-US") ??
-    voices.find((v) => v.lang.startsWith("en-")) ??
+    voices.find((v) => v.lang === "en-GB" && v.localService) ??
+    voices.find((v) => v.lang === "en-GB") ??
     voices.find((v) => v.lang.toLowerCase().startsWith("en")) ??
     null;
 
-  return cachedEnglishVoice;
+  cachedTurkishVoice =
+    voices.find((v) => v.lang === "tr-TR" && v.localService) ??
+    voices.find((v) => v.lang === "tr-TR") ??
+    voices.find((v) => v.lang.toLowerCase().startsWith("tr")) ??
+    null;
 }
 
-/**
- * Warms up Web Speech API voice list so the first pronunciation has no cold-start delay.
- */
 export function warmUpSpeechSynthesis(): void {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
   if (voicesInitialized) return;
   voicesInitialized = true;
 
-  resolveEnglishVoice();
-  window.speechSynthesis.addEventListener("voiceschanged", () => {
-    resolveEnglishVoice();
-  });
+  resolveVoices();
+  window.speechSynthesis.addEventListener("voiceschanged", resolveVoices);
 }
 
 /**
- * Preloads MP3 audio URLs into an in-memory HTMLAudioElement cache for instant playback on click.
+ * Removes accidental parenthetical Turkish glosses from English phrases (e.g. "apple (elma)" -> "apple").
  */
+export function sanitizeEnglishForSpeech(text: string): string {
+  return text
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\[[^\]]*\]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Immediately stops any currently playing HTMLAudioElement or Web Speech utterance.
+ */
+export function stopAllPronunciation(): void {
+  playbackToken += 1;
+
+  if (activeAudio) {
+    try {
+      activeAudio.pause();
+      activeAudio.currentTime = 0;
+    } catch {
+      // Ignore media pause edge cases
+    }
+    activeAudio = null;
+  }
+
+  if (typeof window !== "undefined" && "speechSynthesis" in window) {
+    const synth = window.speechSynthesis;
+    if (synth.speaking || synth.pending) {
+      synth.cancel();
+    }
+  }
+}
+
 export function preloadWordAudio(urls: Array<string | null | undefined>): void {
   if (typeof window === "undefined") return;
 
@@ -62,41 +100,139 @@ export function preloadWordAudio(urls: Array<string | null | undefined>): void {
   }
 }
 
-function speakWithWebSpeech(text: string): void {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+function playServerTts(
+  text: string,
+  lang: "en" | "tr",
+  token: number,
+  callbacks?: PronunciationCallbacks,
+  fallback?: () => void
+): void {
+  if (typeof window === "undefined") return;
+  const url = `/api/student/tts?lang=${lang}&text=${encodeURIComponent(
+    text.slice(0, 180)
+  )}`;
 
-  const cleanText = text.trim();
-  if (!cleanText) return;
-
-  warmUpSpeechSynthesis();
-  const synth = window.speechSynthesis;
-
-  // Only cancel when actually speaking/pending; unconditional cancel() can drop or delay utterances.
-  if (synth.speaking || synth.pending) {
-    synth.cancel();
+  let audio = audioCache.get(url);
+  if (!audio) {
+    audio = new Audio(url);
+    audio.preload = "auto";
+    if (audioCache.size >= MAX_PRELOADED_AUDIO) {
+      const oldestKey = audioCache.keys().next().value;
+      if (oldestKey) audioCache.delete(oldestKey);
+    }
+    audioCache.set(url, audio);
   }
 
-  const utterance = new SpeechSynthesisUtterance(cleanText);
-  utterance.lang = "en-US";
-  utterance.rate = getTtsRateFromPreferences();
+  activeAudio = audio;
+  audio.currentTime = 0;
+  audio.onended = () => {
+    if (token === playbackToken) {
+      activeAudio = null;
+      callbacks?.onEnd?.();
+    }
+  };
+  audio.onerror = () => {
+    if (token !== playbackToken) return;
+    activeAudio = null;
+    if (fallback) {
+      fallback();
+    } else {
+      callbacks?.onError?.();
+    }
+  };
 
-  const voice = cachedEnglishVoice ?? resolveEnglishVoice();
+  callbacks?.onStart?.();
+  const playPromise = audio.play();
+  if (playPromise !== undefined) {
+    playPromise.catch(() => {
+      if (token !== playbackToken) return;
+      activeAudio = null;
+      if (fallback) {
+        fallback();
+      } else {
+        callbacks?.onError?.();
+      }
+    });
+  }
+}
+
+function speakWithExactVoice(
+  text: string,
+  lang: "en" | "tr",
+  voice: SpeechSynthesisVoice | null,
+  token: number,
+  callbacks?: PronunciationCallbacks
+): boolean {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+    return false;
+  }
+
+  const synth = window.speechSynthesis;
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = lang === "tr" ? "tr-TR" : "en-US";
+  utterance.rate =
+    lang === "tr" ? 0.96 : getTtsRateFromPreferences();
   if (voice) {
     utterance.voice = voice;
   }
 
-  synth.speak(utterance);
+  callbacks?.onStart?.();
+  utterance.onend = () => {
+    if (token === playbackToken) callbacks?.onEnd?.();
+  };
+  utterance.onerror = () => {
+    if (token === playbackToken) callbacks?.onError?.();
+  };
+
+  try {
+    synth.speak(utterance);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
- * Plays word pronunciation immediately from preloaded MP3 cache (if available),
- * falling back to Web Speech API without blocking on network requests.
+ * Plays ENGLISH pronunciation ONLY.
+ * Stops any prior audio first so EN and TR never overlap.
+ * On Turkish mobile devices without an English Web Speech voice, uses /api/student/tts?lang=en.
  */
 export function playWordPronunciation(
   text: string,
-  audioUrl?: string | null
+  audioUrl?: string | null,
+  callbacks?: PronunciationCallbacks
 ): void {
   if (typeof window === "undefined") return;
+
+  const cleanText = sanitizeEnglishForSpeech(text);
+  if (!cleanText) return;
+
+  stopAllPronunciation();
+  const token = playbackToken;
+
+  const speakEnglishFallback = () => {
+    if (token !== playbackToken) return;
+    warmUpSpeechSynthesis();
+    resolveVoices();
+
+    if (cachedEnglishVoice) {
+      const ok = speakWithExactVoice(
+        cleanText,
+        "en",
+        cachedEnglishVoice,
+        token,
+        callbacks
+      );
+      if (ok) return;
+    }
+
+    // No genuine English voice on device -> use strict English server TTS first
+    playServerTts(cleanText, "en", token, callbacks, () => {
+      if (token !== playbackToken) return;
+      const ok = speakWithExactVoice(cleanText, "en", null, token, callbacks);
+      if (!ok) callbacks?.onError?.();
+    });
+  };
 
   if (audioUrl) {
     let audio = audioCache.get(audioUrl);
@@ -106,16 +242,69 @@ export function playWordPronunciation(
     }
 
     if (audio) {
+      activeAudio = audio;
       audio.currentTime = 0;
+      audio.onended = () => {
+        if (token === playbackToken) {
+          activeAudio = null;
+          callbacks?.onEnd?.();
+        }
+      };
+      audio.onerror = () => {
+        if (token === playbackToken) {
+          activeAudio = null;
+          speakEnglishFallback();
+        }
+      };
+
+      callbacks?.onStart?.();
       const playPromise = audio.play();
       if (playPromise !== undefined) {
         playPromise.catch(() => {
-          speakWithWebSpeech(text);
+          if (token === playbackToken) {
+            activeAudio = null;
+            speakEnglishFallback();
+          }
         });
       }
       return;
     }
   }
 
-  speakWithWebSpeech(text);
+  speakEnglishFallback();
+}
+
+/**
+ * Plays TURKISH pronunciation ONLY when the user explicitly clicks a Turkish audio button.
+ */
+export function speakTurkishText(
+  text: string,
+  callbacks?: PronunciationCallbacks
+): void {
+  if (typeof window === "undefined") return;
+  const cleanText = text.trim();
+  if (!cleanText) return;
+
+  stopAllPronunciation();
+  const token = playbackToken;
+
+  warmUpSpeechSynthesis();
+  resolveVoices();
+
+  if (cachedTurkishVoice) {
+    const ok = speakWithExactVoice(
+      cleanText,
+      "tr",
+      cachedTurkishVoice,
+      token,
+      callbacks
+    );
+    if (ok) return;
+  }
+
+  playServerTts(cleanText, "tr", token, callbacks, () => {
+    if (token !== playbackToken) return;
+    const ok = speakWithExactVoice(cleanText, "tr", null, token, callbacks);
+    if (!ok) callbacks?.onError?.();
+  });
 }

@@ -1,5 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import {
+  ArrowUpRight,
+  BookOpen,
+  ClipboardCheck,
+  Gamepad2,
+  TrendingUp,
+} from "lucide-react";
 import { getStudentSession } from "@/lib/auth/student-session";
 import {
   createSupabaseAdminClient,
@@ -15,24 +22,40 @@ export const dynamic = "force-dynamic";
 
 const FEATURES = [
   {
+    index: "01",
+    category: "Tekrar & Hafıza",
     title: "Kelime Defteri",
-    text: "Ünite kelimelerini kaydet, tekrar et ve kendi listenle çalış.",
+    text: "Ünite kelimelerini görselli kartlarla kaydet, İngilizce telaffuzunu dinle ve kendi listeni oluştur.",
+    detail: "Sesli flash kartlar",
     tone: "gold",
+    Icon: BookOpen,
   },
   {
+    index: "02",
+    category: "Eğlenceli Pratik",
     title: "Oyunlar",
-    text: "Kısa oyunlarla kelimeyi hatırla, puan topla ve pratik yap.",
-    tone: "violet",
+    text: "Telefon ve bilgisayarda akıcı oynanan kısa oyunlarla kelimeleri pekiştir, yıldız ve puan topla.",
+    detail: "Mobil uyumlu arcade",
+    tone: "sage",
+    Icon: Gamepad2,
   },
   {
+    index: "03",
+    category: "Ödev & Sınavlar",
     title: "Etkinlikler",
-    text: "Öğretmeninin açtığı çalışmaları zamanında tamamla.",
+    text: "Öğretmeninin paylaştığı ödev, sınav ve kart setlerini anlık bildirimlerle kaçırmadan tamamla.",
+    detail: "Bildirimli görev takibi",
     tone: "ice",
+    Icon: ClipboardCheck,
   },
   {
+    index: "04",
+    category: "Kişisel Gelişim",
     title: "İlerleme",
-    text: "Hangi ünitede olduğunu ve ne kadar ilerlediğini gör.",
-    tone: "gold",
+    text: "Günlük çalışma grafiğini takip et, zorlandığın kelimeleri gör ve puanlarınla maskotunu giydir.",
+    detail: "Gerçek veri & gardırop",
+    tone: "amber",
+    Icon: TrendingUp,
   },
 ] as const;
 
@@ -193,21 +216,38 @@ export default async function HomePage() {
       </section>
 
       <section className={styles.section} id="ozellikler">
-        <header className={styles.sectionHead}>
+        <header className={`${styles.sectionHead} ${styles.featuresHead}`}>
+          <p className={styles.featuresEyebrow}>5. Sınıf İngilizce · Okul İçi Stüdyo</p>
           <h2>Stüdyoda neler var</h2>
-          <p>5. sınıf İngilizce çalışması için okul içi araçlar.</p>
+          <p>
+            Kelime tekrarından oyunlara, ödev takibinden maskot ödüllerine kadar her şey tek bir sade alanda.
+          </p>
         </header>
         <div className={styles.cardGrid}>
-          {FEATURES.map((item) => (
-            <article
-              key={item.title}
-              className={`${styles.glassCard} ${styles[item.tone]}`}
-            >
-              <span className={styles.cardMark} aria-hidden="true" />
-              <h3>{item.title}</h3>
-              <p>{item.text}</p>
-            </article>
-          ))}
+          {FEATURES.map((item) => {
+            const Icon = item.Icon;
+            return (
+              <article
+                key={item.title}
+                className={`${styles.glassCard} ${styles[`feature_${item.tone}`]}`}
+              >
+                <div className={styles.cardTop}>
+                  <span className={styles.cardMark} aria-hidden="true">
+                    <Icon size={20} strokeWidth={2.2} />
+                  </span>
+                  <span className={styles.cardMeta}>
+                    {item.index} · {item.category}
+                  </span>
+                </div>
+                <h3>{item.title}</h3>
+                <p>{item.text}</p>
+                <div className={styles.cardFooter}>
+                  <span>{item.detail}</span>
+                  <ArrowUpRight size={15} strokeWidth={2.2} aria-hidden="true" />
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
 

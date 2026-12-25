@@ -253,10 +253,10 @@ export default function HafizaKartlariGame({
                   setPairMode(m.id);
                   resetGame(words, m.id);
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border-2 border-[#202020] ${
+                className={`px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold border touch-manipulation ${
                   pairMode === m.id
-                    ? "bg-[#FF7139] text-white"
-                    : "bg-[#202020] text-slate-300"
+                    ? "bg-[#FF7139] border-[#FF7139] text-[#18181b]"
+                    : "bg-white/10 border-white/20 text-slate-200"
                 }`}
               >
                 {m.label}
@@ -266,10 +266,9 @@ export default function HafizaKartlariGame({
         </div>
 
         <div
-          className="grid gap-2.5 sm:gap-3"
-          style={{
-            gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-          }}
+          className={`grid gap-2 sm:gap-3 ${
+            cols === 5 ? "grid-cols-4 sm:grid-cols-5" : "grid-cols-4"
+          }`}
         >
           {cards.map((card, idx) => {
             const stateLabel = card.matched
@@ -292,12 +291,12 @@ export default function HafizaKartlariGame({
                 aria-label={`Kart ${idx + 1}, ${stateLabel}${
                   card.flipped || card.matched ? `: ${card.label}` : ""
                 }`}
-                className={`min-h-[72px] sm:min-h-[88px] rounded-2xl border-4 border-[#202020] p-2 flex items-center justify-center text-center font-bold text-xs sm:text-sm transition-all duration-[250ms] motion-reduce:transition-none ${
+                className={`min-h-[68px] sm:min-h-[88px] rounded-2xl border-2 p-1.5 sm:p-2 flex items-center justify-center text-center font-bold text-[11px] sm:text-sm transition-all duration-[200ms] motion-reduce:transition-none touch-manipulation select-none active:scale-95 ${
                   card.matched
-                    ? "bg-[#C5EF54]/25 border-[#C5EF54] text-[#C5EF54]"
+                    ? "bg-[#C5EF54]/20 border-[#C5EF54] text-[#C5EF54]"
                     : card.flipped
-                    ? "bg-white text-[#202020]"
-                    : "bg-[#FF7139] text-white hover:bg-[#5B4BD6]"
+                    ? "bg-white border-white text-[#18181b]"
+                    : "bg-[#FF7139] border-[#ff9266] text-[#18181b] hover:bg-[#ff8555]"
                 }`}
               >
                 {card.flipped || card.matched ? (

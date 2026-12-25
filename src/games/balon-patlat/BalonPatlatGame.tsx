@@ -43,6 +43,9 @@ export default function BalonPatlatGame({
   const [paused, setPaused] = useState(false);
   const [result, setResult] = useState<GameResult | null>(null);
   const [selectedIdx, setSelectedIdx] = useState(0);
+  const [mobileBalloons, setMobileBalloons] = useState<
+    Array<{ id: string; label: string; popped: boolean }>
+  >([]);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const balloonsRef = useRef<BalloonEntity[]>([]);
@@ -81,13 +84,21 @@ export default function BalonPatlatGame({
       const h = canvas?.height || 380;
       const target = pool[qIdx];
       if (!target) return;
-      balloonsRef.current = buildQuestionBalloons(
+      const spawned = buildQuestionBalloons(
         target,
         words,
         difficulty,
         w,
         h,
         reducedMotionRef.current
+      );
+      balloonsRef.current = spawned;
+      setMobileBalloons(
+        spawned.map((b) => ({
+          id: b.id,
+          label: b.word.en,
+          popped: b.popped,
+        }))
       );
       setSelectedIdx(0);
     },
@@ -128,6 +139,11 @@ export default function BalonPatlatGame({
     (balloon: BalloonEntity) => {
       if (paused || result || balloon.popped) return;
       balloon.popped = true;
+      setMobileBalloons((prev) =>
+        prev.map((item) =>
+          item.id === balloon.id ? { ...item, popped: true } : item
+        )
+      );
 
       const canvasHeight = canvasRef.current?.height || 380;
 
@@ -319,11 +335,13 @@ export default function BalonPatlatGame({
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (paused || result || !canvasRef.current) return;
+    e.preventDefault();
     const rect = canvasRef.current.getBoundingClientRect();
-    const scaleX = canvasRef.current.width / rect.width;
-    const scaleY = canvasRef.current.height / rect.height;
+    const scaleX = canvasRef.current.width / Math.max(1, rect.width);
+    const scaleY = canvasRef.current.height / Math.max(1, rect.height);
     const px = (e.clientX - rect.left) * scaleX;
     const py = (e.clientY - rect.top) * scaleY;
+    const hitPad = e.pointerType === "touch" ? 24 : 10;
 
     // Iterate backwards so topmost balloon wins if overlapping
     for (let i = balloonsRef.current.length - 1; i >= 0; i--) {
@@ -331,7 +349,7 @@ export default function BalonPatlatGame({
       if (b.popped) continue;
       const drawX = b.x + Math.sin(b.swayPhase) * b.swayAmp;
       const dist = Math.hypot(px - drawX, py - b.y);
-      if (dist <= b.radius) {
+      if (dist <= b.radius + hitPad) {
         handlePopBalloon(b);
         break;
       }
@@ -378,17 +396,17 @@ export default function BalonPatlatGame({
     >
       <div className="space-y-3">
         {/* Question Prompt */}
-        <div className="flex items-center justify-between gap-3 bg-[#202020] border-2 border-[#202020] rounded-2xl px-4 py-3">
-          <div>
+        <div className="flex items-center justify-between gap-3 bg-white/10 border border-white/15 rounded-2xl px-4 py-3">
+          <div className="min-w-0">
             <div className="text-xs text-slate-300">
               Soru {questionIdx + 1} / {questionPool.length}
               {streak >= 3 && (
-                <span className="ml-2 px-2 py-0.5 rounded-full bg-[#FF7139] text-[#202020] font-bold">
+                <span className="ml-2 px-2 py-0.5 rounded-full bg-[#FF7139] text-[#18181b] font-bold">
                   x2 Çarpan
                 </span>
               )}
             </div>
-            <div className="font-[family-name:var(--font-sora)] text-xl font-bold text-white">
+            <div className="font-[family-name:var(--font-sora)] text-lg sm:text-xl font-bold text-white truncate">
               {currentWord.tr}
             </div>
           </div>
@@ -397,7 +415,7 @@ export default function BalonPatlatGame({
             type="button"
             onClick={() => audio.speak(currentWord.en)}
             aria-label="Kelimeyi seslendir"
-            className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#FF7139] border-2 border-[#202020] text-white flex items-center gap-2 font-semibold hover:bg-[#5B4BD6]"
+            className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#FF7139] text-[#18181b] flex items-center gap-2 font-bold active:scale-95 transition touch-manipulation shrink-0"
           >
             <Volume2 className="w-5 h-5" />
             <span className="hidden sm:inline">Dinle</span>
@@ -410,8 +428,32 @@ export default function BalonPatlatGame({
           width={640}
           height={380}
           onPointerDown={handleCanvasPointerDown}
-          className="w-full h-[340px] sm:h-[380px] rounded-2xl border-4 border-[#202020] touch-none cursor-pointer block"
+          style={{ touchAction: "none" }}
+          className="w-full h-[260px] xs:h-[300px] sm:h-[380px] rounded-2xl border-2 border-white/15 touch-none select-none cursor-pointer block"
         />
+
+        {/* Mobile Quick-Tap Balloon Buttons */}
+        <div className="grid grid-cols-2 gap-2 sm:hidden">
+          {mobileBalloons.map((mb) => (
+            <button
+              key={mb.id}
+              type="button"
+              disabled={mb.popped || paused || Boolean(result)}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                const entity = balloonsRef.current.find((b) => b.id === mb.id);
+                if (entity) handlePopBalloon(entity);
+              }}
+              className={`min-h-[48px] px-3 py-2 rounded-xl border-2 font-bold text-sm truncate active:scale-95 transition touch-manipulation ${
+                mb.popped
+                  ? "bg-white/5 border-white/10 text-white/30 line-through"
+                  : "bg-white/10 border-white/25 text-white hover:bg-[#FF7139] hover:text-[#18181b]"
+              }`}
+            >
+              {mb.label}
+            </button>
+          ))}
+        </div>
       </div>
     </GameShell>
   );

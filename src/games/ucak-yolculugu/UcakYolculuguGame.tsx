@@ -303,9 +303,8 @@ export default function UcakYolculuguGame({
     finishGame,
   ]);
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const updatePlaneFromPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (paused || result || !canvasRef.current) return;
-    if (e.pointerType === "mouse" && e.buttons === 0) return;
     const rect = canvasRef.current.getBoundingClientRect();
     const scaleY = canvasRef.current.height / Math.max(1, rect.height);
     const y = (e.clientY - rect.top) * scaleY;
@@ -313,6 +312,29 @@ export default function UcakYolculuguGame({
       26,
       Math.min(canvasRef.current.height - 26, y)
     );
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (paused || result) return;
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore if browser rejects capture
+    }
+    updatePlaneFromPointer(e);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (paused || result || !canvasRef.current) return;
+    if (e.pointerType === "mouse" && e.buttons === 0) return;
+    e.preventDefault();
+    updatePlaneFromPointer(e);
+  };
+
+  const nudgePlane = (delta: number) => {
+    const h = canvasRef.current?.height || 380;
+    targetPlaneYRef.current = Math.max(26, Math.min(h - 26, targetPlaneYRef.current + delta));
   };
 
   const resetGame = (pool: Word[]) => {
@@ -356,17 +378,17 @@ export default function UcakYolculuguGame({
       onOtherGame={onOtherGame}
     >
       <div className="space-y-3">
-        <div className="flex items-center justify-between gap-3 bg-[#202020] border-2 border-[#202020] rounded-2xl px-4 py-3">
-          <div>
+        <div className="flex items-center justify-between gap-3 bg-white/10 border border-white/15 rounded-2xl px-4 py-3">
+          <div className="min-w-0">
             <div className="text-xs text-slate-300">
               Soru {questionIdx + 1} / {questionPool.length}
               {streak >= 3 && (
-                <span className="ml-2 px-2 py-0.5 rounded-full bg-[#FF7139] text-[#202020] font-bold">
+                <span className="ml-2 px-2 py-0.5 rounded-full bg-[#FF7139] text-[#18181b] font-bold">
                   Combo x2
                 </span>
               )}
             </div>
-            <div className="font-[family-name:var(--font-sora)] text-xl font-bold">
+            <div className="font-[family-name:var(--font-sora)] text-lg sm:text-xl font-bold truncate">
               {currentWord.tr}
             </div>
           </div>
@@ -375,7 +397,7 @@ export default function UcakYolculuguGame({
             type="button"
             onClick={() => audio.speak(currentWord.en)}
             aria-label="Kelimeyi seslendir"
-            className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#FF7139] border-2 border-[#202020] text-white flex items-center gap-2 font-semibold"
+            className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#FF7139] text-[#18181b] flex items-center gap-2 font-bold active:scale-95 transition touch-manipulation shrink-0"
           >
             <Volume2 className="w-5 h-5" />
             <span className="hidden sm:inline">Dinle</span>
@@ -386,11 +408,37 @@ export default function UcakYolculuguGame({
           ref={canvasRef}
           width={640}
           height={380}
-          onPointerDown={handlePointerMove}
+          onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           style={{ touchAction: "none" }}
-          className="w-full h-[340px] sm:h-[380px] rounded-2xl border-4 border-[#202020] cursor-ns-resize block"
+          className="w-full h-[270px] sm:h-[380px] rounded-2xl border-2 border-white/15 cursor-ns-resize select-none touch-none block"
         />
+
+        {/* Mobile Touch Up/Down Controls */}
+        <div className="grid grid-cols-2 gap-3 sm:hidden">
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              nudgePlane(-56);
+            }}
+            aria-label="Uçağı yukarı çıkar"
+            className="min-h-[54px] rounded-2xl bg-white/15 border-2 border-white/25 text-white font-extrabold text-base active:bg-[#FF7139] active:text-[#18181b] transition touch-manipulation select-none"
+          >
+            Yukarı ▲
+          </button>
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              nudgePlane(56);
+            }}
+            aria-label="Uçağı aşağı indir"
+            className="min-h-[54px] rounded-2xl bg-white/15 border-2 border-white/25 text-white font-extrabold text-base active:bg-[#FF7139] active:text-[#18181b] transition touch-manipulation select-none"
+          >
+            Aşağı ▼
+          </button>
+        </div>
       </div>
     </GameShell>
   );

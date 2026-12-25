@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getStudentSession } from "@/lib/auth/student-session";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { deriveClassInfo } from "@/lib/auth/student-credentials";
-import { getStudentUnreadPoolNotification } from "@/lib/notifications";
+import { getStudentNotificationFeed } from "@/lib/notifications";
 import StudentShell from "@/components/StudentShell";
 
 export default async function StudentLayout({
@@ -16,7 +16,7 @@ export default async function StudentLayout({
   }
 
   const admin = createSupabaseAdminClient();
-  const [{ data: student }, initialPoolNotification] = await Promise.all([
+  const [{ data: student }, initialNotificationFeed] = await Promise.all([
     admin
       .from("students")
       .select(
@@ -24,7 +24,11 @@ export default async function StudentLayout({
       )
       .eq("id", session.studentId)
       .single(),
-    getStudentUnreadPoolNotification(session.schoolId, session.studentId),
+    getStudentNotificationFeed(
+      session.schoolId,
+      session.studentId,
+      session.classId
+    ),
   ]);
 
   if (!student) {
@@ -46,7 +50,8 @@ export default async function StudentLayout({
       gender={gender}
       totalPoints={student.total_points}
       stars={student.stars}
-      initialPoolNotification={initialPoolNotification}
+      initialPoolNotification={initialNotificationFeed.poolNotification}
+      initialNotificationFeed={initialNotificationFeed}
     >
       {children}
     </StudentShell>

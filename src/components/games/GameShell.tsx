@@ -104,50 +104,50 @@ export default function GameShell({
 
   return (
     <div
-      className={`${sora.variable} ${dmSans.variable} min-h-screen bg-[#202020] text-white font-[family-name:var(--font-dm-sans)] text-[14px] flex flex-col`}
+      className={`${sora.variable} ${dmSans.variable} min-h-[100dvh] bg-[#18181b] text-white font-[family-name:var(--font-dm-sans)] text-[14px] flex flex-col overflow-x-clip`}
     >
       {/* Shared Top Bar */}
-      <header className="sticky top-0 z-30 bg-[#202020] border-b-4 border-[#202020] px-3 py-2.5">
+      <header className="sticky top-0 z-30 bg-[#18181b]/95 backdrop-blur-md border-b border-white/15 px-3 py-2">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={onBack}
               aria-label="Geri dön"
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#202020] border-2 border-[#202020] hover:bg-[#D95727]"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-white/10 border border-white/20 hover:bg-[#FF7139] active:scale-95 transition touch-manipulation shrink-0"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <h1 className="font-[family-name:var(--font-sora)] text-base sm:text-lg font-bold truncate">
+            <h1 className="font-[family-name:var(--font-sora)] text-sm sm:text-lg font-bold truncate">
               {title}
             </h1>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Lives */}
             <div
               aria-label={`Can: ${lives}`}
-              className="flex items-center gap-1 bg-[#202020] border-2 border-[#202020] px-2.5 py-1.5 rounded-xl"
+              className="flex items-center gap-1 bg-white/10 border border-white/15 px-2 sm:px-2.5 py-1.5 rounded-xl"
             >
               {Array.from({ length: maxLives }).map((_, i) => (
                 <Heart
                   key={i}
-                  className={`w-4 h-4 ${
+                  className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
                     i < lives
                       ? "text-[#FF7139] fill-[#FF7139]"
-                      : "text-slate-600"
+                      : "text-white/25"
                   }`}
                 />
               ))}
             </div>
 
             {/* Score */}
-            <div className="bg-[#202020] border-2 border-[#202020] px-3 py-1.5 rounded-xl font-[family-name:var(--font-sora)] font-bold text-[#C5EF54] tabular-nums">
+            <div className="bg-white/10 border border-white/15 px-2.5 sm:px-3 py-1.5 rounded-xl font-[family-name:var(--font-sora)] text-xs sm:text-sm font-bold text-[#C5EF54] tabular-nums">
               {score}
             </div>
 
             {/* Timer */}
-            <div className="hidden sm:block bg-[#202020] border-2 border-[#202020] px-3 py-1.5 rounded-xl font-mono text-slate-200 tabular-nums">
+            <div className="hidden sm:block bg-white/10 border border-white/15 px-3 py-1.5 rounded-xl font-mono text-slate-200 tabular-nums">
               {formatTime(elapsedSec)}
             </div>
 
@@ -156,7 +156,7 @@ export default function GameShell({
               type="button"
               onClick={toggleMute}
               aria-label={muted ? "Sesi aç" : "Sesi kapat"}
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#202020] border-2 border-[#202020] hover:bg-[#D95727]"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-white/10 border border-white/20 hover:bg-white/20 active:scale-95 transition touch-manipulation"
             >
               {muted ? (
                 <VolumeX className="w-5 h-5 text-slate-400" />
@@ -170,7 +170,7 @@ export default function GameShell({
               type="button"
               onClick={() => setShowHowTo(true)}
               aria-label="Nasıl oynanır"
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#202020] border-2 border-[#202020] hover:bg-[#D95727]"
+              className="hidden xs:flex sm:flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-white/10 border border-white/20 hover:bg-white/20 active:scale-95 transition touch-manipulation"
             >
               <HelpCircle className="w-5 h-5" />
             </button>
@@ -181,12 +181,12 @@ export default function GameShell({
                 type="button"
                 onClick={onTogglePause}
                 aria-label={paused ? "Devam et" : "Duraklat"}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#FF7139] border-2 border-[#202020] hover:bg-[#5B4BD6]"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#FF7139] border border-[#FF7139]/60 hover:bg-[#e55f2a] active:scale-95 transition touch-manipulation text-[#18181b]"
               >
                 {paused ? (
-                  <Play className="w-5 h-5" />
+                  <Play className="w-5 h-5 fill-current" />
                 ) : (
-                  <Pause className="w-5 h-5" />
+                  <Pause className="w-5 h-5 fill-current" />
                 )}
               </button>
             )}
@@ -195,16 +195,17 @@ export default function GameShell({
       </header>
 
       {/* Main Stage */}
-      <main className="flex-1 max-w-4xl w-full mx-auto p-4 flex flex-col">
-        <div className="flex-1 rounded-3xl bg-[#202020] border-4 border-[#202020] p-4 sm:p-6 relative">
+      <main className="flex-1 max-w-4xl w-full mx-auto px-3 py-3 sm:p-4 pb-24 sm:pb-6 flex flex-col">
+        <div className="flex-1 rounded-3xl bg-[#202024] border border-white/15 p-3 sm:p-6 relative">
           {children}
 
           {/* Pause Overlay */}
           {paused && !result && (
-            <div className="absolute inset-0 z-20 rounded-2xl bg-[#202020]/90 flex flex-col items-center justify-center gap-4 p-6 text-center">
+            <div className="absolute inset-0 z-20 rounded-3xl bg-[#18181b]/92 backdrop-blur-sm flex flex-col items-center justify-center gap-4 p-6 text-center">
               <img
                 src={GAME_MASCOT_ASSETS.thinkingSrc}
                 alt="Düşünen baykuş"
+                referrerPolicy="no-referrer"
                 className="w-28 h-28 object-contain"
               />
               <h2 className="font-[family-name:var(--font-sora)] text-2xl font-bold">
@@ -213,7 +214,7 @@ export default function GameShell({
               <button
                 type="button"
                 onClick={onTogglePause}
-                className="min-h-[44px] px-6 py-3 rounded-2xl bg-[#FF7139] border-2 border-[#202020] font-semibold text-white hover:bg-[#5B4BD6]"
+                className="min-h-[48px] px-7 py-3 rounded-2xl bg-[#FF7139] font-bold text-[#18181b] hover:bg-[#ff8555] active:scale-95 transition touch-manipulation"
               >
                 Devam et
               </button>
@@ -233,6 +234,7 @@ export default function GameShell({
                   : GAME_MASCOT_ASSETS.happySrc
               }
               alt="Maskot baykuş"
+              referrerPolicy="no-referrer"
               className="w-28 h-28 mx-auto object-contain"
             />
 

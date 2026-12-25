@@ -599,8 +599,9 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
 
   return (
     <div
-      className="mx-auto max-w-3xl space-y-5"
+      className="mx-auto max-w-3xl space-y-5 pb-16 sm:pb-6"
       onPointerUp={() => setIsDraggingGrid(false)}
+      onPointerCancel={() => setIsDraggingGrid(false)}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
@@ -708,7 +709,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
             <button
               type="button"
               onClick={() => speak(fullSentence(currentWord), 1)}
-              className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl bg-[#FFFDF7] px-5 py-3 font-extrabold text-white hover:bg-[#FFFDF7]"
+              className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl bg-[#202020] px-5 py-3 font-extrabold text-[#F6F3EA] hover:bg-[#333] touch-manipulation"
             >
               <Volume2 className="h-5 w-5" />
               Normal Hız (1.0x)
@@ -716,7 +717,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
             <button
               type="button"
               onClick={() => speak(fullSentence(currentWord), 0.75)}
-              className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl bg-[#FFFDF7] px-5 py-3 font-extrabold text-[#202020] hover:bg-[#FFFDF7]"
+              className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl border-2 border-[#DDD7C8] bg-[#FFFDF7] px-5 py-3 font-extrabold text-[#202020] hover:bg-[#F2EDE2] touch-manipulation"
             >
               <Volume2 className="h-5 w-5" />
               Yavaş Dinle (0.75x)
@@ -826,9 +827,18 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
           <div
             role="group"
             aria-label="Kelime harf tablosu"
-            className="mx-auto grid w-full max-w-[540px] select-none touch-none gap-1.5"
+            className="mx-auto grid w-full max-w-[540px] select-none touch-none gap-1 sm:gap-1.5"
             style={{
               gridTemplateColumns: `repeat(${wordHuntGrid.cols}, minmax(0, 1fr))`,
+            }}
+            onPointerMove={(event) => {
+              if (!isDraggingGrid) return;
+              const target = document.elementFromPoint(
+                event.clientX,
+                event.clientY
+              ) as HTMLElement | null;
+              const cid = target?.getAttribute("data-cell-id");
+              if (cid) handleCellPick(cid);
             }}
           >
             {wordHuntGrid.cells.map((cell) => {
@@ -840,6 +850,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                 <button
                   type="button"
                   key={cellId}
+                  data-cell-id={cellId}
                   disabled={feedback === "correct"}
                   aria-label={`Satır ${cell.row + 1}, sütun ${cell.column + 1}, ${cell.letter} harfi`}
                   aria-pressed={selected}
@@ -853,7 +864,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                       handleCellPick(cellId);
                     }
                   }}
-                  className={`aspect-square min-w-0 cursor-pointer rounded-lg text-sm font-black transition-colors sm:text-base ${
+                  className={`aspect-square min-w-0 cursor-pointer rounded-md sm:rounded-lg text-xs font-black transition-colors sm:text-base touch-none ${
                     selected
                       ? "bg-emerald-500 text-white shadow-sm"
                       : isHintFirst
@@ -911,11 +922,11 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                       setFeedback(null);
                       setFeedbackWordId(null);
                     }}
-                    className={`min-h-20 w-full cursor-pointer rounded-2xl border-2 p-3 text-left text-xs font-bold leading-relaxed sm:text-sm ${
+                    className={`min-h-20 w-full cursor-pointer rounded-2xl border-2 p-3 text-left text-xs font-bold leading-relaxed sm:text-sm touch-manipulation ${
                       done
                         ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                         : active
-                          ? "border-[#DDD7C8] bg-[#FFFDF7] text-white"
+                          ? "border-[#202020] bg-[#202020] text-[#F6F3EA]"
                           : "border-slate-200 bg-slate-50 text-slate-800 hover:border-[#DDD7C8]"
                     }`}
                   >

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createFlashcardAssignmentNotification } from "@/lib/notifications";
 
 export async function GET(
   _request: NextRequest,
@@ -42,7 +43,7 @@ export async function POST(
 
   const { data: deck } = await supabase
     .from("flashcard_decks")
-    .select("id, teacher_id, school_id")
+    .select("id, teacher_id, school_id, title")
     .eq("id", id)
     .eq("school_id", teacher.school_id)
     .maybeSingle();
@@ -114,6 +115,15 @@ export async function POST(
 
   if (insertErr) {
     return NextResponse.json({ error: insertErr.message }, { status: 500 });
+  }
+
+  if (inserted.is_active) {
+    void createFlashcardAssignmentNotification({
+      schoolId: teacher.school_id,
+      teacherId: teacher.id,
+      teacherName: teacher.full_name,
+      deckTitle: deck.title,
+    });
   }
 
   return NextResponse.json({ ok: true, assignment: inserted }, { status: 201 });

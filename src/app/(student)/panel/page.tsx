@@ -60,6 +60,8 @@ export default async function StudentHomePage() {
     { data: allStudents, error: allStudentsError },
     { data: publishedActivities },
     { data: studentSubmissions },
+    { data: flashcardAssignments },
+    { data: studentFlashcardSessions },
     { data: units },
   ] = await Promise.all([
     admin
@@ -88,13 +90,22 @@ export default async function StudentHomePage() {
       .order("total_points", { ascending: false }),
     admin
       .from("activities")
-      .select("id, title, target_class_ids, due_date")
+      .select("id, title, activity_type, target_class_ids, due_date")
       .eq("school_id", session.schoolId)
       .eq("is_published", true)
       .order("created_at", { ascending: false }),
     admin
       .from("activity_submissions")
       .select("activity_id")
+      .eq("student_id", session.studentId),
+    admin
+      .from("flashcard_assignments")
+      .select("id, deck_id, target_type, target_class_ids, target_student_ids")
+      .eq("school_id", session.schoolId)
+      .eq("is_active", true),
+    admin
+      .from("flashcard_sessions")
+      .select("deck_id, status, completed_at")
       .eq("student_id", session.studentId),
     admin
       .from("units")
@@ -122,6 +133,34 @@ export default async function StudentHomePage() {
       (a.target_class_ids.length === 0 ||
         a.target_class_ids.includes(session.classId))
   );
+  const pendingExamCount = pendingHomeworks.filter(
+    (a) => a.activity_type === "exam"
+  ).length;
+  const completedDeckIds = new Set(
+    (studentFlashcardSessions ?? [])
+      .filter((s) => s.status === "completed" || Boolean(s.completed_at))
+      .map((s) => s.deck_id)
+      .filter(Boolean)
+  );
+  const pendingFlashcardCount = new Set(
+    (flashcardAssignments ?? [])
+      .filter((a) => {
+        if (completedDeckIds.has(a.deck_id)) return false;
+        if (a.target_type === "both_classes") return true;
+        if (a.target_type === "student") {
+          return (
+            Array.isArray(a.target_student_ids) &&
+            a.target_student_ids.includes(session.studentId)
+          );
+        }
+        return (
+          !Array.isArray(a.target_class_ids) ||
+          a.target_class_ids.length === 0 ||
+          a.target_class_ids.includes(session.classId)
+        );
+      })
+      .map((a) => a.deck_id)
+  ).size;
   const latestHomework = pendingHomeworks[0] ?? null;
 
   const goal = Number(student?.daily_word_goal ?? 5);
@@ -158,12 +197,15 @@ export default async function StudentHomePage() {
 
   return (
     <div className="sp-page">
-      {latestHomework && (
+      {(latestHomework || pendingFlashcardCount > 0) && (
         <NewHomeworkAlert
           pendingCount={pendingHomeworks.length}
-          latestId={latestHomework.id}
-          latestTitle={latestHomework.title}
-          latestDueDate={latestHomework.due_date}
+          pendingExamCount={pendingExamCount}
+          pendingFlashcardCount={pendingFlashcardCount}
+          latestId={latestHomework?.id ?? ""}
+          latestTitle={latestHomework?.title ?? ""}
+          latestType={latestHomework?.activity_type ?? "homework"}
+          latestDueDate={latestHomework?.due_date ?? null}
         />
       )}
 

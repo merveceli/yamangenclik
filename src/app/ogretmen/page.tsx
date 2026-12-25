@@ -227,7 +227,7 @@ export default async function TeacherDashboardPage() {
           </Link>
 
           <Link
-            href="/ogretmen/etkinlikler"
+            href="/ogretmen/canli"
             className="bg-white rounded-[18px] p-6 border border-[#DDE2D6] hover:border-[#FF7139] shadow-[var(--shadow-card)] transition group"
           >
             <Radio className="w-8 h-8 text-rose-500 mb-3" />
@@ -235,7 +235,7 @@ export default async function TeacherDashboardPage() {
               Canlı Sınıf Yarışması
             </h2>
             <p className="text-xs text-slate-500 mt-1">
-              Katılım kodu ve anlık takip ile sınıf içi quiz oturumu başlat.
+              Akıllı tahta uyumlu takım yarışması, süre sayacı ve anlık skor tablosu başlat.
             </p>
           </Link>
         </section>

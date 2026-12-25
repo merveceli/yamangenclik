@@ -17,6 +17,8 @@ import {
 } from "@/data/curriculum";
 import {
   playWordPronunciation,
+  speakTurkishText,
+  stopAllPronunciation,
   warmUpSpeechSynthesis,
 } from "@/lib/audio/client";
 import FlashcardImage, {
@@ -44,13 +46,16 @@ export default function FlashcardsClient() {
   const currentCard = cards[currentIndex] ?? cards[0];
 
   useEffect(() => {
-    const nextCard = cards[(currentIndex + 1) % Math.max(cards.length, 1)];
-    if (nextCard && nextCard !== currentCard) {
-      fetchWordImageClient({
-        english: nextCard.word,
-        turkish: nextCard.turkishMeaning,
-        exampleSentence: nextCard.contextSentence,
-      });
+    if (cards.length <= 1) return;
+    for (let offset = 1; offset <= 3; offset++) {
+      const nextCard = cards[(currentIndex + offset) % cards.length];
+      if (nextCard && nextCard !== currentCard) {
+        fetchWordImageClient({
+          english: nextCard.word,
+          turkish: nextCard.turkishMeaning,
+          exampleSentence: nextCard.contextSentence,
+        });
+      }
     }
   }, [cards, currentIndex, currentCard]);
 
@@ -62,6 +67,7 @@ export default function FlashcardsClient() {
   }
 
   function goNext() {
+    stopAllPronunciation();
     setIsFlipped(false);
     setCurrentIndex((prev) => (prev + 1 < cards.length ? prev + 1 : 0));
   }
@@ -70,27 +76,27 @@ export default function FlashcardsClient() {
     if (!currentCard) return;
     setLearnedIds((prev) => new Set(prev).add(currentCard.id));
     setFeedback(`"${currentCard.word}" öğrenildi olarak işaretlendi.`);
-    setTimeout(() => setFeedback(null), 2000);
+    setTimeout(() => setFeedback(null), 1600);
     goNext();
   }
 
-  async function handleNeedsReview() {
+  function handleNeedsReview() {
     if (!currentCard) return;
-    setReviewIds((prev) => new Set(prev).add(currentCard.id));
+    const wordId = currentCard.id;
+    setReviewIds((prev) => new Set(prev).add(wordId));
     setFeedback(`"${currentCard.word}" Kelime Defterim'e (Tekrar Et) eklendi.`);
-    setTimeout(() => setFeedback(null), 2200);
+    setTimeout(() => setFeedback(null), 1800);
 
-    try {
-      await fetch("/api/student/notebook", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ wordId: currentCard.id, needsReview: true }),
-      });
-    } catch {
-      // Ignore network errors so the student can continue studying smoothly
-    }
-
+    // Advance immediately without waiting on network
     goNext();
+
+    void fetch("/api/student/notebook", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ wordId, needsReview: true }),
+    }).catch(() => {
+      // Ignore network errors so the student can continue studying smoothly
+    });
   }
 
   if (!currentCard) {
@@ -176,7 +182,7 @@ export default function FlashcardsClient() {
         }}
       >
         <div
-          className="relative min-h-[420px] w-full transition-transform duration-500"
+          className="relative min-h-[420px] w-full transition-transform duration-200"
           style={{
             transformStyle: "preserve-3d",
             WebkitTransformStyle: "preserve-3d",
@@ -254,10 +260,10 @@ export default function FlashcardsClient() {
                   playWordPronunciation(currentCard.word);
                 }}
                 className="inline-flex items-center gap-1.5 rounded-full bg-[#202020] px-3.5 py-1.5 text-xs font-bold text-[#F6F3EA] hover:bg-[#333] transition cursor-pointer"
-                title="Telaffuzu dinle"
+                title="İngilizce telaffuzu dinle"
               >
                 <Volume2 className="h-4 w-4" />
-                Tekrar Dinle
+                EN Dinle
               </button>
             </div>
 
@@ -265,6 +271,18 @@ export default function FlashcardsClient() {
               <div className="text-3xl font-black text-[#202020]">
                 {currentCard.turkishMeaning}
               </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  speakTurkishText(currentCard.turkishMeaning);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#202020]/15 bg-white/85 px-3 py-1 text-xs font-bold text-[#202020] hover:bg-white transition cursor-pointer"
+                title="Türkçe anlamını dinle"
+              >
+                <Volume2 className="h-3.5 w-3.5" />
+                TR Dinle
+              </button>
               <span className="rounded-full bg-white/75 px-3 py-0.5 text-xs font-bold text-[#5E5A52]">
                 {currentCard.word}
               </span>

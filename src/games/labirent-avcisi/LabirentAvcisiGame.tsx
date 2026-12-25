@@ -450,12 +450,12 @@ export default function LabirentAvcisiGame({
       onOtherGame={onOtherGame}
     >
       <div className="space-y-3">
-        <div className="flex items-center justify-between gap-3 bg-[#202020] border-2 border-[#202020] rounded-2xl px-4 py-2.5">
-          <div>
+        <div className="flex items-center justify-between gap-3 bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5">
+          <div className="min-w-0">
             <div className="text-xs text-slate-300">
               Soru {questionIdx + 1} / {questionPool.length}
             </div>
-            <div className="font-[family-name:var(--font-sora)] text-lg font-bold">
+            <div className="font-[family-name:var(--font-sora)] text-lg font-bold truncate">
               {currentWord.tr}
             </div>
           </div>
@@ -463,7 +463,7 @@ export default function LabirentAvcisiGame({
             type="button"
             onClick={() => audio.speak(currentWord.en)}
             aria-label="Kelimeyi seslendir"
-            className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#FF7139] border-2 border-[#202020] text-white flex items-center gap-2 font-semibold"
+            className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#FF7139] text-[#18181b] flex items-center gap-2 font-bold active:scale-95 transition touch-manipulation shrink-0"
           >
             <Volume2 className="w-5 h-5" />
           </button>
@@ -473,16 +473,19 @@ export default function LabirentAvcisiGame({
           ref={canvasRef}
           width={440}
           height={440}
+          style={{ touchAction: "none" }}
           onTouchStart={(e) => {
             const t = e.touches[0];
-            swipeStartRef.current = { x: t.clientX, y: t.clientY };
+            if (t) swipeStartRef.current = { x: t.clientX, y: t.clientY };
           }}
-          onTouchEnd={(e) => {
+          onTouchMove={(e) => {
             if (!swipeStartRef.current) return;
-            const t = e.changedTouches[0];
+            e.preventDefault();
+            const t = e.touches[0];
+            if (!t) return;
             const dx = t.clientX - swipeStartRef.current.x;
             const dy = t.clientY - swipeStartRef.current.y;
-            if (Math.max(Math.abs(dx), Math.abs(dy)) > 20) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) > 18) {
               queuedDirRef.current =
                 Math.abs(dx) > Math.abs(dy)
                   ? dx > 0
@@ -491,47 +494,62 @@ export default function LabirentAvcisiGame({
                   : dy > 0
                   ? "down"
                   : "up";
+              swipeStartRef.current = { x: t.clientX, y: t.clientY };
             }
+          }}
+          onTouchEnd={() => {
             swipeStartRef.current = null;
           }}
-          className="w-full max-w-[440px] mx-auto aspect-square rounded-2xl border-4 border-[#202020] touch-none block"
+          className="w-full max-w-[min(440px,92vw)] mx-auto aspect-square rounded-2xl border-2 border-white/15 touch-none select-none block"
         />
 
         {/* Mobile D-Pad */}
-        <div className="grid grid-cols-3 gap-2 max-w-[180px] mx-auto pt-1 sm:hidden">
+        <div className="grid grid-cols-3 gap-2.5 max-w-[216px] mx-auto pt-1 sm:hidden">
           <div />
           <button
             type="button"
             aria-label="Yukarı"
-            onClick={() => (queuedDirRef.current = "up")}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#202020] border-2 border-[#202020]"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              queuedDirRef.current = "up";
+            }}
+            className="min-h-[58px] min-w-[58px] flex items-center justify-center rounded-2xl bg-white/15 border-2 border-white/30 text-white active:bg-[#FF7139] active:text-[#18181b] transition touch-manipulation select-none"
           >
-            <ArrowUp className="w-5 h-5" />
+            <ArrowUp className="w-6 h-6" />
           </button>
           <div />
           <button
             type="button"
             aria-label="Sola"
-            onClick={() => (queuedDirRef.current = "left")}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#202020] border-2 border-[#202020]"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              queuedDirRef.current = "left";
+            }}
+            className="min-h-[58px] min-w-[58px] flex items-center justify-center rounded-2xl bg-white/15 border-2 border-white/30 text-white active:bg-[#FF7139] active:text-[#18181b] transition touch-manipulation select-none"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-6 h-6" />
           </button>
           <button
             type="button"
             aria-label="Aşağı"
-            onClick={() => (queuedDirRef.current = "down")}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#202020] border-2 border-[#202020]"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              queuedDirRef.current = "down";
+            }}
+            className="min-h-[58px] min-w-[58px] flex items-center justify-center rounded-2xl bg-white/15 border-2 border-white/30 text-white active:bg-[#FF7139] active:text-[#18181b] transition touch-manipulation select-none"
           >
-            <ArrowDown className="w-5 h-5" />
+            <ArrowDown className="w-6 h-6" />
           </button>
           <button
             type="button"
             aria-label="Sağa"
-            onClick={() => (queuedDirRef.current = "right")}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#202020] border-2 border-[#202020]"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              queuedDirRef.current = "right";
+            }}
+            className="min-h-[58px] min-w-[58px] flex items-center justify-center rounded-2xl bg-white/15 border-2 border-white/30 text-white active:bg-[#FF7139] active:text-[#18181b] transition touch-manipulation select-none"
           >
-            <ArrowRight className="w-5 h-5" />
+            <ArrowRight className="w-6 h-6" />
           </button>
         </div>
       </div>

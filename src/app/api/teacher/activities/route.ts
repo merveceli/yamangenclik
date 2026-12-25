@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createActivityNotification } from "@/lib/notifications";
 
 interface CustomWordInput {
   english: string;
@@ -211,6 +212,17 @@ export async function POST(request: NextRequest) {
     });
 
     await supabase.from("activity_questions").insert(questions);
+  }
+
+  if (isPublished) {
+    void createActivityNotification({
+      schoolId: teacher.school_id,
+      teacherId: teacher.id,
+      teacherName: teacher.full_name,
+      activityId: activity.id,
+      title: activity.title,
+      activityType: dbType,
+    });
   }
 
   return NextResponse.json({

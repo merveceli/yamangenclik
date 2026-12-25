@@ -398,60 +398,125 @@
   text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
 }
 
+.featuresHead {
+  max-width: 680px;
+}
+
+.featuresEyebrow {
+  margin: 0 0 10px !important;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e8c58a !important;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
+}
+
 .cardGrid {
-  margin-top: 24px;
+  margin-top: 28px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .glassCard {
-  min-height: 190px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 238px;
   padding: 24px;
-  border-radius: 18px;
+  border-radius: 20px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(18, 22, 30, 0.72);
-  backdrop-filter: blur(12px);
+  background:
+    radial-gradient(120% 80% at 10% 0%, rgba(232, 197, 138, 0.08), transparent 55%),
+    rgba(16, 20, 28, 0.78);
+  backdrop-filter: blur(14px);
   color: #f8fafc;
-  box-shadow: 0 16px 36px rgba(8, 12, 20, 0.28);
-  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  box-shadow: 0 18px 40px rgba(8, 12, 20, 0.34);
+  overflow: hidden;
+  transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
 }
 
-.glassCard:nth-child(2),
-.glassCard:nth-child(3) {
-  background: rgba(18, 22, 30, 0.72);
-  color: #f8fafc;
+.glassCard::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.24), transparent);
+  pointer-events: none;
 }
 
 .glassCard:hover,
 .eventCard:hover {
   transform: translateY(-4px);
-  border-color: rgba(232, 197, 138, 0.45);
-  box-shadow: 0 20px 44px rgba(8, 12, 20, 0.42);
+  border-color: rgba(232, 197, 138, 0.48);
+  box-shadow: 0 24px 48px rgba(8, 12, 20, 0.48);
+}
+
+.cardTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 22px;
 }
 
 .cardMark {
-  display: block;
-  width: 40px;
-  height: 40px;
-  margin-bottom: 20px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: linear-gradient(135deg, rgba(224, 138, 108, 0.85), rgba(232, 197, 138, 0.78));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(232, 197, 138, 0.14);
+  color: #e8c58a;
+  flex-shrink: 0;
+  transition: transform 200ms ease;
 }
 
-.glassCard:nth-child(2) .cardMark {
-  background: linear-gradient(135deg, rgba(164, 195, 162, 0.85), rgba(232, 197, 138, 0.72));
+.glassCard:hover .cardMark {
+  transform: scale(1.06);
 }
 
-.glassCard:nth-child(3) .cardMark {
-  background: linear-gradient(135deg, rgba(232, 197, 138, 0.85), rgba(224, 138, 108, 0.72));
+.feature_gold .cardMark {
+  background: rgba(232, 197, 138, 0.15);
+  border-color: rgba(232, 197, 138, 0.34);
+  color: #f0d29c;
+}
+
+.feature_sage .cardMark {
+  background: rgba(134, 200, 155, 0.15);
+  border-color: rgba(134, 200, 155, 0.34);
+  color: #a6dfb7;
+}
+
+.feature_ice .cardMark {
+  background: rgba(147, 197, 253, 0.14);
+  border-color: rgba(147, 197, 253, 0.34);
+  color: #b7d7fe;
+}
+
+.feature_amber .cardMark {
+  background: rgba(224, 138, 108, 0.16);
+  border-color: rgba(224, 138, 108, 0.36);
+  color: #f4b299;
+}
+
+.cardMeta {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: rgba(226, 232, 240, 0.68);
+  text-align: right;
+  line-height: 1.35;
+  padding-top: 3px;
 }
 
 .glassCard h3,
 .eventCard h3 {
   margin: 0 0 8px;
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 900;
   letter-spacing: -0.02em;
   color: #fffdf7;
@@ -460,14 +525,35 @@
 .glassCard p,
 .eventCard p {
   margin: 0;
-  color: rgba(226, 232, 240, 0.86);
+  color: rgba(226, 232, 240, 0.84);
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.6;
   font-weight: 500;
 }
 
-.glassCard:nth-child(3) p {
-  color: rgba(226, 232, 240, 0.86);
+.cardFooter {
+  margin-top: auto;
+  padding-top: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 12px;
+  font-weight: 700;
+  color: #e8c58a;
+  letter-spacing: 0.01em;
+}
+
+.feature_sage .cardFooter {
+  color: #a6dfb7;
+}
+
+.feature_ice .cardFooter {
+  color: #b7d7fe;
+}
+
+.feature_amber .cardFooter {
+  color: #f4b299;
 }
 
 .stats {

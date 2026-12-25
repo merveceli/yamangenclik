@@ -13,7 +13,12 @@ import {
 } from "lucide-react";
 import type { FlashcardItem } from "@/lib/flashcards/types";
 import { calculateAccuracyPct } from "@/lib/flashcards/types";
-import { getTtsRateFromPreferences } from "@/lib/preferences";
+import {
+  playWordPronunciation,
+  speakTurkishText,
+  stopAllPronunciation,
+  warmUpSpeechSynthesis,
+} from "@/lib/audio/client";
 import FlashcardImage, {
   fetchWordImageClient,
 } from "@/components/flashcards/FlashcardImage";
@@ -60,13 +65,12 @@ export default function FlashcardPlayer({
   const [mode, setMode] = useState<"studying" | "round_end" | "completed">(
     "studying"
   );
-  const [speakingTarget, setSpeakingTarget] = useState<"word" | "sentence" | null>(
-    null
-  );
+  const [speakingTarget, setSpeakingTarget] = useState<
+    "word" | "sentence" | "turkish" | null
+  >(null);
   const [ttsWarning, setTtsWarning] = useState<string | null>(null);
   const [notebookStatus, setNotebookStatus] = useState<Record<string, "saved" | "exists" | "saving">>({});
   const [toast, setToast] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentCard = roundCards[currentIndex] ?? null;
@@ -74,99 +78,69 @@ export default function FlashcardPlayer({
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setToast(null), 2400);
+    toastTimerRef.current = setTimeout(() => setToast(null), 1800);
   }, []);
 
   useEffect(() => {
-    const nextCard = roundCards[currentIndex + 1];
-    if (nextCard && !nextCard.imageUrl) {
-      fetchWordImageClient({
-        english: nextCard.english,
-        turkish: nextCard.turkish,
-        exampleSentence: nextCard.exampleSentence,
-        flashcardId: nextCard.id,
-        wordId: nextCard.wordId,
-      });
+    warmUpSpeechSynthesis();
+  }, []);
+
+  useEffect(() => {
+    // Prefetch the next 3 cards' images so flipping/advancing feels instantaneous
+    for (let offset = 1; offset <= 3; offset++) {
+      const nextCard = roundCards[currentIndex + offset];
+      if (nextCard && !nextCard.imageUrl) {
+        fetchWordImageClient({
+          english: nextCard.english,
+          turkish: nextCard.turkish,
+          exampleSentence: nextCard.exampleSentence,
+          flashcardId: nextCard.id,
+          wordId: nextCard.wordId,
+        });
+      }
     }
   }, [roundCards, currentIndex]);
 
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopAllPronunciation();
     };
   }, []);
 
   const speakText = useCallback(
-    (text: string, target: "word" | "sentence", audioUrl?: string | null) => {
+    (
+      text: string,
+      target: "word" | "sentence" | "turkish",
+      audioUrl?: string | null
+    ) => {
       if (typeof window === "undefined") return;
       const clean = text.trim();
       if (!clean) return;
 
       setTtsWarning(null);
+      const callbacks = {
+        onStart: () => setSpeakingTarget(target),
+        onEnd: () => setSpeakingTarget(null),
+        onError: () => {
+          setSpeakingTarget(null);
+          setTtsWarning("Seslendirme şu an başlatılamadı. Lütfen tekrar deneyin.");
+        },
+      };
 
-      // Prefer cached MP3 audio for single word if available
-      if (target === "word" && audioUrl) {
-        const audio = new Audio(audioUrl);
-        setSpeakingTarget(target);
-        audio.onended = () => setSpeakingTarget(null);
-        audio.onerror = () => {
-          setSpeakingTarget(null);
-          fallbackWebSpeech(clean, target);
-        };
-        audio.play().catch(() => {
-          setSpeakingTarget(null);
-          fallbackWebSpeech(clean, target);
-        });
+      if (target === "turkish") {
+        speakTurkishText(clean, callbacks);
         return;
       }
 
-      fallbackWebSpeech(clean, target);
+      playWordPronunciation(
+        clean,
+        target === "word" ? audioUrl : null,
+        callbacks
+      );
     },
     []
   );
-
-  function fallbackWebSpeech(text: string, target: "word" | "sentence") {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      setTtsWarning(
-        "Tarayıcınız sesli okuma (Web Speech API) özelliğini desteklemiyor."
-      );
-      return;
-    }
-
-    const synth = window.speechSynthesis;
-    if (synth.speaking || synth.pending) {
-      synth.cancel();
-    }
-
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "en-US";
-    utterance.rate = getTtsRateFromPreferences();
-
-    const voices = synth.getVoices();
-    const enVoice =
-      voices.find((v) => v.lang === "en-US" && v.localService) ??
-      voices.find((v) => v.lang === "en-US") ??
-      voices.find((v) => v.lang.startsWith("en-")) ??
-      null;
-    if (enVoice) utterance.voice = enVoice;
-
-    setSpeakingTarget(target);
-    utterance.onend = () => setSpeakingTarget(null);
-    utterance.onerror = () => {
-      setSpeakingTarget(null);
-      setTtsWarning("Seslendirme şu an başlatılamadı. Lütfen tekrar deneyin.");
-    };
-
-    try {
-      synth.speak(utterance);
-    } catch {
-      setSpeakingTarget(null);
-      setTtsWarning("Seslendirme tarayıcınızda kullanılamıyor.");
-    }
-  }
 
   const persistPatch = useCallback(
     async (payload: Record<string, unknown>) => {
@@ -183,9 +157,11 @@ export default function FlashcardPlayer({
     [sessionId]
   );
 
-  async function handleAnswer(result: "known" | "review") {
-    if (!currentCard || saving) return;
-    setSaving(true);
+  function handleAnswer(result: "known" | "review") {
+    if (!currentCard) return;
+
+    stopAllPronunciation();
+    setSpeakingTarget(null);
 
     const cardKey = currentCard.key;
     let nextKnown = knownKeys.filter((k) => k !== cardKey);
@@ -199,14 +175,27 @@ export default function FlashcardPlayer({
       showToast(`"${currentCard.english}" tekrar turuna eklendi.`);
     }
 
+    const isLastInRound = currentIndex + 1 >= roundCards.length;
+    const nextIdx = isLastInRound ? currentIndex : currentIndex + 1;
+
+    // Optimistic UI update: advance immediately without waiting for network
     setKnownKeys(nextKnown);
     setReviewKeys(nextReview);
     setIsFlipped(false);
 
-    const isLastInRound = currentIndex + 1 >= roundCards.length;
-    const nextIdx = isLastInRound ? currentIndex : currentIndex + 1;
+    if (isLastInRound) {
+      if (nextReview.length > 0) {
+        setMode("round_end");
+      } else {
+        setMode("completed");
+        onSessionCompleted?.();
+      }
+    } else {
+      setCurrentIndex(nextIdx);
+    }
 
-    await persistPatch({
+    // Persist asynchronously in background
+    void persistPatch({
       action: "answer",
       cardKey,
       result,
@@ -217,26 +206,16 @@ export default function FlashcardPlayer({
       currentIndex: nextIdx,
       knownKeys: nextKnown,
       reviewKeys: nextReview,
-    });
-
-    setSaving(false);
-
-    if (isLastInRound) {
-      if (nextReview.length > 0) {
-        setMode("round_end");
-      } else {
-        await persistPatch({
+    }).then(() => {
+      if (isLastInRound && nextReview.length === 0) {
+        return persistPatch({
           action: "complete",
           knownKeys: nextKnown,
           reviewKeys: nextReview,
           currentIndex: nextIdx,
         });
-        setMode("completed");
-        onSessionCompleted?.();
       }
-    } else {
-      setCurrentIndex(nextIdx);
-    }
+    });
   }
 
   async function handleStartReviewRound() {
@@ -635,15 +614,29 @@ export default function FlashcardPlayer({
                   e.stopPropagation();
                   speakText(currentCard.english, "word", currentCard.audioUrl);
                 }}
-                aria-label="Kelimeyi tekrar dinle"
+                aria-label="İngilizce telaffuzu dinle"
               >
                 <Volume2 size={17} />
-                {speakingTarget === "word" ? "Okunuyor..." : "Tekrar Dinle"}
+                {speakingTarget === "word" ? "Okunuyor..." : "EN Dinle"}
               </button>
             </div>
 
             <div className="fcp-face-body">
               <h3 className="fcp-meaning">{currentCard.turkish}</h3>
+              <button
+                type="button"
+                className={`fcp-audio-btn fcp-audio-btn--sm ${
+                  speakingTarget === "turkish" ? "is-speaking" : ""
+                }`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  speakText(currentCard.turkish, "turkish");
+                }}
+                aria-label="Türkçe anlamını dinle"
+              >
+                <Volume2 size={14} />
+                {speakingTarget === "turkish" ? "Okunuyor..." : "TR Dinle"}
+              </button>
               <span className="fcp-back-word-ref">{currentCard.english}</span>
 
               {currentCard.exampleSentence && (
@@ -689,7 +682,6 @@ export default function FlashcardPlayer({
         <button
           type="button"
           onClick={() => handleAnswer("review")}
-          disabled={saving}
           className="fc-btn fc-btn--review"
         >
           <RotateCcw size={18} />
@@ -699,7 +691,6 @@ export default function FlashcardPlayer({
         <button
           type="button"
           onClick={() => handleAnswer("known")}
-          disabled={saving}
           className="fc-btn fc-btn--know"
         >
           <CheckCircle2 size={18} />

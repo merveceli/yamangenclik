@@ -14,6 +14,7 @@ import {
   Volume2,
 } from "lucide-react";
 import FlashcardImage from "@/components/flashcards/FlashcardImage";
+import { playWordPronunciation } from "@/lib/audio/client";
 import "@/components/flashcards/FlashcardsHub.css";
 import "./WordNotebookClient.css";
 
@@ -28,13 +29,7 @@ export interface NotebookWord {
 }
 
 function speakWord(text: string) {
-  if (typeof window !== "undefined" && "speechSynthesis" in window) {
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "en-US";
-    utterance.rate = 0.92;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
-  }
+  playWordPronunciation(text);
 }
 
 function formatDate(iso: string): string {

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getStudentSession } from "@/lib/auth/student-session";
-import { getStudentUnreadPoolNotification } from "@/lib/notifications";
+import { getStudentNotificationFeed } from "@/lib/notifications";
 
 export async function GET() {
   const session = await getStudentSession();
@@ -8,10 +8,14 @@ export async function GET() {
     return NextResponse.json({ error: "Oturum bulunamadı." }, { status: 401 });
   }
 
-  const notification = await getStudentUnreadPoolNotification(
+  const feed = await getStudentNotificationFeed(
     session.schoolId,
-    session.studentId
+    session.studentId,
+    session.classId
   );
 
-  return NextResponse.json({ notification });
+  return NextResponse.json({
+    notification: feed.poolNotification,
+    feed,
+  });
 }

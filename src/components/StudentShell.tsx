@@ -21,10 +21,17 @@ import {
   Menu,
   X,
   Layers,
+  FileCheck2,
+  CheckCheck,
+  AlertCircle,
 } from "lucide-react";
 import PreferencesHydrator from "@/components/PreferencesHydrator";
 import PoolNotificationBanner from "@/components/PoolNotificationBanner";
-import type { PoolNotificationSummary } from "@/lib/notifications";
+import type {
+  NotificationCategory,
+  PoolNotificationSummary,
+  StudentNotificationFeed,
+} from "@/lib/notifications";
 import "./StudentShell.css";
 
 const NAV_ITEMS = [
@@ -102,6 +109,7 @@ export default function StudentShell({
   totalPoints,
   stars,
   initialPoolNotification = null,
+  initialNotificationFeed = null,
   children,
 }: {
   studentId: string;
@@ -113,25 +121,104 @@ export default function StudentShell({
   totalPoints: number;
   stars: number;
   initialPoolNotification?: PoolNotificationSummary | null;
+  initialNotificationFeed?: StudentNotificationFeed | null;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const beaconSentRef = useRef(false);
   const profileRef = useRef<HTMLDivElement>(null);
+  const notifRef = useRef<HTMLDivElement>(null);
 
   const [hasUnreadPoolNotif, setHasUnreadPoolNotif] = useState(
     Boolean(initialPoolNotification)
   );
+  const [notifFeed, setNotifFeed] = useState<StudentNotificationFeed>(
+    initialNotificationFeed ?? {
+      items: [],
+      unreadCount: initialPoolNotification ? 1 : 0,
+      pendingExamCount: 0,
+      pendingHomeworkCount: 0,
+      pendingFlashcardCount: 0,
+      poolNotification: initialPoolNotification,
+    }
+  );
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifLoading, setNotifLoading] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const totalNotifCount = notifFeed.unreadCount || (hasUnreadPoolNotif ? 1 : 0);
 
   const streakDays = Math.max(
     1,
     Math.min(30, stars || (totalPoints > 0 ? 1 : 0))
   );
 
-  // Close profile dropdown on outside click or Escape
+  async function refreshNotifications() {
+    setNotifLoading(true);
+    try {
+      const res = await fetch("/api/student/notifications", {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.feed) {
+        setNotifFeed(data.feed);
+        setHasUnreadPoolNotif(Boolean(data.feed.poolNotification));
+      }
+    } catch {
+      // Ignore transient fetch errors
+    } finally {
+      setNotifLoading(false);
+    }
+  }
+
+  async function handleMarkPoolRead(ids: string[]) {
+    if (!ids.length) return;
+    try {
+      await fetch("/api/student/notifications/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notificationIds: ids }),
+      });
+      setHasUnreadPoolNotif(false);
+      setNotifFeed((prev) => {
+        const nextItems = prev.items.filter(
+          (i) => i.category !== "vocabulary_pool"
+        );
+        return {
+          ...prev,
+          items: nextItems,
+          unreadCount: nextItems.length,
+          poolNotification: null,
+        };
+      });
+    } catch {
+      // Keep UI calm on error
+    }
+  }
+
+  function formatNotifDue(dueDate: string | null, isOverdue: boolean): string | null {
+    if (!dueDate) return null;
+    const d = new Date(dueDate);
+    if (Number.isNaN(d.getTime())) return null;
+    const formatted = new Intl.DateTimeFormat("tr-TR", {
+      timeZone: "Europe/Istanbul",
+      day: "numeric",
+      month: "short",
+    }).format(d);
+    return isOverdue ? `Süresi doldu (${formatted})` : `Son gün: ${formatted}`;
+  }
+
+  function getCategoryLabel(cat: NotificationCategory): string {
+    if (cat === "exam") return "Sınav";
+    if (cat === "homework") return "Ödev";
+    if (cat === "flashcard") return "Flash Kart";
+    return "Ortak Havuz";
+  }
+
+  // Close dropdowns on outside click or Escape
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
@@ -140,10 +227,17 @@ export default function StudentShell({
       ) {
         setProfileOpen(false);
       }
+      if (
+        notifRef.current &&
+        !notifRef.current.contains(event.target as Node)
+      ) {
+        setNotifOpen(false);
+      }
     };
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setProfileOpen(false);
+        setNotifOpen(false);
         setMobileMenuOpen(false);
       }
     };
@@ -156,10 +250,13 @@ export default function StudentShell({
   }, []);
 
   // Close drawers when route changes
-  useEffect(() => {
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
     setProfileOpen(false);
+    setNotifOpen(false);
     setMobileMenuOpen(false);
-  }, [pathname]);
+  }
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -326,18 +423,141 @@ export default function StudentShell({
               </span>
             </div>
 
-            <Link
-              href={
-                hasUnreadPoolNotif ? "/sozluk?tab=havuz&yeni=1" : "/etkinlikler"
-              }
-              aria-label="Bildirimler ve Ödevler"
-              className="ys-icon-btn"
-            >
-              <Bell size={18} />
-              {hasUnreadPoolNotif && (
-                <span className="ys-notif-dot" aria-hidden="true" />
+            <div className="ys-notif-wrap" ref={notifRef}>
+              <button
+                type="button"
+                aria-label="Bildirim Merkezi"
+                aria-expanded={notifOpen}
+                aria-haspopup="dialog"
+                className="ys-icon-btn"
+                onClick={() => {
+                  const next = !notifOpen;
+                  setNotifOpen(next);
+                  setProfileOpen(false);
+                  if (next) void refreshNotifications();
+                }}
+              >
+                <Bell size={18} />
+                {totalNotifCount > 0 && (
+                  <span className="ys-notif-badge" aria-label={`${totalNotifCount} bildirim`}>
+                    {totalNotifCount > 9 ? "9+" : totalNotifCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div
+                  className="ys-notif-menu"
+                  role="dialog"
+                  aria-label="Bildirimler"
+                >
+                  <div className="ys-notif-head">
+                    <div>
+                      <strong>Bildirim Merkezi</strong>
+                      <span>
+                        {totalNotifCount > 0
+                          ? `${notifFeed.pendingExamCount} sınav · ${notifFeed.pendingHomeworkCount} ödev · ${notifFeed.pendingFlashcardCount} kart`
+                          : "Bekleyen görev yok"}
+                      </span>
+                    </div>
+                    {notifFeed.poolNotification && (
+                      <button
+                        type="button"
+                        className="ys-notif-clear"
+                        onClick={() =>
+                          void handleMarkPoolRead(
+                            notifFeed.poolNotification?.notificationIds ?? []
+                          )
+                        }
+                      >
+                        <CheckCheck size={14} />
+                        Okundu
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="ys-notif-list">
+                    {notifLoading && notifFeed.items.length === 0 ? (
+                      <div className="ys-notif-empty">Yükleniyor...</div>
+                    ) : notifFeed.items.length === 0 ? (
+                      <div className="ys-notif-empty">
+                        Harika! Bekleyen ödev, sınav veya yeni bildirim yok.
+                      </div>
+                    ) : (
+                      notifFeed.items.map((item) => {
+                        const dueLabel = formatNotifDue(
+                          item.dueDate,
+                          item.isOverdue
+                        );
+                        return (
+                          <Link
+                            key={item.id}
+                            href={item.href}
+                            className={`ys-notif-item ys-notif-item--${item.category}`}
+                            onClick={() => {
+                              setNotifOpen(false);
+                              if (
+                                item.category === "vocabulary_pool" &&
+                                item.notificationIds?.length
+                              ) {
+                                void handleMarkPoolRead(item.notificationIds);
+                              }
+                            }}
+                          >
+                            <span className="ys-notif-item-icon" aria-hidden="true">
+                              {item.category === "exam" ? (
+                                <FileCheck2 size={16} />
+                              ) : item.category === "homework" ? (
+                                <ClipboardCheck size={16} />
+                              ) : item.category === "flashcard" ? (
+                                <Layers size={16} />
+                              ) : (
+                                <BookMarked size={16} />
+                              )}
+                            </span>
+                            <div className="ys-notif-item-body">
+                              <div className="ys-notif-item-meta">
+                                <span>{getCategoryLabel(item.category)}</span>
+                                {dueLabel && (
+                                  <span
+                                    className={
+                                      item.isOverdue
+                                        ? "ys-notif-due--overdue"
+                                        : item.isUrgent
+                                        ? "ys-notif-due--urgent"
+                                        : ""
+                                    }
+                                  >
+                                    {item.isOverdue && (
+                                      <AlertCircle
+                                        size={11}
+                                        style={{ display: "inline", marginRight: 2 }}
+                                      />
+                                    )}
+                                    {dueLabel}
+                                  </span>
+                                )}
+                              </div>
+                              <strong>{item.title}</strong>
+                              <p>{item.subtitle}</p>
+                            </div>
+                          </Link>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  <div className="ys-notif-foot">
+                    <Link
+                      href="/etkinlikler"
+                      onClick={() => setNotifOpen(false)}
+                    >
+                      Tüm ödev ve sınavları gör
+                    </Link>
+                  </div>
+                </div>
               )}
-            </Link>
+            </div>
 
             {/* Avatar + Profile Menu */}
             <div className="ys-profile-wrap" ref={profileRef}>

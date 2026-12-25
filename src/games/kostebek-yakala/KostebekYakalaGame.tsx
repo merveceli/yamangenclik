@@ -225,7 +225,7 @@ export default function KostebekYakalaGame({
     >
       <div className="space-y-4">
         {/* Target Category Banner */}
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#202020] border-2 border-[#202020] rounded-2xl px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-white/10 border border-white/15 rounded-2xl px-4 py-3">
           <div>
             <div className="text-xs text-slate-300">Hedef kategori</div>
             <div className="font-[family-name:var(--font-sora)] text-xl font-bold text-[#FF7139]">
@@ -234,7 +234,7 @@ export default function KostebekYakalaGame({
           </div>
 
           {ruleAlert && (
-            <span className="px-3 py-1 rounded-full bg-[#C5EF54] text-[#202020] font-bold text-sm">
+            <span className="px-3 py-1 rounded-full bg-[#C5EF54] text-[#18181b] font-bold text-sm">
               Kural değişti!
             </span>
           )}
@@ -242,7 +242,7 @@ export default function KostebekYakalaGame({
 
         {/* Grassy Garden Grid */}
         <div
-          className="rounded-3xl bg-gradient-to-b from-[#C5EF54]/30 to-[#202020]/35 border-4 border-[#202020] p-4 sm:p-6 grid gap-3 sm:gap-4"
+          className="rounded-3xl bg-gradient-to-b from-[#C5EF54]/25 to-[#18181b]/50 border-2 border-white/15 p-3 sm:p-6 grid gap-2.5 sm:gap-4"
           style={{
             gridTemplateColumns: `repeat(${cfg.cols}, minmax(0, 1fr))`,
           }}
@@ -253,9 +253,12 @@ export default function KostebekYakalaGame({
               <button
                 key={idx}
                 type="button"
-                onClick={() => handleTapHole(idx)}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  handleTapHole(idx);
+                }}
                 aria-label={`Delik ${idx + 1}`}
-                className="relative h-28 sm:h-32 rounded-2xl bg-[#202020]/65 border-4 border-[#202020] flex flex-col items-center justify-end p-2 overflow-hidden active:scale-95 transition-transform"
+                className="relative h-28 sm:h-32 rounded-2xl bg-[#18181b]/80 border-2 border-white/15 flex flex-col items-center justify-end p-2 overflow-hidden active:scale-95 transition-transform touch-manipulation select-none"
               >
                 {/* Hole rim */}
                 <div className="w-[82%] h-5 rounded-full bg-[#202020] mb-1" />
