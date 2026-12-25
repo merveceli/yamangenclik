@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { playWordPronunciation } from "@/lib/audio/client";
+import { playCorrectSfx, playFinishSfx, playTapSfx, playWrongSfx } from "@/games/audio";
 import type { GrammarBlankQuestion } from "@/data/grammarQuestions";
 import { buildWhatsAppShareUrl } from "@/lib/games/arcade-pack-shared";
 
@@ -58,6 +59,8 @@ export default function GrammarFillGame({
   const [bestStreak, setBestStreak] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [feedbackKey, setFeedbackKey] = useState(0);
+  const [xpBurst, setXpBurst] = useState<{ key: number; label: string } | null>(null);
 
   const orderedQuestions = useMemo(() => {
     void seed;
@@ -87,19 +90,30 @@ export default function GrammarFillGame({
     setIsSubmitted(true);
     setIsCorrect(correct);
 
+    const nextFeedbackKey = feedbackKey + 1;
     if (correct) {
       const nextStreak = streak + 1;
       setStreak(nextStreak);
       setBestStreak((prev) => Math.max(prev, nextStreak));
       setCorrectCount((prev) => prev + 1);
       setScore((prev) => prev + 100 + Math.min(50, (nextStreak - 1) * 15));
+      playCorrectSfx(nextStreak);
+      setXpBurst({
+        key: nextFeedbackKey,
+        label: nextStreak >= 2 ? `+10 XP · ${nextStreak}x` : "+10 XP",
+      });
     } else {
       setStreak(0);
+      setXpBurst(null);
+      playWrongSfx();
     }
+    setFeedbackKey(nextFeedbackKey);
   };
 
   const handleNext = () => {
+    playTapSfx();
     if (currentIndex + 1 >= total) {
+      playFinishSfx();
       setFinished(true);
       return;
     }
@@ -108,9 +122,11 @@ export default function GrammarFillGame({
     setTypedValue("");
     setIsSubmitted(false);
     setIsCorrect(false);
+    setXpBurst(null);
   };
 
   const handleRestart = () => {
+    playTapSfx();
     setSeed((prev) => prev + 1);
     setCurrentIndex(0);
     setSelectedOption(null);
@@ -121,6 +137,7 @@ export default function GrammarFillGame({
     setStreak(0);
     setBestStreak(0);
     setCorrectCount(0);
+    setXpBurst(null);
     setFinished(false);
   };
 
@@ -235,7 +252,17 @@ export default function GrammarFillGame({
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-4 pb-10">
+    <div className="game-touch-stage relative max-w-3xl mx-auto space-y-4 pb-8">
+      {xpBurst && (
+        <div
+          key={xpBurst.key}
+          aria-hidden="true"
+          className="game-float-xp pointer-events-none absolute top-16 left-1/2 z-30 -translate-x-1/2 rounded-full bg-[#C5EF54] px-3.5 py-1 text-sm font-black text-[#202020] shadow-md"
+        >
+          {xpBurst.label}
+        </div>
+      )}
+
       {/* Top Meta Bar */}
       <div className="rounded-2xl bg-[#202020] text-[#F6F3EA] p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5 min-w-0">
@@ -254,8 +281,12 @@ export default function GrammarFillGame({
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => setPlayMode("choice")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border transition-colors ${
+            onPointerDown={(e) => {
+              e.preventDefault();
+              playTapSfx();
+              setPlayMode("choice");
+            }}
+            className={`min-h-[48px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-black border transition-colors touch-manipulation cursor-pointer ${
               playMode === "choice"
                 ? "bg-[#C5EF54] border-[#C5EF54] text-[#202020]"
                 : "bg-white/10 border-white/15 text-white/80"
@@ -266,8 +297,12 @@ export default function GrammarFillGame({
           </button>
           <button
             type="button"
-            onClick={() => setPlayMode("type")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border transition-colors ${
+            onPointerDown={(e) => {
+              e.preventDefault();
+              playTapSfx();
+              setPlayMode("type");
+            }}
+            className={`min-h-[48px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-black border transition-colors touch-manipulation cursor-pointer ${
               playMode === "type"
                 ? "bg-[#C5EF54] border-[#C5EF54] text-[#202020]"
                 : "bg-white/10 border-white/15 text-white/80"
@@ -304,7 +339,12 @@ export default function GrammarFillGame({
       </div>
 
       {/* Question Card */}
-      <section className="rounded-3xl bg-[#FFFDF7] border-2 border-[#202020] shadow-[6px_6px_0_rgba(32,32,32,0.1)] p-6 sm:p-8 space-y-6">
+      <section
+        key={`q-${currentIndex}-${feedbackKey}`}
+        className={`rounded-3xl bg-[#FFFDF7] border-2 border-[#202020] shadow-[6px_6px_0_rgba(32,32,32,0.1)] p-5 sm:p-8 space-y-5 ${
+          isSubmitted ? (isCorrect ? "game-pop-glow" : "game-shake") : ""
+        }`}
+      >
         <div className="flex items-center justify-between gap-3">
           <span className="px-3 py-1 rounded-xl bg-[#FFF1EA] border border-[#FF7139]/40 text-[#C2410C] text-xs font-black">
             {current.grammarTopic}
@@ -375,8 +415,12 @@ export default function GrammarFillGame({
                   key={opt}
                   type="button"
                   disabled={isSubmitted}
-                  onClick={() => submitAnswer(opt)}
-                  className={`px-5 py-4 rounded-2xl border-2 text-base sm:text-lg font-black flex items-center justify-between gap-2 transition-all ${style}`}
+                  onPointerDown={(e) => {
+                    if (isSubmitted) return;
+                    e.preventDefault();
+                    submitAnswer(opt);
+                  }}
+                  className={`min-h-[52px] px-5 py-3.5 rounded-2xl border-2 text-base sm:text-lg font-black flex items-center justify-between gap-2 transition-all touch-manipulation select-none cursor-pointer ${style}`}
                 >
                   <span>{opt}</span>
                   {isSubmitted && isRightOpt && (
@@ -448,8 +492,11 @@ export default function GrammarFillGame({
 
             <button
               type="button"
-              onClick={handleNext}
-              className="w-full py-3.5 rounded-2xl bg-[#202020] hover:bg-[#353535] text-[#F6F3EA] text-sm font-black inline-flex items-center justify-center gap-2 transition-colors"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                handleNext();
+              }}
+              className="min-h-[52px] w-full py-3.5 rounded-2xl bg-[#202020] hover:bg-[#353535] text-[#F6F3EA] text-sm font-black inline-flex items-center justify-center gap-2 transition-colors touch-manipulation cursor-pointer"
             >
               {currentIndex + 1 >= total ? "Sonucu Gör" : "Sonraki Soru"}
               <ArrowRight className="w-4 h-4" />

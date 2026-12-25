@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
   CheckCircle2,
+  Flame,
   Layers,
   RotateCcw,
   Volume2,
@@ -21,9 +22,12 @@ import {
   stopAllPronunciation,
   warmUpSpeechSynthesis,
 } from "@/lib/audio/client";
-import FlashcardImage, {
-  fetchWordImageClient,
-} from "@/components/flashcards/FlashcardImage";
+import {
+  playCorrectSfx,
+  playTapSfx,
+  playWrongSfx,
+} from "@/games/audio";
+import FlashcardImage from "@/components/flashcards/FlashcardImage";
 import "@/components/flashcards/FlashcardsHub.css";
 
 export default function FlashcardsClient() {
@@ -33,10 +37,35 @@ export default function FlashcardsClient() {
   const [learnedIds, setLearnedIds] = useState<Set<string>>(new Set());
   const [reviewIds, setReviewIds] = useState<Set<string>>(new Set());
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [combo, setCombo] = useState(0);
+  const [feedbackAnim, setFeedbackAnim] = useState<"correct" | "wrong" | null>(null);
+  const [feedbackKey, setFeedbackKey] = useState(0);
+  const [xpBurst, setXpBurst] = useState<{ key: number; label: string } | null>(null);
+  const pendingReviewIdsRef = useRef<Set<string>>(new Set());
+
+  const flushReviewQueue = useCallback(() => {
+    const ids = Array.from(pendingReviewIdsRef.current);
+    if (ids.length === 0) return;
+    pendingReviewIdsRef.current.clear();
+    ids.forEach((wordId) => {
+      void fetch("/api/student/notebook", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ wordId, needsReview: true }),
+        keepalive: true,
+      }).catch(() => {
+        // Ignore network errors so the student can continue studying smoothly
+      });
+    });
+  }, []);
 
   useEffect(() => {
     warmUpSpeechSynthesis();
-  }, []);
+    return () => {
+      flushReviewQueue();
+      stopAllPronunciation();
+    };
+  }, [flushReviewQueue]);
 
   const cards = useMemo(() => {
     if (selectedTheme === "all") return curriculumData;
@@ -45,25 +74,16 @@ export default function FlashcardsClient() {
 
   const currentCard = cards[currentIndex] ?? cards[0];
 
-  useEffect(() => {
-    if (cards.length <= 1) return;
-    for (let offset = 1; offset <= 3; offset++) {
-      const nextCard = cards[(currentIndex + offset) % cards.length];
-      if (nextCard && nextCard !== currentCard) {
-        fetchWordImageClient({
-          english: nextCard.word,
-          turkish: nextCard.turkishMeaning,
-          exampleSentence: nextCard.contextSentence,
-        });
-      }
-    }
-  }, [cards, currentIndex, currentCard]);
-
   function handleThemeChange(theme: string) {
+    flushReviewQueue();
+    playTapSfx();
     setSelectedTheme(theme);
     setCurrentIndex(0);
     setIsFlipped(false);
     setFeedback(null);
+    setCombo(0);
+    setXpBurst(null);
+    setFeedbackAnim(null);
   }
 
   function goNext() {
@@ -74,6 +94,15 @@ export default function FlashcardsClient() {
 
   function handleLearned() {
     if (!currentCard) return;
+    const nextCombo = combo + 1;
+    setCombo(nextCombo);
+    playCorrectSfx(nextCombo);
+    setFeedbackAnim("correct");
+    setFeedbackKey((k) => k + 1);
+    setXpBurst({
+      key: Date.now(),
+      label: nextCombo >= 2 ? `+10 XP · ${nextCombo}x` : "+10 XP",
+    });
     setLearnedIds((prev) => new Set(prev).add(currentCard.id));
     setFeedback(`"${currentCard.word}" öğrenildi olarak işaretlendi.`);
     setTimeout(() => setFeedback(null), 1600);
@@ -83,20 +112,16 @@ export default function FlashcardsClient() {
   function handleNeedsReview() {
     if (!currentCard) return;
     const wordId = currentCard.id;
+    setCombo(0);
+    setXpBurst(null);
+    playWrongSfx();
+    setFeedbackAnim("wrong");
+    setFeedbackKey((k) => k + 1);
     setReviewIds((prev) => new Set(prev).add(wordId));
+    pendingReviewIdsRef.current.add(wordId);
     setFeedback(`"${currentCard.word}" Kelime Defterim'e (Tekrar Et) eklendi.`);
     setTimeout(() => setFeedback(null), 1800);
-
-    // Advance immediately without waiting on network
     goNext();
-
-    void fetch("/api/student/notebook", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ wordId, needsReview: true }),
-    }).catch(() => {
-      // Ignore network errors so the student can continue studying smoothly
-    });
   }
 
   if (!currentCard) {
@@ -109,21 +134,56 @@ export default function FlashcardsClient() {
     );
   }
 
-  return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3">
-        <Link
-          href="/oyunlar"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Oyunlara Dön
-        </Link>
+  const progressPct =
+    cards.length > 0 ? Math.round(((currentIndex + 1) / cards.length) * 100) : 0;
 
-        <div className="inline-flex items-center gap-2 rounded-xl bg-[#FFFDF7] px-3.5 py-2 text-xs font-extrabold text-[#202020]">
-          <Layers className="h-4 w-4" />
-          Kart {currentIndex + 1} / {cards.length}
+  return (
+    <div className="game-touch-stage relative mx-auto max-w-2xl space-y-5">
+      {xpBurst && (
+        <div
+          key={xpBurst.key}
+          aria-hidden="true"
+          className="game-float-xp pointer-events-none absolute top-16 left-1/2 z-30 -translate-x-1/2 rounded-full bg-[#C5EF54] px-3.5 py-1 text-sm font-black text-[#202020] shadow-md"
+        >
+          {xpBurst.label}
+        </div>
+      )}
+
+      {/* Header */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          <Link
+            href="/oyunlar"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition touch-manipulation"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Oyunlara Dön
+          </Link>
+
+          <div className="flex items-center gap-2">
+            {combo >= 2 && (
+              <span className="inline-flex items-center gap-1 rounded-xl bg-[#FF7139] px-3 py-2 text-xs font-black text-[#18181b]">
+                <Flame className="h-3.5 w-3.5" />
+                {combo}x
+              </span>
+            )}
+            <div className="inline-flex items-center gap-2 rounded-xl bg-[#FFFDF7] px-3.5 py-2 text-xs font-extrabold text-[#202020]">
+              <Layers className="h-4 w-4" />
+              Kart {currentIndex + 1} / {cards.length}
+            </div>
+          </div>
+        </div>
+        <div
+          className="h-1.5 w-full overflow-hidden rounded-full bg-[#E5DFD0]"
+          role="progressbar"
+          aria-valuenow={progressPct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-[#FF7139] to-[#C5EF54] transition-all duration-300"
+            style={{ width: `${progressPct}%` }}
+          />
         </div>
       </div>
 
@@ -134,15 +194,18 @@ export default function FlashcardsClient() {
             Bilgi Kartları (Flashcards)
           </h1>
           <p className="text-sm font-semibold text-slate-500">
-            Karta tıklayarak cevabı ve telaffuzu gör, öğrendiklerini ayır.
+            Karta dokunarak cevabı ve telaffuzu gör, öğrendiklerini ayır.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => handleThemeChange("all")}
-            className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+            onPointerDown={(e) => {
+              e.preventDefault();
+              handleThemeChange("all");
+            }}
+            className={`min-h-[48px] cursor-pointer rounded-lg px-3.5 py-2 text-xs font-bold transition touch-manipulation ${
               selectedTheme === "all"
                 ? "bg-[#202020] text-[#F6F3EA] shadow-sm"
                 : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
@@ -154,8 +217,11 @@ export default function FlashcardsClient() {
             <button
               key={theme}
               type="button"
-              onClick={() => handleThemeChange(theme)}
-              className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+              onPointerDown={(e) => {
+                e.preventDefault();
+                handleThemeChange(theme);
+              }}
+              className={`min-h-[48px] cursor-pointer rounded-lg px-3.5 py-2 text-xs font-bold transition touch-manipulation ${
                 selectedTheme === theme
                   ? "bg-[#202020] text-[#F6F3EA] shadow-sm"
                   : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
@@ -169,14 +235,26 @@ export default function FlashcardsClient() {
 
       {/* 3D Flip Card */}
       <div
-        className="cursor-pointer select-none"
+        key={`fc-${currentCard.id}-${feedbackKey}`}
+        className={`cursor-pointer select-none touch-manipulation ${
+          feedbackAnim === "correct"
+            ? "game-pop-glow"
+            : feedbackAnim === "wrong"
+              ? "game-shake"
+              : ""
+        }`}
         style={{ perspective: "1200px" }}
         role="button"
         tabIndex={0}
-        onClick={() => setIsFlipped((prev) => !prev)}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          playTapSfx();
+          setIsFlipped((prev) => !prev);
+        }}
         onKeyDown={(e) => {
           if (e.key === " " || e.key === "Enter") {
             e.preventDefault();
+            playTapSfx();
             setIsFlipped((prev) => !prev);
           }
         }}
@@ -204,11 +282,12 @@ export default function FlashcardsClient() {
               </span>
               <button
                 type="button"
-                onClick={(e) => {
+                onPointerDown={(e) => {
                   e.stopPropagation();
+                  e.preventDefault();
                   playWordPronunciation(currentCard.word);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#DDD7C8] bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#202020] hover:border-[#FF7139] transition cursor-pointer"
+                className="min-h-[48px] inline-flex items-center gap-1.5 rounded-full border border-[#DDD7C8] bg-white px-4 py-2 text-xs font-extrabold text-[#202020] hover:border-[#FF7139] transition cursor-pointer touch-manipulation"
                 title="Telaffuzu dinle"
               >
                 <Volume2 className="h-4 w-4" />
@@ -255,11 +334,12 @@ export default function FlashcardsClient() {
               </span>
               <button
                 type="button"
-                onClick={(e) => {
+                onPointerDown={(e) => {
                   e.stopPropagation();
+                  e.preventDefault();
                   playWordPronunciation(currentCard.word);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#202020] px-3.5 py-1.5 text-xs font-bold text-[#F6F3EA] hover:bg-[#333] transition cursor-pointer"
+                className="min-h-[48px] inline-flex items-center gap-1.5 rounded-full bg-[#202020] px-4 py-2 text-xs font-bold text-[#F6F3EA] hover:bg-[#333] transition cursor-pointer touch-manipulation"
                 title="İngilizce telaffuzu dinle"
               >
                 <Volume2 className="h-4 w-4" />
@@ -273,11 +353,12 @@ export default function FlashcardsClient() {
               </div>
               <button
                 type="button"
-                onClick={(e) => {
+                onPointerDown={(e) => {
                   e.stopPropagation();
+                  e.preventDefault();
                   speakTurkishText(currentCard.turkishMeaning);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#202020]/15 bg-white/85 px-3 py-1 text-xs font-bold text-[#202020] hover:bg-white transition cursor-pointer"
+                className="min-h-[48px] inline-flex items-center gap-1.5 rounded-full border border-[#202020]/15 bg-white/85 px-4 py-2 text-xs font-bold text-[#202020] hover:bg-white transition cursor-pointer touch-manipulation"
                 title="Türkçe anlamını dinle"
               >
                 <Volume2 className="h-3.5 w-3.5" />
@@ -311,8 +392,11 @@ export default function FlashcardsClient() {
       <div className="grid grid-cols-2 gap-3">
         <button
           type="button"
-          onClick={handleNeedsReview}
-          className="flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-extrabold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            handleNeedsReview();
+          }}
+          className="min-h-[52px] flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-extrabold text-rose-700 hover:bg-rose-100 transition cursor-pointer touch-manipulation active:scale-[0.98]"
         >
           <RotateCcw className="h-4 w-4" />
           Tekrar Et
@@ -320,8 +404,11 @@ export default function FlashcardsClient() {
 
         <button
           type="button"
-          onClick={handleLearned}
-          className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-extrabold text-white hover:bg-emerald-700 transition cursor-pointer"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            handleLearned();
+          }}
+          className="min-h-[52px] flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-extrabold text-white hover:bg-emerald-700 transition cursor-pointer touch-manipulation active:scale-[0.98]"
         >
           <CheckCircle2 className="h-4 w-4" />
           Öğrendim
@@ -335,13 +422,17 @@ export default function FlashcardsClient() {
         </div>
       )}
 
-      <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-bold text-slate-500">
+      <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-500">
         <span>Öğrenilen: {learnedIds.size}</span>
         <span>Tekrar Listesi: {reviewIds.size}</span>
         <button
           type="button"
-          onClick={goNext}
-          className="inline-flex items-center gap-1 text-[#202020] hover:text-[#202020] cursor-pointer"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            playTapSfx();
+            goNext();
+          }}
+          className="min-h-[48px] inline-flex items-center gap-1 px-2 text-[#202020] hover:text-[#202020] cursor-pointer touch-manipulation"
         >
           Sonraki Kart
           <ChevronRight className="h-3.5 w-3.5" />

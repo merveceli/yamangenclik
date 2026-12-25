@@ -14,10 +14,7 @@ import {
   pickNextWord,
   type ActiveMole,
 } from "./logic";
-import {
-  WordImageThumb,
-  prefetchWordImages,
-} from "@/components/flashcards/FlashcardImage";
+import { WordImageThumb } from "@/components/flashcards/FlashcardImage";
 
 interface KostebekYakalaGameProps {
   words: Word[];
@@ -57,24 +54,15 @@ export default function KostebekYakalaGame({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [paused, setPaused] = useState(false);
   const [result, setResult] = useState<GameResult | null>(null);
+  const [feedbackAnim, setFeedbackAnim] = useState<"correct" | "wrong" | null>(null);
+  const [feedbackKey, setFeedbackKey] = useState(0);
+  const [xpBurst, setXpBurst] = useState<{ key: number; label: string } | null>(null);
 
   const lastHoleRef = useRef<number | null>(null);
   const lastWordRef = useRef<string | null>(null);
   const startTimeRef = useRef<number>(Date.now());
 
   const targetCategory = categories[catIdx % Math.max(1, categories.length)] ?? "animals";
-
-  useEffect(() => {
-    prefetchWordImages(
-      words.slice(0, 18).map((w) => ({
-        english: w.en,
-        turkish: w.tr,
-        imageUrl: w.imageUrl ?? null,
-        wordId: w.id,
-      })),
-      18
-    );
-  }, [words]);
 
   const finishGame = useCallback(
     (c: number, w: number, wIds: string[], s: number) => {
@@ -175,12 +163,20 @@ export default function KostebekYakalaGame({
         setStreak(nextStreak);
         setScore((s) => s + 100 * mult);
         setCorrectCount((c) => c + 1);
+        setFeedbackAnim("correct");
+        setFeedbackKey((k) => k + 1);
+        setXpBurst({
+          key: Date.now(),
+          label: nextStreak >= 2 ? `+10 XP · ${nextStreak}x` : "+10 XP",
+        });
       } else {
         audio.sfx("wrong");
         setStreak(0);
         setScore((s) => Math.max(0, s - 50));
         setWrongCount((w) => w + 1);
         setWrongIds((ids) => [...ids, mole.word.id]);
+        setFeedbackAnim("wrong");
+        setFeedbackKey((k) => k + 1);
       }
     },
     [paused, result, moles, targetCategory, audio, streak]
@@ -222,6 +218,11 @@ export default function KostebekYakalaGame({
       score={score}
       lives={3}
       maxLives={3}
+      progressPct={Math.round(((GAME_DURATION_SEC - elapsedSec) / Math.max(1, GAME_DURATION_SEC)) * 100)}
+      combo={streak}
+      xpBurst={xpBurst}
+      feedbackAnim={feedbackAnim}
+      feedbackKey={feedbackKey}
       elapsedSec={Math.max(0, GAME_DURATION_SEC - elapsedSec)}
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}

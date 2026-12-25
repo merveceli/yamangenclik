@@ -12,10 +12,7 @@ import {
   calcPlaneScore,
   type CloudOption,
 } from "./logic";
-import {
-  WordImageThumb,
-  prefetchWordImages,
-} from "@/components/flashcards/FlashcardImage";
+import { WordImageThumb } from "@/components/flashcards/FlashcardImage";
 
 interface UcakYolculuguGameProps {
   words: Word[];
@@ -46,6 +43,9 @@ export default function UcakYolculuguGame({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [paused, setPaused] = useState(false);
   const [result, setResult] = useState<GameResult | null>(null);
+  const [feedbackAnim, setFeedbackAnim] = useState<"correct" | "wrong" | null>(null);
+  const [feedbackKey, setFeedbackKey] = useState(0);
+  const [xpBurst, setXpBurst] = useState<{ key: number; label: string } | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const planeYRef = useRef(190);
@@ -64,18 +64,6 @@ export default function UcakYolculuguGame({
       ).matches;
     }
   }, []);
-
-  useEffect(() => {
-    prefetchWordImages(
-      questionPool.slice(questionIdx, questionIdx + 6).map((w) => ({
-        english: w.en,
-        turkish: w.tr,
-        imageUrl: w.imageUrl ?? null,
-        wordId: w.id,
-      })),
-      6
-    );
-  }, [questionPool, questionIdx]);
 
   const finishGame = useCallback(
     (c: number, w: number, wIds: string[], s: number) => {
@@ -261,6 +249,12 @@ export default function UcakYolculuguGame({
             setScore(nextScore);
             setStreak(nextStreak);
             setCorrectCount(nextCorrect);
+            setFeedbackAnim("correct");
+            setFeedbackKey((k) => k + 1);
+            setXpBurst({
+              key: Date.now(),
+              label: nextStreak >= 2 ? `+10 XP · ${nextStreak}x` : "+10 XP",
+            });
             if (questionIdx + 1 >= questionPool.length) {
               finishGame(nextCorrect, wrongCount, wrongIds, nextScore);
             } else {
@@ -275,6 +269,8 @@ export default function UcakYolculuguGame({
             setStreak(0);
             setWrongCount(nextWrong);
             setWrongIds(nextWrongIds);
+            setFeedbackAnim("wrong");
+            setFeedbackKey((k) => k + 1);
             if (nextLives <= 0 || questionIdx + 1 >= questionPool.length) {
               finishGame(correctCount, nextWrong, nextWrongIds, score);
             } else {
@@ -374,6 +370,11 @@ export default function UcakYolculuguGame({
       score={score}
       lives={lives}
       maxLives={cfg.lives}
+      progressPct={Math.round((questionIdx / Math.max(1, questionPool.length)) * 100)}
+      combo={streak}
+      xpBurst={xpBurst}
+      feedbackAnim={feedbackAnim}
+      feedbackKey={feedbackKey}
       elapsedSec={elapsedSec}
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}
@@ -421,9 +422,12 @@ export default function UcakYolculuguGame({
 
           <button
             type="button"
-            onClick={() => audio.speak(currentWord.en)}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              audio.speak(currentWord.en);
+            }}
             aria-label="Kelimeyi seslendir"
-            className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#FF7139] text-[#18181b] flex items-center gap-2 font-bold active:scale-95 transition touch-manipulation shrink-0"
+            className="game-touch-target px-3 rounded-xl bg-[#FF7139] text-[#18181b] flex items-center gap-2 font-bold active:scale-95 transition shrink-0 cursor-pointer"
           >
             <Volume2 className="w-5 h-5" />
             <span className="hidden sm:inline">Dinle</span>

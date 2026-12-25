@@ -12,10 +12,7 @@ import {
   calcBalloonScore,
   type BalloonEntity,
 } from "./logic";
-import {
-  WordImageThumb,
-  prefetchWordImages,
-} from "@/components/flashcards/FlashcardImage";
+import { WordImageThumb } from "@/components/flashcards/FlashcardImage";
 
 interface BalonPatlatGameProps {
   words: Word[];
@@ -50,6 +47,9 @@ export default function BalonPatlatGame({
   const [mobileBalloons, setMobileBalloons] = useState<
     Array<{ id: string; label: string; popped: boolean }>
   >([]);
+  const [feedbackAnim, setFeedbackAnim] = useState<"correct" | "wrong" | null>(null);
+  const [feedbackKey, setFeedbackKey] = useState(0);
+  const [xpBurst, setXpBurst] = useState<{ key: number; label: string } | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const balloonsRef = useRef<BalloonEntity[]>([]);
@@ -66,18 +66,6 @@ export default function BalonPatlatGame({
       ).matches;
     }
   }, []);
-
-  useEffect(() => {
-    prefetchWordImages(
-      questionPool.slice(questionIdx, questionIdx + 6).map((w) => ({
-        english: w.en,
-        turkish: w.tr,
-        imageUrl: w.imageUrl ?? null,
-        wordId: w.id,
-      })),
-      6
-    );
-  }, [questionPool, questionIdx]);
 
   const finishGame = useCallback(
     (finalCorrect: number, finalWrong: number, finalWrongIds: string[], finalScore: number) => {
@@ -175,6 +163,12 @@ export default function BalonPatlatGame({
         setScore(nextScore);
         setStreak(nextStreak);
         setCorrectCount(nextCorrect);
+        setFeedbackAnim("correct");
+        setFeedbackKey((k) => k + 1);
+        setXpBurst({
+          key: Date.now(),
+          label: nextStreak >= 2 ? `+10 XP · ${nextStreak}x` : "+10 XP",
+        });
         advanceOrFinish(nextCorrect, wrongCount, wrongIds, nextScore, lives);
       } else {
         audio.sfx("wrong");
@@ -185,6 +179,8 @@ export default function BalonPatlatGame({
         setStreak(0);
         setWrongCount(nextWrong);
         setWrongIds(nextWrongIds);
+        setFeedbackAnim("wrong");
+        setFeedbackKey((k) => k + 1);
         if (nextLives <= 0) {
           finishGame(correctCount, nextWrong, nextWrongIds, score);
         }
@@ -393,6 +389,11 @@ export default function BalonPatlatGame({
       score={score}
       lives={lives}
       maxLives={cfg.lives}
+      progressPct={Math.round((questionIdx / Math.max(1, questionPool.length)) * 100)}
+      combo={streak}
+      xpBurst={xpBurst}
+      feedbackAnim={feedbackAnim}
+      feedbackKey={feedbackKey}
       elapsedSec={elapsedSec}
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}
@@ -439,9 +440,12 @@ export default function BalonPatlatGame({
 
           <button
             type="button"
-            onClick={() => audio.speak(currentWord.en)}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              audio.speak(currentWord.en);
+            }}
             aria-label="Kelimeyi seslendir"
-            className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#FF7139] text-[#18181b] flex items-center gap-2 font-bold active:scale-95 transition touch-manipulation shrink-0"
+            className="game-touch-target px-3 rounded-xl bg-[#FF7139] text-[#18181b] flex items-center gap-2 font-bold active:scale-95 transition shrink-0 cursor-pointer"
           >
             <Volume2 className="w-5 h-5" />
             <span className="hidden sm:inline">Dinle</span>

@@ -16,10 +16,7 @@ import {
   type Point,
   type WordToken,
 } from "./logic";
-import {
-  WordImageThumb,
-  prefetchWordImages,
-} from "@/components/flashcards/FlashcardImage";
+import { WordImageThumb } from "@/components/flashcards/FlashcardImage";
 
 interface LabirentAvcisiGameProps {
   words: Word[];
@@ -62,6 +59,10 @@ export default function LabirentAvcisiGame({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [paused, setPaused] = useState(false);
   const [result, setResult] = useState<GameResult | null>(null);
+  const [streak, setStreak] = useState(0);
+  const [feedbackAnim, setFeedbackAnim] = useState<"correct" | "wrong" | null>(null);
+  const [feedbackKey, setFeedbackKey] = useState(0);
+  const [xpBurst, setXpBurst] = useState<{ key: number; label: string } | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const mazeRef = useRef<MazeCell[][]>([]);
@@ -136,18 +137,6 @@ export default function LabirentAvcisiGame({
   useEffect(() => {
     setupQuestion(questionIdx, questionPool);
   }, [questionIdx, questionPool, setupQuestion]);
-
-  useEffect(() => {
-    prefetchWordImages(
-      questionPool.slice(questionIdx, questionIdx + 6).map((w) => ({
-        english: w.en,
-        turkish: w.tr,
-        imageUrl: w.imageUrl ?? null,
-        wordId: w.id,
-      })),
-      6
-    );
-  }, [questionPool, questionIdx]);
 
   // Timer
   useEffect(() => {
@@ -241,8 +230,16 @@ export default function LabirentAvcisiGame({
               );
               const nextScore = score + 120 + timeBonus;
               const nextCorrect = correctCount + 1;
+              const nextStreak = streak + 1;
               setScore(nextScore);
               setCorrectCount(nextCorrect);
+              setStreak(nextStreak);
+              setFeedbackAnim("correct");
+              setFeedbackKey((k) => k + 1);
+              setXpBurst({
+                key: Date.now(),
+                label: nextStreak >= 2 ? `+10 XP · ${nextStreak}x` : "+10 XP",
+              });
               if (questionIdx + 1 >= questionPool.length) {
                 finishGame(nextCorrect, wrongCount, wrongIds, nextScore);
               } else {
@@ -254,8 +251,11 @@ export default function LabirentAvcisiGame({
               const nextWrong = wrongCount + 1;
               const nextWrongIds = [...wrongIds, currentWord.id];
               setLives(nextLives);
+              setStreak(0);
               setWrongCount(nextWrong);
               setWrongIds(nextWrongIds);
+              setFeedbackAnim("wrong");
+              setFeedbackKey((k) => k + 1);
               if (nextLives <= 0) {
                 finishGame(correctCount, nextWrong, nextWrongIds, score);
               }
@@ -303,6 +303,9 @@ export default function LabirentAvcisiGame({
             invulnUntilRef.current = nowMs + 2000;
             const nextLives = lives - 1;
             setLives(nextLives);
+            setStreak(0);
+            setFeedbackAnim("wrong");
+            setFeedbackKey((k) => k + 1);
             p.x = centerPos.x;
             p.y = centerPos.y;
             p.targetX = centerPos.x;
@@ -415,6 +418,7 @@ export default function LabirentAvcisiGame({
     cfg.enemySpeedRatio,
     audio,
     score,
+    streak,
     correctCount,
     wrongCount,
     wrongIds,
@@ -431,6 +435,9 @@ export default function LabirentAvcisiGame({
     setQuestionIdx(0);
     setScore(0);
     setLives(cfg.lives);
+    setStreak(0);
+    setFeedbackAnim(null);
+    setXpBurst(null);
     setCorrectCount(0);
     setWrongCount(0);
     setWrongIds([]);
@@ -446,6 +453,11 @@ export default function LabirentAvcisiGame({
       score={score}
       lives={lives}
       maxLives={cfg.lives}
+      progressPct={Math.round((questionIdx / Math.max(1, questionPool.length)) * 100)}
+      combo={streak}
+      xpBurst={xpBurst}
+      feedbackAnim={feedbackAnim}
+      feedbackKey={feedbackKey}
       elapsedSec={elapsedSec}
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}
@@ -487,9 +499,12 @@ export default function LabirentAvcisiGame({
           </div>
           <button
             type="button"
-            onClick={() => audio.speak(currentWord.en)}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              audio.speak(currentWord.en);
+            }}
             aria-label="Kelimeyi seslendir"
-            className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#FF7139] text-[#18181b] flex items-center gap-2 font-bold active:scale-95 transition touch-manipulation shrink-0"
+            className="game-touch-target px-3 rounded-xl bg-[#FF7139] text-[#18181b] flex items-center gap-2 font-bold active:scale-95 transition shrink-0 cursor-pointer"
           >
             <Volume2 className="w-5 h-5" />
           </button>

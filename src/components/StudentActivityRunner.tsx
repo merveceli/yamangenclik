@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Volume2, CheckCircle2, Trophy, ArrowLeft } from "lucide-react";
 import AddToNotebookButton from "@/components/AddToNotebookButton";
+import { playFinishSfx, playTapSfx } from "@/games/audio";
 
 export interface ActivityQuestionItem {
   id: string;
@@ -51,6 +52,7 @@ export default function StudentActivityRunner({
       });
       if (res.ok) {
         const data = await res.json();
+        playFinishSfx();
         setResult(data);
         router.refresh();
       }
@@ -86,16 +88,39 @@ export default function StudentActivityRunner({
     );
   }
 
+  const answeredCount = questions.filter((q) => Boolean(answers[q.id]?.trim())).length;
+  const progressPct =
+    questions.length > 0 ? Math.round((answeredCount / questions.length) * 100) : 0;
+
   return (
-    <form onSubmit={handleSubmit} className="max-w-2xl mx-auto space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-black text-slate-900">{title}</h1>
-        <Link
-          href="/etkinlikler"
-          className="text-sm font-extrabold text-slate-500 hover:text-[#202020]"
+    <form onSubmit={handleSubmit} className="game-touch-stage max-w-2xl mx-auto space-y-5">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-xl font-black text-slate-900">{title}</h1>
+          <div className="flex items-center gap-3 shrink-0">
+            <span className="text-xs font-extrabold text-slate-600">
+              {answeredCount} / {questions.length}
+            </span>
+            <Link
+              href="/etkinlikler"
+              className="inline-flex min-h-[48px] items-center px-2 text-sm font-extrabold text-slate-500 hover:text-[#202020] touch-manipulation"
+            >
+              Vazgeç
+            </Link>
+          </div>
+        </div>
+        <div
+          className="h-1.5 w-full overflow-hidden rounded-full bg-[#E5DFD0]"
+          role="progressbar"
+          aria-valuenow={progressPct}
+          aria-valuemin={0}
+          aria-valuemax={100}
         >
-          Vazgeç
-        </Link>
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-[#FF7139] to-[#C5EF54] transition-all duration-300"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
       </div>
 
       {questions.map((q, idx) => (
@@ -110,8 +135,11 @@ export default function StudentActivityRunner({
             {q.question_type === "listening" && (
               <button
                 type="button"
-                onClick={() => speak(q.prompt)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FFFDF7] text-[#202020] text-xs font-extrabold cursor-pointer"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  speak(q.prompt);
+                }}
+                className="inline-flex min-h-[48px] items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FFFDF7] border border-[#DDD7C8] text-[#202020] text-xs font-extrabold cursor-pointer touch-manipulation"
               >
                 <Volume2 className="w-4 h-4" />
                 Dinle
@@ -133,12 +161,14 @@ export default function StudentActivityRunner({
                   <button
                     key={opt}
                     type="button"
-                    onClick={() =>
-                      setAnswers((prev) => ({ ...prev, [q.id]: opt }))
-                    }
-                    className={`p-3.5 rounded-2xl border-2 text-left font-bold text-sm transition cursor-pointer ${
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      playTapSfx();
+                      setAnswers((prev) => ({ ...prev, [q.id]: opt }));
+                    }}
+                    className={`min-h-[48px] p-3.5 rounded-2xl border-2 text-left font-bold text-sm transition cursor-pointer touch-manipulation select-none active:scale-[0.98] ${
                       selected
-                        ? "border-[#DDD7C8] bg-[#FFFDF7] text-[#202020]"
+                        ? "border-[#202020] bg-[#FFFDF7] text-[#202020]"
                         : "border-slate-200 hover:border-[#DDD7C8] text-slate-700"
                     }`}
                   >

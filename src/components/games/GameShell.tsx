@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Sora, DM_Sans } from "next/font/google";
 import {
   ArrowLeft,
+  Flame,
   Heart,
   HelpCircle,
   Pause,
@@ -45,6 +46,11 @@ export interface GameShellProps {
   onReplay: () => void;
   onReplayWrong: () => void;
   onOtherGame: () => void;
+  progressPct?: number;
+  combo?: number;
+  xpBurst?: { key: number; label: string } | null;
+  feedbackAnim?: "correct" | "wrong" | null;
+  feedbackKey?: number;
   children: React.ReactNode;
 }
 
@@ -68,6 +74,11 @@ export default function GameShell({
   onReplay,
   onReplayWrong,
   onOtherGame,
+  progressPct,
+  combo = 0,
+  xpBurst = null,
+  feedbackAnim = null,
+  feedbackKey = 0,
   children,
 }: GameShellProps) {
   const audio = useMemo(() => createGameAudio(), []);
@@ -102,19 +113,22 @@ export default function GameShell({
 
   const reward = result ? calcReward(result) : null;
 
+  const livesPct = Math.max(0, Math.min(100, Math.round((lives / Math.max(1, maxLives)) * 100)));
+  const barPct = typeof progressPct === "number" ? Math.max(0, Math.min(100, progressPct)) : livesPct;
+
   return (
     <div
-      className={`${sora.variable} ${dmSans.variable} min-h-[100dvh] bg-[#18181b] text-white font-[family-name:var(--font-dm-sans)] text-[14px] flex flex-col overflow-x-clip`}
+      className={`${sora.variable} ${dmSans.variable} min-h-[100dvh] bg-[#18181b] text-white font-[family-name:var(--font-dm-sans)] text-[14px] flex flex-col overflow-x-clip game-touch-stage`}
     >
       {/* Shared Top Bar */}
-      <header className="sticky top-0 z-30 bg-[#18181b]/95 backdrop-blur-md border-b border-white/15 px-3 py-2">
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-30 bg-[#18181b]/95 backdrop-blur-md border-b border-white/15">
+        <div className="px-3 py-2 max-w-4xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
-              onClick={onBack}
+              onPointerDown={onBack}
               aria-label="Geri dön"
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-white/10 border border-white/20 hover:bg-[#FF7139] active:scale-95 transition touch-manipulation shrink-0"
+              className="game-touch-target flex items-center justify-center rounded-xl bg-white/10 border border-white/20 hover:bg-[#FF7139] active:scale-95 transition shrink-0 cursor-pointer"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
@@ -124,6 +138,17 @@ export default function GameShell({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Combo badge */}
+            {combo >= 2 && (
+              <div
+                aria-label={`Seri: ${combo}`}
+                className="flex items-center gap-1 bg-[#FF7139]/20 border border-[#FF7139]/50 px-2 py-1.5 rounded-xl text-xs font-black text-[#FFAE88] tabular-nums"
+              >
+                <Flame className="w-3.5 h-3.5 fill-current text-[#FF7139]" />
+                {combo}x
+              </div>
+            )}
+
             {/* Lives */}
             <div
               aria-label={`Can: ${lives}`}
@@ -154,9 +179,9 @@ export default function GameShell({
             {/* Audio toggle */}
             <button
               type="button"
-              onClick={toggleMute}
+              onPointerDown={toggleMute}
               aria-label={muted ? "Sesi aç" : "Sesi kapat"}
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-white/10 border border-white/20 hover:bg-white/20 active:scale-95 transition touch-manipulation"
+              className="game-touch-target flex items-center justify-center rounded-xl bg-white/10 border border-white/20 hover:bg-white/20 active:scale-95 transition cursor-pointer"
             >
               {muted ? (
                 <VolumeX className="w-5 h-5 text-slate-400" />
@@ -168,9 +193,9 @@ export default function GameShell({
             {/* How to play */}
             <button
               type="button"
-              onClick={() => setShowHowTo(true)}
+              onPointerDown={() => setShowHowTo(true)}
               aria-label="Nasıl oynanır"
-              className="hidden xs:flex sm:flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-white/10 border border-white/20 hover:bg-white/20 active:scale-95 transition touch-manipulation"
+              className="hidden sm:flex game-touch-target items-center justify-center rounded-xl bg-white/10 border border-white/20 hover:bg-white/20 active:scale-95 transition cursor-pointer"
             >
               <HelpCircle className="w-5 h-5" />
             </button>
@@ -179,9 +204,9 @@ export default function GameShell({
             {!result && (
               <button
                 type="button"
-                onClick={onTogglePause}
+                onPointerDown={onTogglePause}
                 aria-label={paused ? "Devam et" : "Duraklat"}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#FF7139] border border-[#FF7139]/60 hover:bg-[#e55f2a] active:scale-95 transition touch-manipulation text-[#18181b]"
+                className="game-touch-target flex items-center justify-center rounded-xl bg-[#FF7139] border border-[#FF7139]/60 hover:bg-[#e55f2a] active:scale-95 transition text-[#18181b] cursor-pointer"
               >
                 {paused ? (
                   <Play className="w-5 h-5 fill-current" />
@@ -192,11 +217,38 @@ export default function GameShell({
             )}
           </div>
         </div>
+
+        {/* Thin Progress / Lives Bar */}
+        <div className="h-1 w-full bg-white/10 overflow-hidden" aria-hidden="true">
+          <div
+            className="h-full bg-gradient-to-r from-[#FF7139] via-[#F2A73B] to-[#C5EF54] transition-[width] duration-300 ease-out"
+            style={{ width: `${barPct}%` }}
+          />
+        </div>
       </header>
 
       {/* Main Stage */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-3 py-3 sm:p-4 pb-24 sm:pb-6 flex flex-col">
-        <div className="flex-1 rounded-3xl bg-[#202024] border border-white/15 p-3 sm:p-6 relative">
+      <main className="flex-1 max-w-4xl w-full mx-auto px-3 py-3 sm:p-4 pb-6 flex flex-col">
+        <div
+          key={feedbackAnim ? `${feedbackAnim}-${feedbackKey}` : "stage"}
+          className={`flex-1 rounded-3xl bg-[#202024] border border-white/15 p-3 sm:p-6 relative ${
+            feedbackAnim === "correct"
+              ? "game-pop-glow"
+              : feedbackAnim === "wrong"
+                ? "game-shake"
+                : ""
+          }`}
+        >
+          {xpBurst && (
+            <div
+              key={xpBurst.key}
+              aria-hidden="true"
+              className="game-float-xp fixed sm:absolute top-16 left-1/2 z-30 rounded-full bg-[#C5EF54] text-[#202020] px-3.5 py-1 text-sm font-black shadow-lg"
+            >
+              {xpBurst.label}
+            </div>
+          )}
+
           {children}
 
           {/* Pause Overlay */}

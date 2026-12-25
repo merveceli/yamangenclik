@@ -3,6 +3,8 @@ import { getTtsRateFromPreferences } from "@/lib/preferences";
 
 const MUTE_STORAGE_KEY = "englishStudio_gameAudioMuted";
 
+let sharedAudioCtx: AudioContext | null = null;
+
 function readMuted(): boolean {
   if (typeof window === "undefined") return false;
   try {
@@ -21,29 +23,84 @@ function writeMuted(muted: boolean): void {
   }
 }
 
-function playTone(freq: number, durationSec: number, type: OscillatorType = "sine") {
-  if (typeof window === "undefined") return;
+function getAudioContext(): AudioContext | null {
+  if (typeof window === "undefined") return null;
   const AudioCtx =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext })
       .webkitAudioContext;
-  if (!AudioCtx) return;
+  if (!AudioCtx) return null;
 
   try {
-    const ctx = new AudioCtx();
+    if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
+      sharedAudioCtx = new AudioCtx();
+    }
+    if (sharedAudioCtx.state === "suspended") {
+      void sharedAudioCtx.resume();
+    }
+    return sharedAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
+function scheduleTone(
+  ctx: AudioContext,
+  freq: number,
+  startOffsetSec: number,
+  durationSec: number,
+  volume: number,
+  type: OscillatorType = "sine"
+) {
+  try {
+    const start = ctx.currentTime + startOffsetSec;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, ctx.currentTime);
-    gain.gain.setValueAtTime(0.12, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + durationSec);
+    osc.frequency.setValueAtTime(freq, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(volume, start + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + durationSec);
     osc.connect(gain);
     gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + durationSec);
+    osc.start(start);
+    osc.stop(start + durationSec + 0.01);
   } catch {
-    // Ignore audio context errors
+    // Ignore individual oscillator errors
   }
+}
+
+export function playTapSfx(): void {
+  if (readMuted()) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  scheduleTone(ctx, 500, 0, 0.045, 0.06, "sine");
+}
+
+export function playCorrectSfx(combo = 1): void {
+  if (readMuted()) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  const boost = Math.min(Math.max(combo - 1, 0), 6) * 24;
+  scheduleTone(ctx, 523 + boost, 0, 0.09, 0.11, "sine");
+  scheduleTone(ctx, 784 + boost, 0.055, 0.16, 0.11, "triangle");
+}
+
+export function playWrongSfx(): void {
+  if (readMuted()) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  scheduleTone(ctx, 250, 0, 0.11, 0.08, "triangle");
+  scheduleTone(ctx, 196, 0.08, 0.15, 0.075, "sine");
+}
+
+export function playFinishSfx(): void {
+  if (readMuted()) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  scheduleTone(ctx, 523, 0, 0.11, 0.1, "triangle");
+  scheduleTone(ctx, 659, 0.08, 0.11, 0.1, "triangle");
+  scheduleTone(ctx, 784, 0.16, 0.24, 0.12, "sine");
 }
 
 export function createGameAudio(): GameAudio {
@@ -69,15 +126,14 @@ export function createGameAudio(): GameAudio {
       }
     },
     sfx: (name) => {
-      if (readMuted()) return;
       if (name === "correct") {
-        playTone(660, 0.14, "triangle");
+        playCorrectSfx(1);
       } else if (name === "wrong") {
-        playTone(220, 0.18, "sawtooth");
+        playWrongSfx();
       } else if (name === "finish") {
-        playTone(784, 0.22, "triangle");
+        playFinishSfx();
       } else {
-        playTone(440, 0.06, "sine");
+        playTapSfx();
       }
     },
   };

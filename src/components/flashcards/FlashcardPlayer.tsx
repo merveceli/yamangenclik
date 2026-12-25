@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   BookmarkPlus,
   CheckCircle2,
+  Flame,
   RotateCcw,
   RefreshCw,
   Volume2,
@@ -19,9 +20,13 @@ import {
   stopAllPronunciation,
   warmUpSpeechSynthesis,
 } from "@/lib/audio/client";
-import FlashcardImage, {
-  fetchWordImageClient,
-} from "@/components/flashcards/FlashcardImage";
+import {
+  playCorrectSfx,
+  playFinishSfx,
+  playTapSfx,
+  playWrongSfx,
+} from "@/games/audio";
+import FlashcardImage from "@/components/flashcards/FlashcardImage";
 import "./FlashcardsHub.css";
 
 interface ActiveSessionState {
@@ -71,6 +76,10 @@ export default function FlashcardPlayer({
   const [ttsWarning, setTtsWarning] = useState<string | null>(null);
   const [notebookStatus, setNotebookStatus] = useState<Record<string, "saved" | "exists" | "saving">>({});
   const [toast, setToast] = useState<string | null>(null);
+  const [combo, setCombo] = useState(0);
+  const [feedbackAnim, setFeedbackAnim] = useState<"correct" | "wrong" | null>(null);
+  const [feedbackKey, setFeedbackKey] = useState(0);
+  const [xpBurst, setXpBurst] = useState<{ key: number; label: string } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentCard = roundCards[currentIndex] ?? null;
@@ -84,22 +93,6 @@ export default function FlashcardPlayer({
   useEffect(() => {
     warmUpSpeechSynthesis();
   }, []);
-
-  useEffect(() => {
-    // Prefetch the next 3 cards' images so flipping/advancing feels instantaneous
-    for (let offset = 1; offset <= 3; offset++) {
-      const nextCard = roundCards[currentIndex + offset];
-      if (nextCard && !nextCard.imageUrl) {
-        fetchWordImageClient({
-          english: nextCard.english,
-          turkish: nextCard.turkish,
-          exampleSentence: nextCard.exampleSentence,
-          flashcardId: nextCard.id,
-          wordId: nextCard.wordId,
-        });
-      }
-    }
-  }, [roundCards, currentIndex]);
 
   useEffect(() => {
     return () => {
@@ -169,16 +162,30 @@ export default function FlashcardPlayer({
 
     if (result === "known") {
       nextKnown = [...nextKnown, cardKey];
+      const nextCombo = combo + 1;
+      setCombo(nextCombo);
+      playCorrectSfx(nextCombo);
+      setFeedbackAnim("correct");
+      setFeedbackKey((k) => k + 1);
+      setXpBurst({
+        key: Date.now(),
+        label: nextCombo >= 2 ? `+10 XP · ${nextCombo}x` : "+10 XP",
+      });
       showToast(`"${currentCard.english}" bilinenlere eklendi.`);
     } else {
       nextReview = [...nextReview, cardKey];
+      setCombo(0);
+      setXpBurst(null);
+      playWrongSfx();
+      setFeedbackAnim("wrong");
+      setFeedbackKey((k) => k + 1);
       showToast(`"${currentCard.english}" tekrar turuna eklendi.`);
     }
 
     const isLastInRound = currentIndex + 1 >= roundCards.length;
     const nextIdx = isLastInRound ? currentIndex : currentIndex + 1;
 
-    // Optimistic UI update: advance immediately without waiting for network
+    // Keep state purely local during play — persist once at round end / completion / exit
     setKnownKeys(nextKnown);
     setReviewKeys(nextReview);
     setIsFlipped(false);
@@ -186,36 +193,26 @@ export default function FlashcardPlayer({
     if (isLastInRound) {
       if (nextReview.length > 0) {
         setMode("round_end");
+        void persistPatch({
+          action: "save_position",
+          currentIndex: nextIdx,
+          knownKeys: nextKnown,
+          reviewKeys: nextReview,
+        });
       } else {
+        playFinishSfx();
         setMode("completed");
         onSessionCompleted?.();
-      }
-    } else {
-      setCurrentIndex(nextIdx);
-    }
-
-    // Persist asynchronously in background
-    void persistPatch({
-      action: "answer",
-      cardKey,
-      result,
-      flashcardId: currentCard.id ?? null,
-      wordId: currentCard.wordId ?? null,
-      english: currentCard.english,
-      turkish: currentCard.turkish,
-      currentIndex: nextIdx,
-      knownKeys: nextKnown,
-      reviewKeys: nextReview,
-    }).then(() => {
-      if (isLastInRound && nextReview.length === 0) {
-        return persistPatch({
+        void persistPatch({
           action: "complete",
           knownKeys: nextKnown,
           reviewKeys: nextReview,
           currentIndex: nextIdx,
         });
       }
-    });
+    } else {
+      setCurrentIndex(nextIdx);
+    }
   }
 
   async function handleStartReviewRound() {
@@ -233,6 +230,9 @@ export default function FlashcardPlayer({
     setRoundCards(cardsToReview);
     setCurrentIndex(0);
     setIsFlipped(false);
+    setCombo(0);
+    setXpBurst(null);
+    setFeedbackAnim(null);
     setMode("studying");
 
     await persistPatch({
@@ -264,6 +264,9 @@ export default function FlashcardPlayer({
     setKnownKeys([]);
     setReviewKeys([]);
     setIsFlipped(false);
+    setCombo(0);
+    setXpBurst(null);
+    setFeedbackAnim(null);
     setMode("studying");
 
     await persistPatch({
@@ -486,12 +489,24 @@ export default function FlashcardPlayer({
   const nbState = notebookStatus[currentCard.key];
 
   return (
-    <div className="fcp-wrap">
+    <div className="fcp-wrap game-touch-stage relative">
+      {xpBurst && (
+        <div
+          key={xpBurst.key}
+          aria-hidden="true"
+          className="game-float-xp pointer-events-none absolute top-14 left-1/2 z-30 -translate-x-1/2 rounded-full bg-[#C5EF54] px-3.5 py-1 text-sm font-black text-[#202020] shadow-md"
+        >
+          {xpBurst.label}
+        </div>
+      )}
+
       {/* Header */}
       <div className="fcp-topbar">
         <button
           type="button"
-          onClick={() => {
+          onPointerDown={(e) => {
+            e.preventDefault();
+            playTapSfx();
             persistPatch({
               action: "save_position",
               currentIndex,
@@ -500,7 +515,7 @@ export default function FlashcardPlayer({
             });
             onExit();
           }}
-          className="fc-btn fc-btn--soft"
+          className="fc-btn fc-btn--soft min-h-[48px] touch-manipulation"
         >
           <ArrowLeft size={16} />
           Kaydet & Çık
@@ -519,7 +534,13 @@ export default function FlashcardPlayer({
           <span>
             Kart {currentIndex + 1} / {roundCards.length}
           </span>
-          <span>
+          <span className="inline-flex items-center gap-2">
+            {combo >= 2 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#FF7139] px-2 py-0.5 text-[11px] font-black text-[#18181b]">
+                <Flame size={12} />
+                {combo}x
+              </span>
+            )}
             Bildim: {knownKeys.length} · Tekrar: {reviewKeys.length}
           </span>
         </div>
@@ -541,7 +562,14 @@ export default function FlashcardPlayer({
 
       {/* 3D Flip Card */}
       <div
-        className="fcp-scene"
+        key={`card-${currentCard.key}-${feedbackKey}`}
+        className={`fcp-scene touch-manipulation select-none ${
+          feedbackAnim === "correct"
+            ? "game-pop-glow"
+            : feedbackAnim === "wrong"
+              ? "game-shake"
+              : ""
+        }`}
         role="button"
         tabIndex={0}
         aria-label={
@@ -549,10 +577,15 @@ export default function FlashcardPlayer({
             ? "Kartın ön yüzünü görmek için tıklayın"
             : "Kartın arka yüzünü ve anlamını görmek için tıklayın"
         }
-        onClick={() => setIsFlipped((prev) => !prev)}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          playTapSfx();
+          setIsFlipped((prev) => !prev);
+        }}
         onKeyDown={(e) => {
           if (e.key === " " || e.key === "Enter") {
             e.preventDefault();
+            playTapSfx();
             setIsFlipped((prev) => !prev);
           }
         }}
@@ -566,11 +599,12 @@ export default function FlashcardPlayer({
               </span>
               <button
                 type="button"
-                className={`fcp-audio-btn ${
+                className={`fcp-audio-btn min-h-[48px] touch-manipulation ${
                   speakingTarget === "word" ? "is-speaking" : ""
                 }`}
-                onClick={(e) => {
+                onPointerDown={(e) => {
                   e.stopPropagation();
+                  e.preventDefault();
                   speakText(currentCard.english, "word", currentCard.audioUrl);
                 }}
                 aria-label={`${currentCard.english} kelimesini dinle`}
@@ -607,11 +641,12 @@ export default function FlashcardPlayer({
               <span className="fcp-unit-tag">Türkçe Anlamı</span>
               <button
                 type="button"
-                className={`fcp-audio-btn ${
+                className={`fcp-audio-btn min-h-[48px] touch-manipulation ${
                   speakingTarget === "word" ? "is-speaking" : ""
                 }`}
-                onClick={(e) => {
+                onPointerDown={(e) => {
                   e.stopPropagation();
+                  e.preventDefault();
                   speakText(currentCard.english, "word", currentCard.audioUrl);
                 }}
                 aria-label="İngilizce telaffuzu dinle"
@@ -625,11 +660,12 @@ export default function FlashcardPlayer({
               <h3 className="fcp-meaning">{currentCard.turkish}</h3>
               <button
                 type="button"
-                className={`fcp-audio-btn fcp-audio-btn--sm ${
+                className={`fcp-audio-btn fcp-audio-btn--sm min-h-[48px] touch-manipulation ${
                   speakingTarget === "turkish" ? "is-speaking" : ""
                 }`}
-                onClick={(e) => {
+                onPointerDown={(e) => {
                   e.stopPropagation();
+                  e.preventDefault();
                   speakText(currentCard.turkish, "turkish");
                 }}
                 aria-label="Türkçe anlamını dinle"
@@ -647,11 +683,12 @@ export default function FlashcardPlayer({
                     </p>
                     <button
                       type="button"
-                      className={`fcp-audio-btn fcp-audio-btn--sm ${
+                      className={`fcp-audio-btn fcp-audio-btn--sm min-h-[48px] touch-manipulation ${
                         speakingTarget === "sentence" ? "is-speaking" : ""
                       }`}
-                      onClick={(e) => {
+                      onPointerDown={(e) => {
                         e.stopPropagation();
+                        e.preventDefault();
                         speakText(currentCard.exampleSentence || "", "sentence");
                       }}
                       aria-label="Örnek cümleyi dinle"
@@ -681,8 +718,11 @@ export default function FlashcardPlayer({
       <div className="fcp-actions">
         <button
           type="button"
-          onClick={() => handleAnswer("review")}
-          className="fc-btn fc-btn--review"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            handleAnswer("review");
+          }}
+          className="fc-btn fc-btn--review min-h-[52px] touch-manipulation"
         >
           <RotateCcw size={18} />
           Tekrar Et
@@ -690,8 +730,11 @@ export default function FlashcardPlayer({
 
         <button
           type="button"
-          onClick={() => handleAnswer("known")}
-          className="fc-btn fc-btn--know"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            handleAnswer("known");
+          }}
+          className="fc-btn fc-btn--know min-h-[52px] touch-manipulation"
         >
           <CheckCircle2 size={18} />
           Biliyorum

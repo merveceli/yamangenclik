@@ -11,10 +11,7 @@ import {
   type MemoryCard,
   type MemoryPairMode,
 } from "./logic";
-import {
-  WordImageThumb,
-  prefetchWordImages,
-} from "@/components/flashcards/FlashcardImage";
+import { WordImageThumb } from "@/components/flashcards/FlashcardImage";
 
 interface HafizaKartlariGameProps {
   words: Word[];
@@ -45,22 +42,14 @@ export default function HafizaKartlariGame({
   const [paused, setPaused] = useState(false);
   const [result, setResult] = useState<GameResult | null>(null);
   const [focusedIdx, setFocusedIdx] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [xpBurst, setXpBurst] = useState<{ key: number; label: string } | null>(null);
+  const [feedbackAnim, setFeedbackAnim] = useState<"correct" | "wrong" | null>(null);
+  const [feedbackKey, setFeedbackKey] = useState(0);
 
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const startTimeRef = useRef<number>(Date.now());
   const totalPairs = Math.floor(cards.length / 2);
-
-  useEffect(() => {
-    prefetchWordImages(
-      words.slice(0, Math.ceil(cfg.cardCount / 2)).map((w) => ({
-        english: w.en,
-        turkish: w.tr,
-        imageUrl: w.imageUrl ?? null,
-        wordId: w.id,
-      })),
-      12
-    );
-  }, [words, cfg.cardCount]);
 
   const finishGame = useCallback(
     (finalMatched: number, finalMoves: number, finalMismatch: Record<string, number>, sec: number) => {
@@ -121,6 +110,14 @@ export default function HafizaKartlariGame({
         if (first && first.wordId === second.wordId) {
           audio.sfx("correct");
           audio.speak(second.en);
+          const nextCombo = combo + 1;
+          setCombo(nextCombo);
+          setFeedbackAnim("correct");
+          setFeedbackKey((k) => k + 1);
+          setXpBurst({
+            key: Date.now(),
+            label: nextCombo >= 2 ? `+10 XP · ${nextCombo}x!` : "+10 XP",
+          });
           const nextMatched = matchedPairs + 1;
           setMatchedPairs(nextMatched);
           setCards((prev) =>
@@ -138,6 +135,9 @@ export default function HafizaKartlariGame({
           }
         } else {
           audio.sfx("wrong");
+          setCombo(0);
+          setFeedbackAnim("wrong");
+          setFeedbackKey((k) => k + 1);
           const nextMismatch = { ...mismatchMap };
           if (first) nextMismatch[first.wordId] = (nextMismatch[first.wordId] ?? 0) + 1;
           nextMismatch[second.wordId] = (nextMismatch[second.wordId] ?? 0) + 1;
@@ -153,7 +153,7 @@ export default function HafizaKartlariGame({
             );
             setSelectedUids([]);
             setIsLocked(false);
-          }, cfg.mismatchDelayMs);
+          }, Math.min(cfg.mismatchDelayMs, 680));
         }
       }
     },
@@ -163,6 +163,7 @@ export default function HafizaKartlariGame({
       isLocked,
       selectedUids,
       audio,
+      combo,
       moves,
       cards,
       matchedPairs,
@@ -222,8 +223,13 @@ export default function HafizaKartlariGame({
     setElapsedSec(0);
     setPaused(false);
     setResult(null);
+    setCombo(0);
+    setXpBurst(null);
+    setFeedbackAnim(null);
     startTimeRef.current = Date.now();
   };
+
+  const progressPct = totalPairs > 0 ? Math.round((matchedPairs / totalPairs) * 100) : 0;
 
   return (
     <GameShell
@@ -231,6 +237,11 @@ export default function HafizaKartlariGame({
       score={calcMemoryScore(matchedPairs, moves, elapsedSec)}
       lives={3}
       maxLives={3}
+      progressPct={progressPct}
+      combo={combo}
+      xpBurst={xpBurst}
+      feedbackAnim={feedbackAnim}
+      feedbackKey={feedbackKey}
       elapsedSec={
         cfg.timeLimitSec ? Math.max(0, cfg.timeLimitSec - elapsedSec) : elapsedSec
       }
@@ -265,11 +276,12 @@ export default function HafizaKartlariGame({
               <button
                 key={m.id}
                 type="button"
-                onClick={() => {
+                onPointerDown={(e) => {
+                  e.preventDefault();
                   setPairMode(m.id);
                   resetGame(words, m.id);
                 }}
-                className={`px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold border touch-manipulation ${
+                className={`px-3 py-2 min-h-[48px] rounded-xl text-xs font-bold border touch-manipulation cursor-pointer ${
                   pairMode === m.id
                     ? "bg-[#FF7139] border-[#FF7139] text-[#18181b]"
                     : "bg-white/10 border-white/20 text-slate-200"
@@ -300,14 +312,15 @@ export default function HafizaKartlariGame({
                   cardRefs.current[idx] = el;
                 }}
                 type="button"
-                onClick={() => {
+                onPointerDown={(e) => {
+                  e.preventDefault();
                   setFocusedIdx(idx);
                   handleFlip(card);
                 }}
                 aria-label={`Kart ${idx + 1}, ${stateLabel}${
                   card.flipped || card.matched ? `: ${card.label}` : ""
                 }`}
-                className={`min-h-[78px] sm:min-h-[96px] rounded-2xl border-2 p-1.5 sm:p-2 flex flex-col items-center justify-center gap-1 text-center font-bold text-[11px] sm:text-sm transition-all duration-[200ms] motion-reduce:transition-none touch-manipulation select-none active:scale-95 overflow-hidden ${
+                className={`min-h-[78px] sm:min-h-[96px] rounded-2xl border-2 p-1.5 sm:p-2 flex flex-col items-center justify-center gap-1 text-center font-bold text-[11px] sm:text-sm transition-all duration-[200ms] motion-reduce:transition-none touch-manipulation select-none active:scale-95 overflow-hidden cursor-pointer ${
                   card.matched
                     ? "bg-[#C5EF54]/20 border-[#C5EF54] text-[#C5EF54]"
                     : card.flipped
