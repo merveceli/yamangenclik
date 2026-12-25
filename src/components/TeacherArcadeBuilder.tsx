@@ -35,6 +35,7 @@ import {
   type ArcadeGamePack,
   type ArcadeGameTargetSlug,
 } from "@/lib/games/arcade-pack-shared";
+import { getArcadeGameShareMeta } from "@/lib/games/share-meta";
 
 export interface BuilderClassItem {
   id: string;
@@ -1486,11 +1487,15 @@ export default function TeacherArcadeBuilder({
                         : "Linki Kopyala"}
                     </button>
                     <a
-                      href={buildWhatsAppShareUrl(
-                        lastCreatedPack.title,
-                        getShareUrl(lastCreatedPack.id),
-                        lastCreatedPack.payload.mode === "grammar_fill"
-                      )}
+                      href={(() => {
+                        const shareMeta = getArcadeGameShareMeta(lastCreatedPack);
+                        return buildWhatsAppShareUrl(
+                          lastCreatedPack.title,
+                          getShareUrl(lastCreatedPack.id),
+                          shareMeta.isGrammar,
+                          shareMeta
+                        );
+                      })()}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#25D366] hover:bg-[#1fb959] text-white text-xs font-black"
@@ -1552,10 +1557,12 @@ export default function TeacherArcadeBuilder({
                           .join(", ");
                   const busy = busyPackId === pack.id;
                   const shareUrl = getShareUrl(pack.id);
+                  const shareMeta = getArcadeGameShareMeta(pack);
                   const whatsappUrl = buildWhatsAppShareUrl(
                     pack.title,
                     shareUrl,
-                    isGrammar
+                    isGrammar,
+                    shareMeta
                   );
 
                   return (

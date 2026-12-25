@@ -1,9 +1,91 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { getPublishedArcadePackById } from "@/lib/games/arcade-packs";
+import {
+  getArcadeGameShareMeta,
+  resolvePublicOriginFromHeaders,
+} from "@/lib/games/share-meta";
 import SharedGamePlayerClient from "@/components/games/SharedGamePlayerClient";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const [pack, hdrs] = await Promise.all([
+    getPublishedArcadePackById(id),
+    headers(),
+  ]);
+
+  const origin = resolvePublicOriginFromHeaders(hdrs);
+  const shareUrl = `${origin}/oyun/${encodeURIComponent(id)}`;
+  const metadataBase = (() => {
+    try {
+      return new URL(origin);
+    } catch {
+      return undefined;
+    }
+  })();
+
+  if (!pack) {
+    return {
+      metadataBase,
+      title: "Oyun Bulunamadı | Yaman Gençlik",
+      description:
+        "Bu oyun yayından kaldırılmış veya bağlantı hatalı olabilir. Yaman Gençlik English Studio oyunlarını keşfet.",
+      robots: { index: false, follow: false },
+      openGraph: {
+        type: "website",
+        locale: "tr_TR",
+        siteName: "Yaman Gençlik | English Studio",
+        url: shareUrl,
+        title: "Oyun Bulunamadı | Yaman Gençlik",
+        description:
+          "Bu oyun yayından kaldırılmış veya bağlantı hatalı olabilir.",
+      },
+    };
+  }
+
+  const meta = getArcadeGameShareMeta(pack);
+  const ogImageUrl = `${origin}/api/og/game/${encodeURIComponent(pack.id)}?v=${meta.cacheVersion}`;
+
+  return {
+    metadataBase,
+    title: meta.ogTitle,
+    description: meta.ogDescription,
+    alternates: {
+      canonical: shareUrl,
+    },
+    openGraph: {
+      type: "website",
+      locale: "tr_TR",
+      siteName: "Yaman Gençlik | English Studio",
+      url: shareUrl,
+      title: meta.ogTitle,
+      description: meta.ogDescription,
+      images: [
+        {
+          url: ogImageUrl,
+          secureUrl: ogImageUrl.startsWith("https://") ? ogImageUrl : undefined,
+          width: 1200,
+          height: 630,
+          type: "image/png",
+          alt: meta.altText,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: meta.ogTitle,
+      description: meta.ogDescription,
+      images: [ogImageUrl],
+    },
+  };
+}
 
 export default async function SharedPublicGamePage({
   params,
@@ -43,10 +125,35 @@ export default async function SharedPublicGamePage({
   }
 
   const hdrs = await headers();
-  const host =
-    hdrs.get("x-forwarded-host") ?? hdrs.get("host") ?? "localhost:3000";
-  const proto = hdrs.get("x-forwarded-proto") ?? "https";
-  const shareUrl = `${proto}://${host}/oyun/${pack.id}`;
+  const origin = resolvePublicOriginFromHeaders(hdrs);
+  const shareUrl = `${origin}/oyun/${encodeURIComponent(pack.id)}`;
+  const meta = getArcadeGameShareMeta(pack);
 
-  return <SharedGamePlayerClient pack={pack} shareUrl={shareUrl} />;
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "LearningResource",
+    name: pack.title,
+    description: meta.ogDescription,
+    url: shareUrl,
+    inLanguage: "tr",
+    learningResourceType: meta.modeLabel,
+    educationalLevel: "5. Sınıf",
+    isAccessibleForFree: true,
+    provider: {
+      "@type": "Organization",
+      name: "Yaman Dede İmam Hatip Ortaokulu – Yaman Gençlik English Studio",
+    },
+  };
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
+      <SharedGamePlayerClient pack={pack} shareUrl={shareUrl} />
+    </>
+  );
 }

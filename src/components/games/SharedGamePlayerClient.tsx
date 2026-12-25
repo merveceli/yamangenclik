@@ -9,6 +9,7 @@ import {
   buildWhatsAppShareUrl,
   type ArcadeGamePack,
 } from "@/lib/games/arcade-pack-shared";
+import { getArcadeGameShareMeta } from "@/lib/games/share-meta";
 import { ArcadeGameWordsProvider } from "@/components/games/ArcadeGameContext";
 import GrammarFillGame from "@/components/games/GrammarFillGame";
 
@@ -70,7 +71,13 @@ export default function SharedGamePlayerClient({
     pack.payload.difficulty
   );
 
-  const whatsappUrl = buildWhatsAppShareUrl(pack.title, shareUrl, isGrammar);
+  const shareMeta = getArcadeGameShareMeta(pack);
+  const whatsappUrl = buildWhatsAppShareUrl(
+    pack.title,
+    shareUrl,
+    isGrammar,
+    shareMeta
+  );
 
   return (
     <div className="min-h-screen bg-[#F6F3EA] text-[#202020] pb-14">

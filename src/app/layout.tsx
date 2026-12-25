@@ -21,6 +21,20 @@ export const metadata: Metadata = {
   title: "Yaman Gençlik | English Studio",
   description:
     "Yaman Dede İmam Hatip Ortaokulu 5. sınıf öğrencileri için İngilizce öğrenme platformu.",
+  openGraph: {
+    type: "website",
+    locale: "tr_TR",
+    siteName: "Yaman Gençlik | English Studio",
+    title: "Yaman Gençlik | English Studio",
+    description:
+      "Yaman Dede İmam Hatip Ortaokulu 5. sınıf öğrencileri için etkileşimli İngilizce kelime ve grammar oyunları.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Yaman Gençlik | English Studio",
+    description:
+      "Yaman Dede İmam Hatip Ortaokulu 5. sınıf öğrencileri için etkileşimli İngilizce kelime ve grammar oyunları.",
+  },
   icons: {
     icon: [
       { url: "/icon.png", type: "image/png", sizes: "256x256" },

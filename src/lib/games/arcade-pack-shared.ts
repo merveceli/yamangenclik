@@ -164,13 +164,39 @@ export function parseArcadePackRow(row: {
   }
 }
 
-export function buildGameShareMessage(title: string, shareUrl: string, isGrammar?: boolean): string {
-  const kind = isGrammar ? "Grammar Boşluk Doldurma" : "İngilizce Kelime";
-  return `Merhaba! Yeni bir ${kind} oyunu hazırladım: "${title}"\nHemen telefonda veya bilgisayarda oynamak için tıkla:\n${shareUrl}`;
+export interface GameShareMessageDetails {
+  modeLabel?: string;
+  unitLabel?: string | null;
+  itemCountLabel?: string;
+  difficultyLabel?: string;
 }
 
-export function buildWhatsAppShareUrl(title: string, shareUrl: string, isGrammar?: boolean): string {
+export function buildGameShareMessage(
+  title: string,
+  shareUrl: string,
+  isGrammar?: boolean,
+  details?: GameShareMessageDetails
+): string {
+  const kind = isGrammar ? "Grammar Boşluk Doldurma" : "İngilizce Kelime";
+  const header = details?.modeLabel
+    ? `Merhaba! Yeni bir ${details.modeLabel} oyunu hazırladım: "${title}"`
+    : `Merhaba! Yeni bir ${kind} oyunu hazırladım: "${title}"`;
+  const metaParts = [
+    details?.unitLabel,
+    details?.itemCountLabel,
+    details?.difficultyLabel ? `${details.difficultyLabel} seviye` : null,
+  ].filter(Boolean);
+  const metaLine = metaParts.length > 0 ? `\n${metaParts.join(" · ")}` : "";
+  return `${header}${metaLine}\nHemen telefonda veya bilgisayarda oynamak için tıkla:\n${shareUrl}`;
+}
+
+export function buildWhatsAppShareUrl(
+  title: string,
+  shareUrl: string,
+  isGrammar?: boolean,
+  details?: GameShareMessageDetails
+): string {
   return `https://wa.me/?text=${encodeURIComponent(
-    buildGameShareMessage(title, shareUrl, isGrammar)
+    buildGameShareMessage(title, shareUrl, isGrammar, details)
   )}`;
 }

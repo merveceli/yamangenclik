@@ -3,6 +3,12 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   devIndicators: false,
+  outputFileTracingIncludes: {
+    "/api/og/game/[id]": [
+      "./src/assets/fonts/**/*",
+      "./public/images/school/logo.png",
+    ],
+  },
   experimental: {
     turbopackPluginRuntimeStrategy: "workerThreads",
   },
