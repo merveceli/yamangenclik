@@ -12,6 +12,10 @@ import {
   calcBalloonScore,
   type BalloonEntity,
 } from "./logic";
+import {
+  WordImageThumb,
+  prefetchWordImages,
+} from "@/components/flashcards/FlashcardImage";
 
 interface BalonPatlatGameProps {
   words: Word[];
@@ -62,6 +66,18 @@ export default function BalonPatlatGame({
       ).matches;
     }
   }, []);
+
+  useEffect(() => {
+    prefetchWordImages(
+      questionPool.slice(questionIdx, questionIdx + 6).map((w) => ({
+        english: w.en,
+        turkish: w.tr,
+        imageUrl: w.imageUrl ?? null,
+        wordId: w.id,
+      })),
+      6
+    );
+  }, [questionPool, questionIdx]);
 
   const finishGame = useCallback(
     (finalCorrect: number, finalWrong: number, finalWrongIds: string[], finalScore: number) => {
@@ -396,18 +412,28 @@ export default function BalonPatlatGame({
     >
       <div className="space-y-3">
         {/* Question Prompt */}
-        <div className="flex items-center justify-between gap-3 bg-white/10 border border-white/15 rounded-2xl px-4 py-3">
-          <div className="min-w-0">
-            <div className="text-xs text-slate-300">
-              Soru {questionIdx + 1} / {questionPool.length}
-              {streak >= 3 && (
-                <span className="ml-2 px-2 py-0.5 rounded-full bg-[#FF7139] text-[#18181b] font-bold">
-                  x2 Çarpan
-                </span>
-              )}
-            </div>
-            <div className="font-[family-name:var(--font-sora)] text-lg sm:text-xl font-bold text-white truncate">
-              {currentWord.tr}
+        <div className="flex items-center justify-between gap-3 bg-white/10 border border-white/15 rounded-2xl px-3.5 py-2.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <WordImageThumb
+              english={currentWord.en}
+              turkish={currentWord.tr}
+              wordId={currentWord.id}
+              imageUrl={currentWord.imageUrl}
+              size="md"
+              className="border-white/25 bg-white/10"
+            />
+            <div className="min-w-0">
+              <div className="text-xs text-slate-300">
+                Soru {questionIdx + 1} / {questionPool.length}
+                {streak >= 3 && (
+                  <span className="ml-2 px-2 py-0.5 rounded-full bg-[#FF7139] text-[#18181b] font-bold">
+                    x2 Çarpan
+                  </span>
+                )}
+              </div>
+              <div className="font-[family-name:var(--font-sora)] text-lg sm:text-xl font-bold text-white truncate">
+                {currentWord.tr}
+              </div>
             </div>
           </div>
 

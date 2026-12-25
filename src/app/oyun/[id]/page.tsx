@@ -32,6 +32,7 @@ export async function generateMetadata({
   })();
 
   if (!pack) {
+    const fallbackOgImageUrl = `${origin}/api/og/game/${encodeURIComponent(id)}`;
     return {
       metadataBase,
       title: "Oyun Bulunamadı | Yaman Gençlik",
@@ -46,6 +47,25 @@ export async function generateMetadata({
         title: "Oyun Bulunamadı | Yaman Gençlik",
         description:
           "Bu oyun yayından kaldırılmış veya bağlantı hatalı olabilir.",
+        images: [
+          {
+            url: fallbackOgImageUrl,
+            secureUrl: fallbackOgImageUrl.startsWith("https://")
+              ? fallbackOgImageUrl
+              : undefined,
+            width: 1200,
+            height: 630,
+            type: "image/png",
+            alt: "Yaman Gençlik | English Studio",
+          },
+        ],
+      },
+      twitter: {
+        card: "summary_large_image",
+        title: "Oyun Bulunamadı | Yaman Gençlik",
+        description:
+          "Bu oyun yayından kaldırılmış veya bağlantı hatalı olabilir.",
+        images: [fallbackOgImageUrl],
       },
     };
   }

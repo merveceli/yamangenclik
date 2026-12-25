@@ -39,6 +39,10 @@ import {
 import { curriculumData, type CurriculumWord } from "@/data/curriculum";
 import { useLearningEngine } from "@/hooks/useLearningEngine";
 import AddToNotebookButton from "@/components/AddToNotebookButton";
+import {
+  WordImageThumb,
+  prefetchWordImages,
+} from "@/components/flashcards/FlashcardImage";
 
 interface AnswerLog {
   wordId: string;
@@ -284,6 +288,42 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
 
   const currentWord = words[index];
   const feedbackWord = words.find((word) => word.id === feedbackWordId);
+
+  useEffect(() => {
+    if (words.length === 0) return;
+    prefetchWordImages(
+      words.map((w) => ({
+        english: w.word,
+        turkish: w.turkishMeaning,
+        exampleSentence: fullSentence(w),
+      })),
+      12
+    );
+  }, [words]);
+
+  useEffect(() => {
+    if (!currentWord) return;
+    if (
+      mode !== "listen_find" &&
+      mode !== "quick_fill" &&
+      mode !== "quiz_marathon"
+    ) {
+      return;
+    }
+    const options = choiceOptions[currentWord.id];
+    if (!options || options.length === 0) return;
+    prefetchWordImages(
+      options.map((opt) => {
+        const matched = curriculumData.find((item) => item.word === opt);
+        return {
+          english: opt,
+          turkish: matched?.turkishMeaning ?? null,
+          exampleSentence: matched ? fullSentence(matched) : null,
+        };
+      }),
+      6
+    );
+  }, [currentWord, choiceOptions, mode]);
 
   const speak = useCallback(
     (text: string, rate = 1) => {
@@ -544,7 +584,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
         </p>
         <Link
           href="/oyunlar"
-          className="inline-flex items-center gap-2 rounded-2xl bg-[#FFFDF7] px-5 py-2.5 text-sm font-bold text-white"
+          className="inline-flex items-center gap-2 rounded-2xl bg-[#202020] px-5 py-2.5 text-sm font-bold text-[#F6F3EA] hover:bg-[#333333] transition"
         >
           <ArrowLeft className="h-4 w-4" />
           Oyunlara Dön
@@ -581,7 +621,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
           <button
             type="button"
             onClick={startGame}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-[#FFFDF7] px-5 py-3 text-sm font-extrabold text-white hover:bg-[#FFFDF7]"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-[#202020] px-5 py-3 text-sm font-extrabold text-[#F6F3EA] hover:bg-[#333333] transition"
           >
             <RotateCcw className="h-4 w-4" />
             Tekrar Oyna
@@ -727,6 +767,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
             options={choiceOptions[currentWord.id] ?? [currentWord.word]}
             disabled={feedback === "correct"}
             showIcons
+            showImages
             onSpeak={(option) => speak(option, 0.95)}
             onChoose={(choice) =>
               choice === currentWord.word
@@ -769,6 +810,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
           <WordChoices
             options={choiceOptions[currentWord.id] ?? [currentWord.word]}
             disabled={feedback === "correct"}
+            showImages
             onSpeak={(option) => speak(option, 0.95)}
             onChoose={(choice) =>
               choice === currentWord.word
@@ -794,6 +836,15 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
               İpucunu oku, kelimeyi harf tablosunda sürükleyerek veya harflere
               dokunarak bul.
             </p>
+            <div className="flex justify-center pt-1">
+              <WordImageThumb
+                english={currentWord.word}
+                turkish={currentWord.turkishMeaning}
+                exampleSentence={fullSentence(currentWord)}
+                size="lg"
+                className="border-[#DDD7C8] shadow-sm"
+              />
+            </div>
             <div className="flex flex-wrap items-center justify-center gap-2">
               <p className="text-lg font-black text-slate-900 sm:text-xl">
                 {currentWord.englishDefinition}
@@ -946,13 +997,19 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                       type="button"
                       disabled={done || !matchLeft || feedback === "correct"}
                       onClick={() => selectMatchingWord(word.id)}
-                      className={`min-h-20 flex-1 cursor-pointer rounded-2xl border-2 p-3 text-center text-sm font-black sm:text-base ${
+                      className={`flex min-h-20 flex-1 cursor-pointer items-center justify-center gap-2.5 rounded-2xl border-2 p-2.5 text-center text-sm font-black sm:text-base ${
                         done
                           ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                           : "border-[#DDD7C8] bg-[#FFFDF7]/50 text-slate-800 hover:border-[#DDD7C8] disabled:cursor-not-allowed disabled:opacity-50"
                       }`}
                     >
-                      {word.word}
+                      <WordImageThumb
+                        english={word.word}
+                        turkish={word.turkishMeaning}
+                        exampleSentence={fullSentence(word)}
+                        size="xs"
+                      />
+                      <span>{word.word}</span>
                     </button>
                     <button
                       type="button"
@@ -984,6 +1041,15 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
             <p className="text-sm font-bold text-slate-600">
               İpucuna göre harfleri sıraya koyarak kelimeyi oluştur.
             </p>
+            <div className="flex justify-center pt-1">
+              <WordImageThumb
+                english={currentWord.word}
+                turkish={currentWord.turkishMeaning}
+                exampleSentence={fullSentence(currentWord)}
+                size="lg"
+                className="border-[#DDD7C8] shadow-sm"
+              />
+            </div>
             <div className="flex flex-wrap items-center justify-center gap-2">
               <p className="text-base font-bold text-slate-800">
                 {currentWord.englishDefinition}
@@ -1075,42 +1141,60 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
           }`}
         >
           {feedback === "wrong" ? (
-            <div className="text-center space-y-2">
-              <p>Neredeyse oluyordu! İpucuna bakalım:</p>
-              <p className="mt-1 font-semibold">{feedbackWord.grammarNote}</p>
-              <p className="mt-1 text-xs font-bold">
-                Bir kez daha deneyebilirsin.
-              </p>
-              <div className="pt-1">
-                <AddToNotebookButton
-                  word={feedbackWord.word}
-                  meaning={feedbackWord.turkishMeaning}
-                  unit={feedbackWord.theme}
-                  example={fullSentence(feedbackWord)}
-                />
+            <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:justify-center sm:text-left">
+              <WordImageThumb
+                english={feedbackWord.word}
+                turkish={feedbackWord.turkishMeaning}
+                exampleSentence={fullSentence(feedbackWord)}
+                size="md"
+                className="border-amber-200 bg-white"
+              />
+              <div className="space-y-1.5">
+                <p>Neredeyse oluyordu! İpucuna bakalım:</p>
+                <p className="font-semibold">{feedbackWord.grammarNote}</p>
+                <p className="text-xs font-bold">
+                  Bir kez daha deneyebilirsin.
+                </p>
+                <div className="pt-1">
+                  <AddToNotebookButton
+                    word={feedbackWord.word}
+                    meaning={feedbackWord.turkishMeaning}
+                    unit={feedbackWord.theme}
+                    example={fullSentence(feedbackWord)}
+                  />
+                </div>
               </div>
             </div>
           ) : (
-            <>
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <CheckCircle2 className="h-5 w-5" />
-                <span>
-                  Harika! <strong>{feedbackWord.word}</strong> (
-                  {feedbackWord.turkishMeaning})
+            <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+              <WordImageThumb
+                english={feedbackWord.word}
+                turkish={feedbackWord.turkishMeaning}
+                exampleSentence={fullSentence(feedbackWord)}
+                size="md"
+                className="border-emerald-200 bg-white"
+              />
+              <div className="flex flex-col items-center gap-1 sm:items-start">
+                <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                  <CheckCircle2 className="h-5 w-5" />
+                  <span>
+                    Harika! <strong>{feedbackWord.word}</strong> (
+                    {feedbackWord.turkishMeaning})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => speak(feedbackWord.word, 0.95)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-extrabold text-emerald-800 shadow-sm hover:bg-emerald-50"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" />
+                    Dinle
+                  </button>
+                </div>
+                <span className="text-xs font-bold text-emerald-800">
+                  Okunuş: {feedbackWord.turkishPronunciation} ({feedbackWord.phonetic})
                 </span>
-                <button
-                  type="button"
-                  onClick={() => speak(feedbackWord.word, 0.95)}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-extrabold text-emerald-800 shadow-sm hover:bg-emerald-50"
-                >
-                  <Volume2 className="h-3.5 w-3.5" />
-                  Dinle
-                </button>
               </div>
-              <span className="text-xs font-bold text-emerald-800">
-                Okunuş: {feedbackWord.turkishPronunciation} ({feedbackWord.phonetic})
-              </span>
-            </>
+            </div>
           )}
         </div>
       )}
@@ -1131,12 +1215,14 @@ function WordChoices({
   options,
   disabled,
   showIcons = false,
+  showImages = false,
   onSpeak,
   onChoose,
 }: {
   options: string[];
   disabled: boolean;
   showIcons?: boolean;
+  showImages?: boolean;
   onSpeak: (choice: string) => void;
   onChoose: (choice: string) => void;
 }) {
@@ -1144,15 +1230,30 @@ function WordChoices({
     <div className="grid gap-3 sm:grid-cols-2">
       {options.map((option, index) => {
         const Icon = showIcons ? getWordIcon(option, curriculumData) : null;
+        const matched = showImages
+          ? curriculumData.find((item) => item.word === option)
+          : undefined;
         return (
           <div key={`${option}-${index}`} className="flex items-stretch gap-2">
             <button
               type="button"
               disabled={disabled}
               onClick={() => onChoose(option)}
-              className="flex min-h-14 flex-1 cursor-pointer items-center justify-center gap-2.5 rounded-2xl border-2 border-slate-200 bg-white p-4 text-base font-extrabold text-slate-800 transition hover:border-[#DDD7C8] hover:bg-[#FFFDF7] disabled:cursor-not-allowed disabled:opacity-70"
+              className="flex min-h-16 flex-1 cursor-pointer items-center justify-center gap-2.5 rounded-2xl border-2 border-slate-200 bg-white p-3 text-base font-extrabold text-slate-800 transition hover:border-[#DDD7C8] hover:bg-[#FFFDF7] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {Icon && <Icon className="h-5 w-5 text-[#202020]" />}
+              {showImages ? (
+                <WordImageThumb
+                  english={option}
+                  turkish={matched?.turkishMeaning ?? null}
+                  exampleSentence={matched ? fullSentence(matched) : null}
+                  size="sm"
+                  fallback={
+                    Icon ? <Icon className="h-5 w-5 text-[#202020]" /> : null
+                  }
+                />
+              ) : (
+                Icon && <Icon className="h-5 w-5 text-[#202020]" />
+              )}
               <span>{option}</span>
             </button>
             <button

@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
     admin
       .from("words")
       .select(
-        "id, english, turkish, phonetic, example_sentence, memory_tip, audio_url, difficulty"
+        "id, english, turkish, phonetic, example_sentence, memory_tip, audio_url, image_url, difficulty"
       )
       .eq("school_id", session.schoolId)
       .eq("status", "approved"),
@@ -107,7 +107,10 @@ export async function GET(request: NextRequest) {
   });
 
   return NextResponse.json({
-    words: sorted.slice(0, limit),
+    words: sorted.slice(0, limit).map((w) => ({
+      ...w,
+      imageUrl: w.image_url ?? null,
+    })),
     distractors: allWords.map((w) => ({
       id: w.id,
       english: w.english,

@@ -77,7 +77,7 @@ export default function StudentActivityRunner({
         </p>
         <Link
           href="/etkinlikler"
-          className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#FFFDF7] text-white font-extrabold text-sm"
+          className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#202020] hover:bg-[#333333] text-[#F6F3EA] font-extrabold text-sm transition"
         >
           <ArrowLeft className="w-4 h-4" />
           Etkinliklere Dön

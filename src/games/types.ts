@@ -6,6 +6,7 @@ export interface Word {
   tr: string;
   category: string;
   imageKey?: string;
+  imageUrl?: string | null;
   alts?: string[];
 }
 

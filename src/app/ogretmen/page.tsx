@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Users, BookText, Radio, ClipboardCheck, ArrowRight, Layers, Sparkles, Camera, Gamepad2 } from "lucide-react";
+import { Users, BookText, Radio, ClipboardCheck, ArrowRight, Layers, Sparkles, Camera, Gamepad2, BarChart3 } from "lucide-react";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { deriveClassInfo } from "@/lib/auth/student-credentials";
@@ -8,6 +8,7 @@ import TeacherLogoutButton from "@/components/TeacherLogoutButton";
 import TeacherSessionsPanel, {
   type StudentSessionRecord,
 } from "@/components/TeacherSessionsPanel";
+import TeacherTributeNote from "@/components/TeacherTributeNote";
 
 export const dynamic = "force-dynamic";
 
@@ -76,11 +77,11 @@ export default async function TeacherDashboardPage() {
       <header className="bg-[#202020] text-[#F6F3EA] border-b border-[#202020] px-6 py-5">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
           <div>
-            <h1 className="text-xl font-extrabold text-slate-900">
+            <h1 className="text-xl font-extrabold text-[#F6F3EA]">
               Öğretmen Yönetim Paneli
             </h1>
-            <p className="text-sm text-slate-500 font-medium">
-              Hoş geldiniz, <strong>{teacher.full_name}</strong>
+            <p className="text-sm text-[#F6F3EA]/75 font-medium">
+              Hoş geldiniz, <strong className="text-[#F6F3EA]">{teacher.full_name}</strong>
             </p>
           </div>
           <TeacherLogoutButton />
@@ -88,6 +89,9 @@ export default async function TeacherDashboardPage() {
       </header>
 
       <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
+        {/* Vefa Notu — Hasan Kılınç */}
+        <TeacherTributeNote />
+
         {/* AI Teacher Studio Quick Launch Banner */}
         <section className="rounded-[20px] bg-[#202020] text-[#F6F3EA] p-6 border-2 border-[#202020] shadow-[6px_6px_0_rgba(255,113,57,0.35)] flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="space-y-1.5">
@@ -149,7 +153,7 @@ export default async function TeacherDashboardPage() {
               </div>
               <Link
                 href={`/ogretmen/siniflar?classId=${cls.id}`}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#FFFDF7] hover:bg-[#FFFDF7] text-white text-sm font-bold transition"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#202020] hover:bg-[#333333] text-[#F6F3EA] text-sm font-bold transition"
               >
                 Yönet
                 <ArrowRight className="w-4 h-4" />
@@ -250,6 +254,19 @@ export default async function TeacherDashboardPage() {
             </h2>
             <p className="text-xs text-slate-500 mt-1">
               Akıllı tahta uyumlu takım yarışması, süre sayacı ve anlık skor tablosu başlat.
+            </p>
+          </Link>
+
+          <Link
+            href="/ogretmen/raporlar"
+            className="bg-white rounded-[18px] p-6 border border-[#DDE2D6] hover:border-[#202020] shadow-[var(--shadow-card)] transition group"
+          >
+            <BarChart3 className="w-8 h-8 text-[#202020] mb-3" />
+            <h2 className="font-extrabold text-slate-900 group-hover:text-[#202020]">
+              Sınıf &amp; Öğrenci Raporları
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Öğrenci puan sıralaması, yıldızlar ve maskot seviyelerini tek tabloda incele.
             </p>
           </Link>
         </section>

@@ -18,8 +18,10 @@ export interface MemoryCard {
   uid: string;
   wordId: string;
   en: string;
+  tr: string;
   label: string;
   imageKey?: string;
+  imageUrl?: string | null;
   side: "en" | "match";
   flipped: boolean;
   matched: boolean;
@@ -39,7 +41,9 @@ export function buildMemoryDeck(
       uid: `${w.id}-en`,
       wordId: w.id,
       en: w.en,
+      tr: w.tr,
       label: w.en,
+      imageUrl: w.imageUrl ?? null,
       side: "en",
       flipped: false,
       matched: false,
@@ -48,8 +52,10 @@ export function buildMemoryDeck(
       uid: `${w.id}-match`,
       wordId: w.id,
       en: w.en,
-      label: mode === "en-image" && w.imageKey ? w.imageKey : w.tr,
+      tr: w.tr,
+      label: w.tr,
       imageKey: mode === "en-image" ? w.imageKey : undefined,
+      imageUrl: w.imageUrl ?? null,
       side: "match",
       flipped: false,
       matched: false,

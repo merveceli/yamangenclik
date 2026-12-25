@@ -155,12 +155,6 @@ export default async function HomePage() {
               <span />
               <span />
             </label>
-            <a href="#ara" className={styles.iconBtn} aria-label="Arama çubuğuna git">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="11" cy="11" r="6.5" />
-                <path d="M16 16.5L20 20.5" />
-              </svg>
-            </a>
             <Link href="/ogretmen/giris" className={styles.pill}>
               {TR.login.teacherLink}
             </Link>
@@ -192,26 +186,6 @@ export default async function HomePage() {
         <div className={styles.heroStage} id="basla">
           <div className={styles.stageGlow} aria-hidden="true" />
           <StudentLoginForm classes={classes} configured={configured} />
-        </div>
-      </section>
-
-      <section className={styles.searchBand} id="ara" aria-label="Keşfet">
-        <div className={styles.searchPill}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="11" cy="11" r="6.5" />
-            <path d="M16 16.5L20 20.5" />
-          </svg>
-          <input
-            type="search"
-            readOnly
-            placeholder="Kelime, oyun veya etkinlik ara"
-            aria-label="Arama (yakında)"
-          />
-          <div className={styles.filters}>
-            <span>Kelime</span>
-            <span>Oyun</span>
-            <span>Etkinlik</span>
-          </div>
         </div>
       </section>
 

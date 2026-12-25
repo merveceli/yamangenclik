@@ -8,7 +8,14 @@ import {
 
 export interface FoundWordImageResult {
   imageUrl: string | null;
-  source: "gemini_wikipedia" | "gemini_openverse" | "wikipedia" | "openverse" | "none";
+  source:
+    | "gemini_wikipedia"
+    | "gemini_wikimedia"
+    | "gemini_openverse"
+    | "wikipedia"
+    | "wikimedia"
+    | "openverse"
+    | "none";
   alt: string;
   queryUsed: string;
   attribution?: string | null;
@@ -18,7 +25,7 @@ export interface FoundWordImageResult {
 interface ImageCandidate {
   url: string;
   title: string;
-  source: "wikipedia" | "openverse";
+  source: "wikipedia" | "wikimedia" | "openverse";
   width?: number;
   height?: number;
   attribution?: string | null;
@@ -58,10 +65,29 @@ const BAD_TITLE_WORDS = [
   "poster",
   "book cover",
   "newspaper",
+  "icon",
+  "symbol",
+  "wikimedia",
+  "commons-logo",
+  "stub",
+  "plaque",
+  "grave",
+  "stamp",
+  "coin",
 ];
 
 function normalizeCacheKey(english: string, turkish?: string | null): string {
   return `${english.trim().toLowerCase()}::${(turkish ?? "").trim().toLowerCase()}`;
+}
+
+function cleanPhraseForSearch(raw: string): string {
+  return raw
+    .replace(/\([^)]*\)/g, " ")
+    .split("/")[0]
+    .replace(/^(to|a|an|the)\s+/i, "")
+    .replace(/[^\w\s'-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function isUsableImageUrl(url: unknown): url is string {
@@ -75,6 +101,7 @@ function isUsableImageUrl(url: unknown): url is string {
     lower.includes(".svg?") ||
     lower.endsWith(".tif") ||
     lower.endsWith(".tiff") ||
+    lower.endsWith(".pdf") ||
     lower.includes("wikimedia.org/wikipedia/commons/thumb/e/ea/flag") ||
     lower.includes("upload.wikimedia.org/wikipedia/en/thumb/9/99/question") ||
     lower.includes("no_image") ||
@@ -104,7 +131,7 @@ async function fetchWikipediaSummaryCandidate(
           "User-Agent": "YamanGenclikEnglishApp/1.0 (Educational Flashcards)",
           Accept: "application/json",
         },
-        signal: AbortSignal.timeout(2500),
+        signal: AbortSignal.timeout(2800),
       }
     );
     if (!res.ok) return null;
@@ -139,6 +166,129 @@ async function fetchWikipediaSummaryCandidate(
   }
 }
 
+async function fetchWikipediaSearchTitles(
+  query: string,
+  limit = 3
+): Promise<string[]> {
+  const clean = query.trim();
+  if (!clean) return [];
+  try {
+    const url = new URL("https://en.wikipedia.org/w/api.php");
+    url.searchParams.set("action", "query");
+    url.searchParams.set("list", "search");
+    url.searchParams.set("srsearch", clean);
+    url.searchParams.set("srlimit", String(limit));
+    url.searchParams.set("format", "json");
+    url.searchParams.set("origin", "*");
+
+    const res = await fetch(url.toString(), {
+      headers: {
+        "User-Agent": "YamanGenclikEnglishApp/1.0 (Educational Flashcards)",
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(3500),
+    });
+    if (!res.ok) return [];
+
+    const data = (await res.json()) as {
+      query?: { search?: Array<{ title?: string }> };
+    };
+    return (data.query?.search ?? [])
+      .map((item) => item.title?.trim() ?? "")
+      .filter((t) => Boolean(t) && !hasBadTitle(t));
+  } catch {
+    return [];
+  }
+}
+
+async function fetchWikimediaCommonsCandidates(
+  query: string,
+  limit = 6
+): Promise<ImageCandidate[]> {
+  const clean = query.trim();
+  if (!clean) return [];
+
+  try {
+    const url = new URL("https://commons.wikimedia.org/w/api.php");
+    url.searchParams.set("action", "query");
+    url.searchParams.set("generator", "search");
+    url.searchParams.set("gsrnamespace", "6");
+    url.searchParams.set("gsrsearch", `${clean} filetype:bitmap`);
+    url.searchParams.set("gsrlimit", String(limit));
+    url.searchParams.set("prop", "imageinfo");
+    url.searchParams.set("iiprop", "url|size|mime");
+    url.searchParams.set("iiurlwidth", "480");
+    url.searchParams.set("format", "json");
+    url.searchParams.set("origin", "*");
+
+    const res = await fetch(url.toString(), {
+      headers: {
+        "User-Agent": "YamanGenclikEnglishApp/1.0 (Educational Flashcards)",
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(4200),
+    });
+    if (!res.ok) return [];
+
+    const data = (await res.json()) as {
+      query?: {
+        pages?: Record<
+          string,
+          {
+            title?: string;
+            index?: number;
+            imageinfo?: Array<{
+              thumburl?: string;
+              url?: string;
+              width?: number;
+              height?: number;
+              thumbwidth?: number;
+              thumbheight?: number;
+              mime?: string;
+            }>;
+          }
+        >;
+      };
+    };
+
+    const pages = Object.values(data.query?.pages ?? {}).sort(
+      (a, b) => (a.index ?? 99) - (b.index ?? 99)
+    );
+    const out: ImageCandidate[] = [];
+
+    for (const page of pages) {
+      const info = page.imageinfo?.[0];
+      if (!info) continue;
+      if (info.mime && !/^image\/(jpeg|png|webp)$/i.test(info.mime)) continue;
+      const candidateUrl = info.thumburl || info.url;
+      if (!isUsableImageUrl(candidateUrl)) continue;
+      const width = info.thumbwidth ?? info.width ?? 0;
+      const height = info.thumbheight ?? info.height ?? 0;
+      if (width > 0 && width < 160) continue;
+      if (height > 0 && height < 120) continue;
+      if (width > 0 && height > 0 && (width / height > 2.8 || height / width > 2.8)) {
+        continue;
+      }
+
+      const rawTitle = (page.title ?? "").replace(/^File:/i, "").replace(/\.[a-z0-9]+$/i, "");
+      if (hasBadTitle(rawTitle) || hasBadTitle(candidateUrl)) continue;
+
+      out.push({
+        url: candidateUrl,
+        title: rawTitle.slice(0, 120) || clean,
+        source: "wikimedia",
+        width,
+        height,
+        attribution: "Wikimedia Commons",
+      });
+    }
+
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 async function fetchOpenverseCandidates(
   query: string,
   limit = 6
@@ -158,7 +308,7 @@ async function fetchOpenverseCandidates(
         "User-Agent": "YamanGenclikEnglishApp/1.0 (Educational Flashcards)",
         Accept: "application/json",
       },
-      signal: AbortSignal.timeout(6500),
+      signal: AbortSignal.timeout(5500),
     });
     if (!res.ok) return [];
 
@@ -343,6 +493,7 @@ export async function findWordImageWithAI(params: {
   const english = params.english.trim();
   const turkish = params.turkish?.trim() || null;
   const exampleSentence = params.exampleSentence?.trim() || null;
+  const cleanedPhrase = cleanPhraseForSearch(english) || english;
 
   if (!english) {
     return {
@@ -361,23 +512,28 @@ export async function findWordImageWithAI(params: {
     }
   }
 
-  // Fast path: try direct Wikipedia REST summary BEFORE invoking Gemini LLM
+  // Fast path 1: direct Wikipedia REST summary for the word or cleaned phrase
   if (!params.refresh) {
-    const directWiki = await fetchWikipediaSummaryCandidate(english);
-    if (directWiki) {
-      const fastResult: FoundWordImageResult = {
-        imageUrl: directWiki.url,
-        source: "wikipedia",
-        alt: `${english} görseli`,
-        queryUsed: directWiki.title,
-        attribution: directWiki.attribution ?? null,
-        aiError: null,
-      };
-      serverImageCache.set(cacheKey, {
-        result: fastResult,
-        expiresAt: Date.now() + IMAGE_CACHE_TTL_MS,
-      });
-      return fastResult;
+    const directCandidates = Array.from(
+      new Set([english, cleanedPhrase].filter(Boolean))
+    );
+    for (const term of directCandidates) {
+      const directWiki = await fetchWikipediaSummaryCandidate(term);
+      if (directWiki) {
+        const fastResult: FoundWordImageResult = {
+          imageUrl: directWiki.url,
+          source: "wikipedia",
+          alt: `${english} görseli`,
+          queryUsed: directWiki.title,
+          attribution: directWiki.attribution ?? null,
+          aiError: null,
+        };
+        serverImageCache.set(cacheKey, {
+          result: fastResult,
+          expiresAt: Date.now() + IMAGE_CACHE_TTL_MS,
+        });
+        return fastResult;
+      }
     }
   }
 
@@ -388,59 +544,70 @@ export async function findWordImageWithAI(params: {
     params.refresh
   );
 
+  const searchSeed = (plan?.openverseQuery || cleanedPhrase || english).trim();
+  const alt = (plan?.alt || `${english} görseli`).trim();
+
+  // Gather Wikipedia titles from Gemini planner + Wikipedia Search API
+  const wikiSearchTitles = await fetchWikipediaSearchTitles(searchSeed, 3);
   const wikiTitles = Array.from(
     new Set(
       [
         ...(plan?.wikipediaTitles ?? []),
-        ...(params.refresh ? [english] : []),
+        ...wikiSearchTitles,
+        ...(params.refresh ? [english, cleanedPhrase] : []),
       ]
         .map((t) => t.trim())
         .filter(Boolean)
-        .slice(0, 4)
+        .slice(0, 5)
     )
   );
 
-  const openverseQuery = (plan?.openverseQuery || english).trim();
-  const alt = (plan?.alt || `${english} görseli`).trim();
-
-  // Fetch Wikipedia candidates in parallel first (fast, curated human thumbnails)
-  const wikiResults = (
-    await Promise.all(wikiTitles.map((t) => fetchWikipediaSummaryCandidate(t)))
-  ).filter((c): c is ImageCandidate => Boolean(c));
+  // Fetch Wikipedia summaries and Wikimedia Commons in parallel
+  const [wikiResultsRaw, commonsResults] = await Promise.all([
+    Promise.all(wikiTitles.map((t) => fetchWikipediaSummaryCandidate(t))),
+    fetchWikimediaCommonsCandidates(searchSeed, 6),
+  ]);
 
   const seenUrls = new Set<string>();
   const candidates: ImageCandidate[] = [];
-  for (const item of wikiResults) {
-    if (!seenUrls.has(item.url)) {
-      seenUrls.add(item.url);
-      candidates.push(item);
-    }
+  const pushUnique = (item: ImageCandidate | null) => {
+    if (!item || seenUrls.has(item.url)) return;
+    seenUrls.add(item.url);
+    candidates.push(item);
+  };
+
+  for (const item of wikiResultsRaw) pushUnique(item);
+  for (const item of commonsResults) pushUnique(item);
+
+  // If still thin (or refresh requested), query Openverse as well
+  if (candidates.length < 2 || params.refresh) {
+    const openverseResults = await fetchOpenverseCandidates(searchSeed, 6);
+    for (const item of openverseResults) pushUnique(item);
   }
 
-  // If fewer than 2 Wikipedia candidates (or refresh requested), also fetch Openverse
-  if (candidates.length < 2 || params.refresh) {
-    const openverseResults = await fetchOpenverseCandidates(openverseQuery, 6);
-    for (const item of openverseResults) {
-      if (!seenUrls.has(item.url)) {
-        seenUrls.add(item.url);
-        candidates.push(item);
-      }
+  // Last-chance broader Wikimedia Commons / Openverse query using individual core word
+  if (candidates.length === 0) {
+    const words = cleanedPhrase.split(/\s+/).filter((w) => w.length >= 3);
+    const coreTerm = words[words.length - 1];
+    if (coreTerm && coreTerm.toLowerCase() !== searchSeed.toLowerCase()) {
+      const [fallbackWiki, fallbackCommons, fallbackOpenverse] =
+        await Promise.all([
+          fetchWikipediaSummaryCandidate(coreTerm),
+          fetchWikimediaCommonsCandidates(coreTerm, 4),
+          fetchOpenverseCandidates(coreTerm, 4),
+        ]);
+      pushUnique(fallbackWiki);
+      for (const item of fallbackCommons) pushUnique(item);
+      for (const item of fallbackOpenverse) pushUnique(item);
     }
   }
 
   let selected: ImageCandidate | null = null;
   if (candidates.length > 0) {
-    // Fast path: exact Wikipedia match for a single concrete word without refresh
-    const exactWiki =
-      !params.refresh &&
-      candidates.find(
-        (c) =>
-          c.source === "wikipedia" &&
-          c.title.toLowerCase().startsWith(`${english.toLowerCase()} —`)
-      );
-    if (exactWiki && !plan) {
-      selected = exactWiki;
-    } else if (candidates.length === 1 && candidates[0].source === "wikipedia" && !params.refresh) {
+    if (
+      candidates.length === 1 &&
+      !params.refresh
+    ) {
       selected = candidates[0];
     } else {
       const pickedIdx = await pickBestCandidateWithGemini(
@@ -451,34 +618,46 @@ export async function findWordImageWithAI(params: {
       if (pickedIdx !== null) {
         selected = candidates[pickedIdx] ?? null;
       } else {
-        selected = candidates.find((c) => c.source === "wikipedia") ?? candidates[0] ?? null;
+        selected =
+          candidates.find((c) => c.source === "wikipedia") ??
+          candidates.find((c) => c.source === "wikimedia") ??
+          candidates[0] ??
+          null;
       }
     }
   }
 
   const usedGemini = Boolean(plan);
+  const resultSource: FoundWordImageResult["source"] = !selected
+    ? "none"
+    : selected.source === "wikipedia"
+      ? usedGemini
+        ? "gemini_wikipedia"
+        : "wikipedia"
+      : selected.source === "wikimedia"
+        ? usedGemini
+          ? "gemini_wikimedia"
+          : "wikimedia"
+        : usedGemini
+          ? "gemini_openverse"
+          : "openverse";
+
   const result: FoundWordImageResult = selected
     ? {
         imageUrl: selected.url,
-        source:
-          selected.source === "wikipedia"
-            ? usedGemini
-              ? "gemini_wikipedia"
-              : "wikipedia"
-            : usedGemini
-            ? "gemini_openverse"
-            : "openverse",
+        source: resultSource,
         alt,
-        queryUsed: selected.source === "wikipedia" ? selected.title : openverseQuery,
+        queryUsed:
+          selected.source === "wikipedia" ? selected.title : searchSeed,
         attribution: selected.attribution ?? null,
-        aiError: aiError,
+        aiError,
       }
     : {
         imageUrl: null,
         source: "none",
         alt,
-        queryUsed: openverseQuery,
-        aiError: aiError,
+        queryUsed: searchSeed,
+        aiError,
       };
 
   serverImageCache.set(cacheKey, {

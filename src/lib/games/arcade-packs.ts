@@ -147,7 +147,7 @@ export async function resolveWordsForArcadeGame(params: {
         if (matchedUnit) {
           const { data: wRows } = await admin
             .from("words")
-            .select("id, english, turkish")
+            .select("id, english, turkish, image_url")
             .eq("school_id", params.schoolId)
             .eq("unit_id", matchedUnit.id)
             .eq("status", "approved");
@@ -159,6 +159,7 @@ export async function resolveWordsForArcadeGame(params: {
               en: w.english.trim(),
               tr: w.turkish.trim(),
               category: lesson.titleTr,
+              imageUrl: w.image_url ?? null,
             }));
         }
       } catch {
@@ -216,7 +217,7 @@ export async function resolveWordsForArcadeGame(params: {
     const [{ data: dbWords }, { data: dbUnits }] = await Promise.all([
       admin
         .from("words")
-        .select("id, english, turkish, unit_id")
+        .select("id, english, turkish, unit_id, image_url")
         .eq("school_id", params.schoolId)
         .eq("status", "approved")
         .order("created_at", { ascending: false })
@@ -235,6 +236,7 @@ export async function resolveWordsForArcadeGame(params: {
         en: w.english.trim(),
         tr: w.turkish.trim(),
         category: (w.unit_id && unitMap.get(w.unit_id)) || "Ortak Havuz",
+        imageUrl: w.image_url ?? null,
       }));
 
     if (formatted.length >= 6) {

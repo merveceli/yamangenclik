@@ -11,6 +11,10 @@ import {
   type MemoryCard,
   type MemoryPairMode,
 } from "./logic";
+import {
+  WordImageThumb,
+  prefetchWordImages,
+} from "@/components/flashcards/FlashcardImage";
 
 interface HafizaKartlariGameProps {
   words: Word[];
@@ -45,6 +49,18 @@ export default function HafizaKartlariGame({
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const startTimeRef = useRef<number>(Date.now());
   const totalPairs = Math.floor(cards.length / 2);
+
+  useEffect(() => {
+    prefetchWordImages(
+      words.slice(0, Math.ceil(cfg.cardCount / 2)).map((w) => ({
+        english: w.en,
+        turkish: w.tr,
+        imageUrl: w.imageUrl ?? null,
+        wordId: w.id,
+      })),
+      12
+    );
+  }, [words, cfg.cardCount]);
 
   const finishGame = useCallback(
     (finalMatched: number, finalMoves: number, finalMismatch: Record<string, number>, sec: number) => {
@@ -291,7 +307,7 @@ export default function HafizaKartlariGame({
                 aria-label={`Kart ${idx + 1}, ${stateLabel}${
                   card.flipped || card.matched ? `: ${card.label}` : ""
                 }`}
-                className={`min-h-[68px] sm:min-h-[88px] rounded-2xl border-2 p-1.5 sm:p-2 flex items-center justify-center text-center font-bold text-[11px] sm:text-sm transition-all duration-[200ms] motion-reduce:transition-none touch-manipulation select-none active:scale-95 ${
+                className={`min-h-[78px] sm:min-h-[96px] rounded-2xl border-2 p-1.5 sm:p-2 flex flex-col items-center justify-center gap-1 text-center font-bold text-[11px] sm:text-sm transition-all duration-[200ms] motion-reduce:transition-none touch-manipulation select-none active:scale-95 overflow-hidden ${
                   card.matched
                     ? "bg-[#C5EF54]/20 border-[#C5EF54] text-[#C5EF54]"
                     : card.flipped
@@ -300,7 +316,38 @@ export default function HafizaKartlariGame({
                 }`}
               >
                 {card.flipped || card.matched ? (
-                  <span className="break-words leading-tight">{card.label}</span>
+                  pairMode === "en-image" && card.side === "match" ? (
+                    <div className="w-full h-[64px] sm:h-[78px] flex items-center justify-center">
+                      <WordImageThumb
+                        english={card.en}
+                        turkish={card.tr}
+                        wordId={card.wordId}
+                        imageUrl={card.imageUrl}
+                        size="fill"
+                        fallback={
+                          <span className="break-words leading-tight px-1">
+                            {card.tr}
+                          </span>
+                        }
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      {card.side === "match" && (
+                        <WordImageThumb
+                          english={card.en}
+                          turkish={card.tr}
+                          wordId={card.wordId}
+                          imageUrl={card.imageUrl}
+                          size="xs"
+                          className="border-black/10"
+                        />
+                      )}
+                      <span className="break-words leading-tight">
+                        {card.label}
+                      </span>
+                    </>
+                  )
                 ) : (
                   <span className="text-lg font-[family-name:var(--font-sora)]">
                     ?

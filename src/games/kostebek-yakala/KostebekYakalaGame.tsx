@@ -14,6 +14,10 @@ import {
   pickNextWord,
   type ActiveMole,
 } from "./logic";
+import {
+  WordImageThumb,
+  prefetchWordImages,
+} from "@/components/flashcards/FlashcardImage";
 
 interface KostebekYakalaGameProps {
   words: Word[];
@@ -59,6 +63,18 @@ export default function KostebekYakalaGame({
   const startTimeRef = useRef<number>(Date.now());
 
   const targetCategory = categories[catIdx % Math.max(1, categories.length)] ?? "animals";
+
+  useEffect(() => {
+    prefetchWordImages(
+      words.slice(0, 18).map((w) => ({
+        english: w.en,
+        turkish: w.tr,
+        imageUrl: w.imageUrl ?? null,
+        wordId: w.id,
+      })),
+      18
+    );
+  }, [words]);
 
   const finishGame = useCallback(
     (c: number, w: number, wIds: string[], s: number) => {
@@ -273,8 +289,16 @@ export default function KostebekYakalaGame({
                     {mole.caught && (
                       <Sparkles className="w-6 h-6 text-[#FF7139] mb-1" />
                     )}
-                    <div className="px-2.5 py-1 rounded-xl bg-white text-[#202020] border-2 border-[#202020] font-bold text-xs sm:text-sm shadow mb-1 truncate max-w-full">
-                      {mole.word.en}
+                    <div className="px-2 py-1 rounded-xl bg-white text-[#202020] border-2 border-[#202020] font-bold text-xs sm:text-sm shadow mb-1 max-w-full flex items-center gap-1.5">
+                      <WordImageThumb
+                        english={mole.word.en}
+                        turkish={mole.word.tr}
+                        wordId={mole.word.id}
+                        imageUrl={mole.word.imageUrl}
+                        size="xs"
+                        className="w-7 h-7 rounded-md border-black/10"
+                      />
+                      <span className="truncate">{mole.word.en}</span>
                     </div>
                     <div className="w-14 h-10 rounded-t-full bg-[#8D6E63] border-2 border-[#202020] flex items-center justify-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-[#202020]" />
