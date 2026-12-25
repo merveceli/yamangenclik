@@ -15,6 +15,10 @@ import {
   Trash2,
   Users,
   X,
+  Sparkles,
+  Camera,
+  Loader2,
+  Wand2,
 } from "lucide-react";
 import { deriveClassInfo } from "@/lib/auth/student-class";
 import "./TeacherActivitiesManager.css";
@@ -187,6 +191,8 @@ export default function TeacherActivitiesManager({
   const [editDesc, setEditDesc] = useState("");
 
   const [busy, setBusy] = useState(false);
+  const [aiTopic, setAiTopic] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
@@ -223,6 +229,111 @@ export default function TeacherActivitiesManager({
     if (!pasteText.trim()) return;
     setCustomWords((prev) => [...prev, ...parseBulkText(pasteText)]);
     setPasteText("");
+  }
+
+  async function handleAiPhotoForHomework(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAiBusy(true);
+    setMsg(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/teacher/words/extract", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMsg({ type: "err", text: data.error ?? "Fotoğraf okunamadı." });
+        return;
+      }
+      const list = Array.isArray(data.words) ? data.words : [];
+      if (list.length === 0) {
+        setMsg({ type: "err", text: "Fotoğrafta kelime bulunamadı." });
+        return;
+      }
+      setCustomWords(
+        list.map((w: { english: string; turkish?: string }, idx: number) => ({
+          id: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+          english: String(w.english ?? "").trim(),
+          turkish: String(w.turkish ?? "").trim(),
+        }))
+      );
+      setQuestionCount(Math.min(Math.max(list.length, 5), 25));
+      if (!title.trim()) {
+        const shortType =
+          ASSIGNMENT_TYPES.find((t) => t.value === assignmentType)?.label ??
+          "Ödev";
+        setTitle(`Kitap Sayfası - ${shortType}`);
+      }
+      setShowAdvanced(true);
+      setMsg({
+        type: "ok",
+        text: `${list.length} kelime fotoğraftan okunup ödeve eklendi! Kontrol edip "Ödevi Yayınla"ya basabilirsiniz.`,
+      });
+    } catch {
+      setMsg({ type: "err", text: "Fotoğraf işlenirken hata oluştu." });
+    } finally {
+      setAiBusy(false);
+      e.target.value = "";
+    }
+  }
+
+  async function handleAiTopicForHomework() {
+    const topic = aiTopic.trim() || title.trim();
+    if (!topic) {
+      setMsg({
+        type: "err",
+        text: "Lütfen AI için kısa bir konu yazın (ör: Unit 5 Health).",
+      });
+      return;
+    }
+    setAiBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/teacher/words/ai-generate-topic", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic,
+          count: Math.min(Math.max(questionCount, 5), 20),
+          difficulty: "mixed",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMsg({ type: "err", text: data.error ?? "AI kelime üretemedi." });
+        return;
+      }
+      const list = Array.isArray(data.words) ? data.words : [];
+      if (list.length === 0) {
+        setMsg({ type: "err", text: "AI kelime döndürmedi." });
+        return;
+      }
+      setCustomWords(
+        list.map((w: { english: string; turkish?: string }, idx: number) => ({
+          id: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+          english: String(w.english ?? "").trim(),
+          turkish: String(w.turkish ?? "").trim(),
+        }))
+      );
+      if (!title.trim()) {
+        const shortType =
+          ASSIGNMENT_TYPES.find((t) => t.value === assignmentType)?.label ??
+          "Ödev";
+        setTitle(`${topic} - ${shortType}`);
+      }
+      setShowAdvanced(true);
+      setMsg({
+        type: "ok",
+        text: `"${topic}" için ${list.length} soru kelimesi AI ile hazırlandı! Kontrol edip yayınlayabilirsiniz.`,
+      });
+    } finally {
+      setAiBusy(false);
+    }
   }
 
   async function refreshActivities() {
@@ -561,6 +672,100 @@ export default function TeacherActivitiesManager({
             </div>
           </div>
 
+          {/* Quick AI Homework Builder */}
+          <div
+            style={{
+              background: "#FFF7F3",
+              border: "1.5px dashed #FF7139",
+              borderRadius: "14px",
+              padding: "12px 14px",
+              display: "flex",
+              flexDirection: "column",
+              gap: "10px",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+                fontSize: "13px",
+                fontWeight: 900,
+                color: "#202020",
+              }}
+            >
+              <Sparkles size={16} color="#FF7139" />
+              Yapay Zeka ile Hızlı Ödev Doldur (Fotoğraftan veya Konudan)
+            </div>
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "8px",
+                alignItems: "center",
+              }}
+            >
+              <input
+                type="text"
+                className="tam-input"
+                style={{ flex: "1 1 220px", height: "38px", fontSize: "13px" }}
+                placeholder="Konu yazın (ör: Unit 5 Health, Daily Routines...)"
+                value={aiTopic}
+                onChange={(e) => setAiTopic(e.target.value)}
+              />
+              <button
+                type="button"
+                disabled={aiBusy || busy}
+                onClick={handleAiTopicForHomework}
+                className="tam-chip"
+                style={{
+                  background: "#202020",
+                  color: "#C5EF54",
+                  borderColor: "#202020",
+                  height: "38px",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  cursor: "pointer",
+                }}
+              >
+                {aiBusy ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <Wand2 size={14} />
+                )}
+                Konudan Üret
+              </button>
+              <label
+                className="tam-chip"
+                style={{
+                  background: "#FF7139",
+                  color: "#202020",
+                  borderColor: "#202020",
+                  height: "38px",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  cursor: "pointer",
+                }}
+              >
+                {aiBusy ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <Camera size={14} />
+                )}
+                Fotoğraf / PDF Yükle
+                <input
+                  type="file"
+                  accept="image/*,.pdf"
+                  disabled={aiBusy || busy}
+                  onChange={handleAiPhotoForHomework}
+                  style={{ display: "none" }}
+                />
+              </label>
+            </div>
+          </div>
+
           {/* Optional Collapsible Advanced Section */}
           <button
             type="button"
@@ -568,7 +773,7 @@ export default function TeacherActivitiesManager({
             onClick={() => setShowAdvanced((prev) => !prev)}
           >
             {showAdvanced ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-            Opsiyonel: Kısa Not veya Özel Kelime Listesi Ekle
+            Opsiyonel: Kısa Not veya Özel Kelime Listesi Ekle ({customWords.length})
           </button>
 
           {showAdvanced && (

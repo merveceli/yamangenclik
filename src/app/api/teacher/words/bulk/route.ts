@@ -8,6 +8,9 @@ interface BulkWordItem {
   turkish?: string;
   phonetic?: string;
   exampleSentence?: string;
+  exampleSentenceTr?: string;
+  memoryTip?: string;
+  difficulty?: number;
 }
 
 export async function POST(request: NextRequest) {
@@ -33,6 +36,7 @@ export async function POST(request: NextRequest) {
       const english = String(w.english ?? "").trim();
       const turkish = String(w.turkish ?? "").trim();
       const canApprove = Boolean(body.autoApprove && turkish);
+      const diff = Number(w.difficulty);
       return {
         school_id: teacher.school_id,
         unit_id: body.unitId || null,
@@ -40,7 +44,9 @@ export async function POST(request: NextRequest) {
         turkish: turkish || "(AI ile doldurulacak)",
         phonetic: w.phonetic?.trim() || null,
         example_sentence: w.exampleSentence?.trim() || null,
-        difficulty: 1,
+        example_sentence_tr: w.exampleSentenceTr?.trim() || null,
+        memory_tip: w.memoryTip?.trim() || null,
+        difficulty: diff === 2 || diff === 3 ? diff : 1,
         status: canApprove ? "approved" : "pending_approval",
         created_by: teacher.id,
         approved_by: canApprove ? teacher.id : null,

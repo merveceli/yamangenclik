@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import * as XLSX from "xlsx";
 import {
@@ -15,6 +15,10 @@ import {
   FileText,
   Check,
   Camera,
+  Wand2,
+  ImagePlus,
+  Loader2,
+  X,
 } from "lucide-react";
 
 export interface UnitItem {
@@ -35,6 +39,24 @@ export interface WordItem {
   audio_url: string | null;
   difficulty: number;
   status: "draft" | "pending_approval" | "approved";
+}
+
+interface AiPreviewWord {
+  uid: string;
+  selected: boolean;
+  english: string;
+  turkish: string;
+  phonetic: string;
+  example_sentence: string;
+  example_sentence_tr: string;
+  memory_tip: string;
+  difficulty: 1 | 2 | 3;
+}
+
+interface SelectedMediaFile {
+  id: string;
+  file: File;
+  previewUrl: string | null;
 }
 
 function speakWord(english: string, audioUrl: string | null) {
@@ -75,22 +97,98 @@ export default function TeacherVocabularyManager({
   // Unit creation
   const [newUnitTitle, setNewUnitTitle] = useState("");
 
-  // Add mode tabs
-  const [addTab, setAddTab] = useState<"paste" | "excel" | "media" | "single">("paste");
+  // Add mode tabs — AI Photo Scanner front and center
+  const [addTab, setAddTab] = useState<
+    "media" | "ai-topic" | "paste" | "excel" | "single"
+  >("media");
   const [targetUnitId, setTargetUnitId] = useState<string>(
     initialUnits[0]?.id ?? ""
   );
+  const [publishImmediately, setPublishImmediately] = useState(true);
+
+  // Manual inputs
   const [pasteText, setPasteText] = useState("");
   const [singleEnglish, setSingleEnglish] = useState("");
   const [singleTurkish, setSingleTurkish] = useState("");
   const [singlePhonetic, setSinglePhonetic] = useState("");
   const [singleExample, setSingleExample] = useState("");
-  const [publishImmediately, setPublishImmediately] = useState(true);
+
+  // AI Photo/PDF Scanner state
+  const [mediaFiles, setMediaFiles] = useState<SelectedMediaFile[]>([]);
+  const [mediaNote, setMediaNote] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
+
+  // AI Topic Generator state
+  const [topicQuery, setTopicQuery] = useState("");
+  const [topicCount, setTopicCount] = useState(12);
+  const [topicDifficulty, setTopicDifficulty] = useState<
+    "easy" | "mixed" | "hard"
+  >("mixed");
+
+  // Shared editable AI Preview table
+  const [previewWords, setPreviewWords] = useState<AiPreviewWord[]>([]);
+  const [previewSourceLabel, setPreviewSourceLabel] = useState("");
 
   const [busy, setBusy] = useState(false);
+  const [busyLabel, setBusyLabel] = useState("");
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
+
+  // Cleanup blob preview URLs
+  useEffect(() => {
+    return () => {
+      for (const item of mediaFiles) {
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Support Ctrl+V image paste when on the Photo Scanner tab
+  useEffect(() => {
+    if (addTab !== "media") return;
+    function handlePaste(e: ClipboardEvent) {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      const imageFiles: File[] = [];
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (it.kind === "file" && it.type.startsWith("image/")) {
+          const f = it.getAsFile();
+          if (f) imageFiles.push(f);
+        }
+      }
+      if (imageFiles.length > 0) {
+        addMediaFiles(imageFiles);
+        setMsg({
+          type: "ok",
+          text: `Panodan ${imageFiles.length} görsel eklendi. Şimdi "AI ile Kelimeleri Çıkar" butonuna basabilirsiniz.`,
+        });
+      }
+    }
+    window.addEventListener("paste", handlePaste);
+    return () => window.removeEventListener("paste", handlePaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addTab, mediaFiles.length]);
+
+  const existingWordSet = useMemo(() => {
+    return new Set(words.map((w) => w.english.trim().toLowerCase()));
+  }, [words]);
+
+  const incompleteWordIds = useMemo(() => {
+    return words
+      .filter(
+        (w) =>
+          !w.turkish ||
+          w.turkish === "(AI ile doldurulacak)" ||
+          !w.example_sentence ||
+          !w.memory_tip
+      )
+      .map((w) => w.id);
+  }, [words]);
 
   async function refreshAll() {
     const [uRes, wRes] = await Promise.all([
@@ -106,6 +204,250 @@ export default function TeacherVocabularyManager({
       setWords(wData.words ?? []);
     }
     router.refresh();
+  }
+
+  function addMediaFiles(incoming: FileList | File[]) {
+    const MAX_BYTES = 10 * 1024 * 1024;
+    const arr = Array.from(incoming);
+    const added: SelectedMediaFile[] = [];
+
+    for (const file of arr) {
+      if (mediaFiles.length + added.length >= 5) {
+        setMsg({
+          type: "err",
+          text: "Tek seferde en fazla 5 fotoğraf/PDF yükleyebilirsiniz.",
+        });
+        break;
+      }
+      if (file.size > MAX_BYTES) {
+        setMsg({
+          type: "err",
+          text: `"${file.name}" dosyası 10 MB sınırını aşıyor.`,
+        });
+        continue;
+      }
+      const isImg = file.type.startsWith("image/");
+      added.push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        file,
+        previewUrl: isImg ? URL.createObjectURL(file) : null,
+      });
+    }
+
+    if (added.length > 0) {
+      setMediaFiles((prev) => [...prev, ...added]);
+    }
+  }
+
+  function removeMediaFile(id: string) {
+    setMediaFiles((prev) => {
+      const target = prev.find((f) => f.id === id);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((f) => f.id !== id);
+    });
+  }
+
+  function clearMediaFiles() {
+    for (const item of mediaFiles) {
+      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+    }
+    setMediaFiles([]);
+  }
+
+  function loadIntoPreview(
+    rows: Array<{
+      english?: string;
+      turkish?: string;
+      phonetic?: string;
+      example_sentence?: string;
+      example_sentence_tr?: string;
+      memory_tip?: string;
+      difficulty?: number;
+    }>,
+    sourceLabel: string
+  ) {
+    const mapped: AiPreviewWord[] = rows
+      .filter((r) => String(r.english ?? "").trim().length > 0)
+      .map((r, idx) => {
+        const eng = String(r.english ?? "").trim();
+        const isDuplicate = existingWordSet.has(eng.toLowerCase());
+        const diff = Number(r.difficulty);
+        return {
+          uid: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+          selected: !isDuplicate,
+          english: eng,
+          turkish: String(r.turkish ?? "").trim(),
+          phonetic: String(r.phonetic ?? "").trim(),
+          example_sentence: String(r.example_sentence ?? "").trim(),
+          example_sentence_tr: String(r.example_sentence_tr ?? "").trim(),
+          memory_tip: String(r.memory_tip ?? "").trim(),
+          difficulty: diff === 2 || diff === 3 ? diff : 1,
+        };
+      });
+
+    setPreviewWords(mapped);
+    setPreviewSourceLabel(sourceLabel);
+  }
+
+  async function handleScanMediaWithAi() {
+    if (mediaFiles.length === 0) {
+      setMsg({
+        type: "err",
+        text: "Önce en az bir fotoğraf veya PDF seçin (veya Ctrl+V ile yapıştırın).",
+      });
+      return;
+    }
+
+    setBusy(true);
+    setBusyLabel("Fotoğraflar yapay zeka ile taranıyor...");
+    setMsg(null);
+    try {
+      const formData = new FormData();
+      for (const item of mediaFiles) {
+        formData.append("files", item.file);
+      }
+      if (mediaNote.trim()) {
+        formData.append("note", mediaNote.trim());
+      }
+
+      const res = await fetch("/api/teacher/words/extract", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res
+        .json()
+        .catch(() => ({ error: "Sunucudan geçersiz yanıt alındı." }));
+
+      if (!res.ok) {
+        setMsg({ type: "err", text: data.error ?? "Dosya taranamadı." });
+        return;
+      }
+
+      const extracted = Array.isArray(data.words) ? data.words : [];
+      if (extracted.length === 0) {
+        setMsg({
+          type: "err",
+          text: "Görsellerde kelime bulunamadı. Daha net bir fotoğraf deneyin.",
+        });
+        return;
+      }
+
+      loadIntoPreview(
+        extracted,
+        `${mediaFiles.length} dosyadan AI ile çıkarıldı`
+      );
+      setMsg({
+        type: "ok",
+        text: `${extracted.length} kelime bulundu! Aşağıdaki önizleme tablosundan kontrol edip kaydedebilirsiniz.`,
+      });
+    } catch (err) {
+      setMsg({
+        type: "err",
+        text:
+          err instanceof Error
+            ? `Tarama hatası: ${err.message}`
+            : "Fotoğraf taranırken bir hata oluştu.",
+      });
+    } finally {
+      setBusy(false);
+      setBusyLabel("");
+    }
+  }
+
+  async function handleGenerateFromTopic(e: React.FormEvent) {
+    e.preventDefault();
+    if (!topicQuery.trim()) return;
+
+    setBusy(true);
+    setBusyLabel(`"${topicQuery.trim()}" için kelimeler üretiliyor...`);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/teacher/words/ai-generate-topic", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: topicQuery.trim(),
+          count: topicCount,
+          difficulty: topicDifficulty,
+          existingWords: words.slice(0, 60).map((w) => w.english),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMsg({ type: "err", text: data.error ?? "Kelime üretilemedi." });
+        return;
+      }
+
+      const generated = Array.isArray(data.words) ? data.words : [];
+      if (generated.length === 0) {
+        setMsg({ type: "err", text: "AI kelime döndürmedi. Tekrar deneyin." });
+        return;
+      }
+
+      loadIntoPreview(generated, `"${topicQuery.trim()}" konusu için üretildi`);
+      setMsg({
+        type: "ok",
+        text: `${generated.length} kelime AI ile üretildi! Önizlemeden düzenleyip kaydedebilirsiniz.`,
+      });
+    } finally {
+      setBusy(false);
+      setBusyLabel("");
+    }
+  }
+
+  async function handleSavePreviewWords() {
+    const selected = previewWords.filter(
+      (w) => w.selected && w.english.trim().length > 0
+    );
+    if (selected.length === 0) {
+      setMsg({ type: "err", text: "Kaydedilecek en az bir kelime işaretleyin." });
+      return;
+    }
+
+    setBusy(true);
+    setBusyLabel("Kelimeler kaydediliyor...");
+    setMsg(null);
+    try {
+      const res = await fetch("/api/teacher/words/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          unitId: targetUnitId || null,
+          autoApprove: publishImmediately,
+          words: selected.map((w) => ({
+            english: w.english.trim(),
+            turkish: w.turkish.trim(),
+            phonetic: w.phonetic.trim(),
+            exampleSentence: w.example_sentence.trim(),
+            exampleSentenceTr: w.example_sentence_tr.trim(),
+            memoryTip: w.memory_tip.trim(),
+            difficulty: w.difficulty,
+          })),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMsg({ type: "err", text: data.error ?? "Kelimeler kaydedilemedi." });
+        return;
+      }
+
+      const approvedNum = Number(data.approvedCount ?? 0);
+      setPreviewWords([]);
+      clearMediaFiles();
+      setMediaNote("");
+      setStatusFilter(approvedNum > 0 ? "approved" : "pending_approval");
+      setMsg({
+        type: "ok",
+        text:
+          approvedNum > 0
+            ? `${approvedNum} kelime tüm örnek cümle ve ipuçlarıyla Ortak Kelime Havuzuna yayınlandı!`
+            : `${data.count} kelime onay kuyruğuna eklendi.`,
+      });
+      await refreshAll();
+    } finally {
+      setBusy(false);
+      setBusyLabel("");
+    }
   }
 
   async function handleCreateUnit(e: React.FormEvent) {
@@ -170,18 +512,14 @@ export default function TeacherVocabularyManager({
         return;
       }
       setPasteText("");
-      const approvedCount = Number(data.approvedCount ?? 0);
-      setStatusFilter(approvedCount > 0 ? "approved" : "pending_approval");
+      const approvedNum = Number(data.approvedCount ?? 0);
+      setStatusFilter(approvedNum > 0 ? "approved" : "pending_approval");
       setMsg({
         type: "ok",
         text:
-          approvedCount > 0
-            ? `${approvedCount} kelime anında Ortak Kelime Havuzuna yayınlandı ve 5A & 5B öğrencilerine bildirim gönderildi!${
-                data.count > approvedCount
-                  ? ` (${data.count - approvedCount} kelime anlamı eksik olduğu için onay kuyruğunda)`
-                  : ""
-              }`
-            : `${data.count} kelime onay kuyruğuna eklendi. Şimdi AI ile zenginleştirip onaylayabilirsiniz.`,
+          approvedNum > 0
+            ? `${approvedNum} kelime anında Ortak Kelime Havuzuna yayınlandı!`
+            : `${data.count} kelime onay kuyruğuna eklendi. AI ile zenginleştirip onaylayabilirsiniz.`,
       });
       await refreshAll();
     } finally {
@@ -225,7 +563,11 @@ export default function TeacherVocabularyManager({
                 turkish = val;
               } else if (nk.includes("phon") || nk.includes("fonetik")) {
                 phonetic = val;
-              } else if (nk.includes("exam") || nk.includes("cümle") || nk.includes("cumle")) {
+              } else if (
+                nk.includes("exam") ||
+                nk.includes("cümle") ||
+                nk.includes("cumle")
+              ) {
                 exampleSentence = val;
               }
             }
@@ -256,13 +598,13 @@ export default function TeacherVocabularyManager({
           setMsg({ type: "err", text: data.error ?? "Yükleme hatası." });
           return;
         }
-        const approvedCount = Number(data.approvedCount ?? 0);
-        setStatusFilter(approvedCount > 0 ? "approved" : "pending_approval");
+        const approvedNum = Number(data.approvedCount ?? 0);
+        setStatusFilter(approvedNum > 0 ? "approved" : "pending_approval");
         setMsg({
           type: "ok",
           text:
-            approvedCount > 0
-              ? `${approvedCount} kelime Excel/CSV'den anında Ortak Kelime Havuzuna yayınlandı ve öğrencilere bildirim gönderildi!`
+            approvedNum > 0
+              ? `${approvedNum} kelime Excel/CSV'den yayınlandı!`
               : `${data.count} kelime Excel/CSV'den aktarıldı.`,
         });
         await refreshAll();
@@ -273,107 +615,6 @@ export default function TeacherVocabularyManager({
       }
     };
     reader.readAsArrayBuffer(file);
-  }
-
-  async function handleMediaUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const MAX_BYTES = 10 * 1024 * 1024;
-    if (file.size > MAX_BYTES) {
-      setMsg({
-        type: "err",
-        text: "Dosya boyutu en fazla 10 MB olabilir.",
-      });
-      e.target.value = "";
-      return;
-    }
-
-    setBusy(true);
-    setMsg(null);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-
-      const extractRes = await fetch("/api/teacher/words/extract", {
-        method: "POST",
-        body: formData,
-      });
-      const extractData = await extractRes
-        .json()
-        .catch(() => ({ error: "Sunucudan geçersiz yanıt alındı." }));
-      if (!extractRes.ok) {
-        setMsg({
-          type: "err",
-          text: extractData.error ?? "Dosya okunamadı.",
-        });
-        return;
-      }
-
-      const extracted = Array.isArray(extractData.words)
-        ? extractData.words
-        : [];
-      if (extracted.length === 0) {
-        setMsg({
-          type: "err",
-          text: "Yüklenen dosya içinde kelime bulunamadı.",
-        });
-        return;
-      }
-
-      const bulkRes = await fetch("/api/teacher/words/bulk", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          unitId: targetUnitId || null,
-          words: extracted.map(
-            (item: {
-              english: string;
-              turkish?: string;
-              phonetic?: string;
-              example_sentence?: string;
-            }) => ({
-              english: item.english,
-              turkish: item.turkish ?? "",
-              phonetic: item.phonetic ?? "",
-              exampleSentence: item.example_sentence ?? "",
-            })
-          ),
-          autoApprove: publishImmediately,
-        }),
-      });
-      const bulkData = await bulkRes
-        .json()
-        .catch(() => ({ error: "Sunucudan geçersiz yanıt alındı." }));
-      if (!bulkRes.ok) {
-        setMsg({
-          type: "err",
-          text: bulkData.error ?? "Kelimeler kaydedilemedi.",
-        });
-        return;
-      }
-
-      const approvedCount = Number(bulkData.approvedCount ?? 0);
-      setStatusFilter(approvedCount > 0 ? "approved" : "pending_approval");
-      setMsg({
-        type: "ok",
-        text:
-          approvedCount > 0
-            ? `${approvedCount} kelime dosyadan AI ile okundu, Ortak Kelime Havuzuna yayınlandı ve 5A & 5B öğrencilerine bildirim gönderildi!`
-            : `${bulkData.count} kelime dosyadan otomatik okundu ve onay kuyruğuna eklendi.`,
-      });
-      await refreshAll();
-    } catch (err) {
-      setMsg({
-        type: "err",
-        text:
-          err instanceof Error
-            ? `Yükleme hatası: ${err.message}`
-            : "Fotoğraf/PDF işlenirken hata oluştu (bağlantı veya bucket iznini kontrol edin).",
-      });
-    } finally {
-      setBusy(false);
-      e.target.value = "";
-    }
   }
 
   async function handleSingleAdd(e: React.FormEvent) {
@@ -410,15 +651,17 @@ export default function TeacherVocabularyManager({
     }
   }
 
-  async function handleAiEnrich() {
-    if (selectedIds.length === 0) return;
+  async function handleAiEnrich(idsOverride?: string[]) {
+    const targetIds = (idsOverride ?? selectedIds).slice(0, 20);
+    if (targetIds.length === 0) return;
     setBusy(true);
+    setBusyLabel(`${targetIds.length} kelime AI ile zenginleştiriliyor...`);
     setMsg(null);
     try {
       const res = await fetch("/api/teacher/words/ai-enrich", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ wordIds: selectedIds.slice(0, 20) }),
+        body: JSON.stringify({ wordIds: targetIds }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -432,6 +675,7 @@ export default function TeacherVocabularyManager({
       await refreshAll();
     } finally {
       setBusy(false);
+      setBusyLabel("");
     }
   }
 
@@ -480,8 +724,11 @@ export default function TeacherVocabularyManager({
     return true;
   });
 
-  const pendingCount = words.filter((w) => w.status === "pending_approval").length;
+  const pendingCount = words.filter(
+    (w) => w.status === "pending_approval"
+  ).length;
   const approvedCount = words.filter((w) => w.status === "approved").length;
+  const selectedPreviewCount = previewWords.filter((w) => w.selected).length;
 
   function toggleSelect(id: string) {
     setSelectedIds((prev) =>
@@ -491,12 +738,9 @@ export default function TeacherVocabularyManager({
 
   function selectAllVisible() {
     const visibleIds = filteredWords.map((w) => w.id);
-    const allSelected = visibleIds.every((id) => selectedIds.includes(id));
-    if (allSelected) {
-      setSelectedIds([]);
-    } else {
-      setSelectedIds(visibleIds);
-    }
+    const allSelected =
+      visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
+    setSelectedIds(allSelected ? [] : visibleIds);
   }
 
   return (
@@ -514,55 +758,57 @@ export default function TeacherVocabularyManager({
           ) : (
             <AlertCircle className="w-5 h-5 shrink-0" />
           )}
-          {msg.text}
+          <span>{msg.text}</span>
         </div>
       )}
 
       {/* Top Grid: Units + Word Entry */}
       <div className="grid lg:grid-cols-3 gap-6">
         {/* Units Card */}
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+        <div className="bg-white rounded-3xl p-6 border border-[#DDD7C8] shadow-sm space-y-4">
           <div className="flex items-center gap-2">
             <FolderPlus className="w-5 h-5 text-[#202020]" />
-            <h2 className="font-extrabold text-slate-900">Üniteler / Konular</h2>
+            <h2 className="font-extrabold text-[#202020]">Üniteler / Konular</h2>
           </div>
 
           <form onSubmit={handleCreateUnit} className="flex gap-2">
             <input
               type="text"
-              placeholder="Örn: Unit 1 - Hello!"
+              placeholder="Örn: Unit 5 - Health"
               value={newUnitTitle}
               onChange={(e) => setNewUnitTitle(e.target.value)}
-              className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 focus:border-[#DDD7C8] focus:outline-none text-sm font-semibold"
+              className="flex-1 min-w-0 px-3.5 py-2 rounded-xl border border-[#DDD7C8] focus:border-[#202020] focus:outline-none text-sm font-semibold"
             />
             <button
               type="submit"
               disabled={busy}
-              className="px-4 py-2 rounded-xl bg-[#FFFDF7] hover:bg-[#FFFDF7] text-white font-bold text-sm cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[#202020] hover:bg-black text-[#C5EF54] font-extrabold text-sm cursor-pointer disabled:opacity-50"
             >
               Ekle
             </button>
           </form>
 
-          <div className="space-y-1.5 max-h-52 overflow-y-auto">
+          <div className="space-y-1.5 max-h-60 overflow-y-auto">
             <button
+              type="button"
               onClick={() => setSelectedUnitId("all")}
               className={`w-full text-left px-3 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
                 selectedUnitId === "all"
-                  ? "bg-[#FFFDF7] text-[#202020]"
-                  : "text-slate-600 hover:bg-slate-50"
+                  ? "bg-[#202020] text-[#C5EF54]"
+                  : "text-slate-700 hover:bg-[#F6F3EA]"
               }`}
             >
               Tüm Üniteler ({words.length})
             </button>
             {units.map((u) => (
               <button
+                type="button"
                 key={u.id}
                 onClick={() => setSelectedUnitId(u.id)}
                 className={`w-full text-left px-3 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
                   selectedUnitId === u.id
-                    ? "bg-[#FFFDF7] text-[#202020]"
-                    : "text-slate-600 hover:bg-slate-50"
+                    ? "bg-[#202020] text-[#C5EF54]"
+                    : "text-slate-700 hover:bg-[#F6F3EA]"
                 }`}
               >
                 {u.title} ({words.filter((w) => w.unit_id === u.id).length})
@@ -572,28 +818,52 @@ export default function TeacherVocabularyManager({
         </div>
 
         {/* Word Entry Card */}
-        <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+        <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-[#DDD7C8] shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setAddTab("media")}
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition ${
+                  addTab === "media"
+                    ? "bg-[#FF7139] text-[#202020] shadow-sm"
+                    : "bg-[#F6F3EA] text-[#202020] hover:bg-[#EAE4D3]"
+                }`}
+              >
+                <Camera className="w-4 h-4" />
+                Fotoğraf / PDF Tara (AI)
+              </button>
+              <button
+                type="button"
+                onClick={() => setAddTab("ai-topic")}
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition ${
+                  addTab === "ai-topic"
+                    ? "bg-[#202020] text-[#C5EF54]"
+                    : "bg-[#F6F3EA] text-[#202020] hover:bg-[#EAE4D3]"
+                }`}
+              >
+                <Wand2 className="w-4 h-4" />
+                Konudan AI Üret
+              </button>
               <button
                 type="button"
                 onClick={() => setAddTab("paste")}
-                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition ${
                   addTab === "paste"
-                    ? "bg-[#FFFDF7] text-white"
-                    : "bg-slate-100 text-slate-600"
+                    ? "bg-[#202020] text-white"
+                    : "bg-[#F6F3EA] text-[#202020] hover:bg-[#EAE4D3]"
                 }`}
               >
                 <FileText className="w-4 h-4" />
-                Toplu Metin Yapıştır
+                Toplu Metin
               </button>
               <button
                 type="button"
                 onClick={() => setAddTab("excel")}
-                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition ${
                   addTab === "excel"
-                    ? "bg-[#FFFDF7] text-white"
-                    : "bg-slate-100 text-slate-600"
+                    ? "bg-[#202020] text-white"
+                    : "bg-[#F6F3EA] text-[#202020] hover:bg-[#EAE4D3]"
                 }`}
               >
                 <Upload className="w-4 h-4" />
@@ -601,23 +871,11 @@ export default function TeacherVocabularyManager({
               </button>
               <button
                 type="button"
-                onClick={() => setAddTab("media")}
-                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer ${
-                  addTab === "media"
-                    ? "bg-[#FFFDF7] text-white"
-                    : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                <Camera className="w-4 h-4" />
-                Fotoğraf / PDF
-              </button>
-              <button
-                type="button"
                 onClick={() => setAddTab("single")}
-                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition ${
                   addTab === "single"
-                    ? "bg-[#FFFDF7] text-white"
-                    : "bg-slate-100 text-slate-600"
+                    ? "bg-[#202020] text-white"
+                    : "bg-[#F6F3EA] text-[#202020] hover:bg-[#EAE4D3]"
                 }`}
               >
                 <Plus className="w-4 h-4" />
@@ -628,7 +886,7 @@ export default function TeacherVocabularyManager({
             <select
               value={targetUnitId}
               onChange={(e) => setTargetUnitId(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700"
+              className="px-3 py-2 rounded-xl border border-[#DDD7C8] bg-[#FCFBF7] text-xs font-bold text-[#202020]"
             >
               <option value="">Ünite Seçilmedi</option>
               {units.map((u) => (
@@ -649,6 +907,203 @@ export default function TeacherVocabularyManager({
             Anında Ortak Havuza Yayınla (5A &amp; 5B öğrencileri hemen görsün ve bildirim alsın)
           </label>
 
+          {/* AI PHOTO / PDF SCANNER */}
+          {addTab === "media" && (
+            <div className="space-y-4">
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  if (e.dataTransfer.files?.length) {
+                    addMediaFiles(e.dataTransfer.files);
+                  }
+                }}
+                className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${
+                  isDragging
+                    ? "border-[#FF7139] bg-[#FFF4EE]"
+                    : "border-[#CFC8B6] bg-[#FCFBF7]"
+                }`}
+              >
+                <div className="mx-auto w-12 h-12 rounded-2xl bg-[#FF7139]/15 flex items-center justify-center mb-3">
+                  <ImagePlus className="w-6 h-6 text-[#FF7139]" />
+                </div>
+                <p className="text-sm font-extrabold text-[#202020]">
+                  Kitap sayfası, defter veya tahta fotoğrafını buraya sürükleyin
+                </p>
+                <p className="text-xs text-slate-500 mt-1">
+                  El yazısı desteklenir · Aynı anda <strong>5 adede kadar</strong>{" "}
+                  fotoğraf veya PDF · <strong>Ctrl+V</strong> ile ekran görüntüsü
+                  yapıştırabilirsiniz
+                </p>
+
+                <div className="flex flex-wrap items-center justify-center gap-2.5 mt-4">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => cameraInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#202020] hover:bg-black text-[#C5EF54] text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                  >
+                    <Camera className="w-4 h-4" />
+                    Kamerayla Çek
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => galleryInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-[#202020] text-[#202020] hover:bg-[#F6F3EA] text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                  >
+                    <Upload className="w-4 h-4" />
+                    Dosya / PDF Seç
+                  </button>
+                </div>
+
+                <input
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files?.length) addMediaFiles(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+                <input
+                  ref={galleryInputRef}
+                  type="file"
+                  accept="image/*,.pdf,.txt,.csv"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files?.length) addMediaFiles(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+              </div>
+
+              {mediaFiles.length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-2.5">
+                    {mediaFiles.map((item) => (
+                      <div
+                        key={item.id}
+                        className="relative group w-24 h-24 rounded-xl overflow-hidden border border-[#DDD7C8] bg-[#F6F3EA] flex items-center justify-center"
+                      >
+                        {item.previewUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={item.previewUrl}
+                            alt={item.file.name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="px-2 text-center">
+                            <FileText className="w-6 h-6 text-[#202020] mx-auto mb-1" />
+                            <span className="text-[10px] font-bold text-[#202020] line-clamp-2 break-all">
+                              {item.file.name}
+                            </span>
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => removeMediaFile(item.id)}
+                          className="absolute top-1 right-1 w-6 h-6 rounded-full bg-[#202020]/90 text-white flex items-center justify-center cursor-pointer"
+                          aria-label="Dosyayı kaldır"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <input
+                      type="text"
+                      value={mediaNote}
+                      onChange={(e) => setMediaNote(e.target.value)}
+                      placeholder="Opsiyonel AI talimatı (ör: sadece koyu yazılmış kelimeleri çıkar)"
+                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-[#DDD7C8] focus:border-[#202020] focus:outline-none text-xs font-semibold"
+                    />
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={handleScanMediaWithAi}
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#FF7139] hover:bg-[#eb612a] text-[#202020] font-black text-sm cursor-pointer disabled:opacity-50 shrink-0"
+                    >
+                      {busy ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-4 h-4" />
+                      )}
+                      {busy ? busyLabel || "Taranıyor..." : "AI ile Kelimeleri Çıkar"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* AI TOPIC GENERATOR */}
+          {addTab === "ai-topic" && (
+            <form onSubmit={handleGenerateFromTopic} className="space-y-3">
+              <p className="text-xs text-slate-600 font-medium">
+                Ünite veya konu adını yazın; yapay zeka 5. sınıf MEB seviyesine
+                uygun kelimeleri, Türkçe anlamlarını, fonetik okunuşlarını, örnek
+                cümlelerini ve eğlenceli hafıza ipuçlarını tek tıkla üretsin.
+              </p>
+              <div className="grid sm:grid-cols-4 gap-3">
+                <input
+                  type="text"
+                  required
+                  value={topicQuery}
+                  onChange={(e) => setTopicQuery(e.target.value)}
+                  placeholder="Örn: Health & Body, Daily Routine, Movies..."
+                  className="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-[#DDD7C8] focus:border-[#202020] focus:outline-none text-sm font-semibold"
+                />
+                <select
+                  value={topicCount}
+                  onChange={(e) => setTopicCount(Number(e.target.value))}
+                  className="px-3 py-2.5 rounded-xl border border-[#DDD7C8] bg-[#FCFBF7] text-sm font-bold"
+                >
+                  <option value={8}>8 Kelime</option>
+                  <option value={12}>12 Kelime</option>
+                  <option value={15}>15 Kelime</option>
+                  <option value={20}>20 Kelime</option>
+                </select>
+                <select
+                  value={topicDifficulty}
+                  onChange={(e) =>
+                    setTopicDifficulty(
+                      e.target.value as "easy" | "mixed" | "hard"
+                    )
+                  }
+                  className="px-3 py-2.5 rounded-xl border border-[#DDD7C8] bg-[#FCFBF7] text-sm font-bold"
+                >
+                  <option value="easy">Kolay</option>
+                  <option value="mixed">Karışık</option>
+                  <option value="hard">Orta-Zor</option>
+                </select>
+              </div>
+              <button
+                type="submit"
+                disabled={busy}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#202020] hover:bg-black text-[#C5EF54] font-extrabold text-sm cursor-pointer disabled:opacity-50"
+              >
+                {busy ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Wand2 className="w-4 h-4" />
+                )}
+                {busy ? busyLabel || "Üretiliyor..." : "AI ile Kelime Seti Üret"}
+              </button>
+            </form>
+          )}
+
           {addTab === "paste" && (
             <form onSubmit={handlePasteSubmit} className="space-y-3">
               <p className="text-xs text-slate-500">
@@ -661,14 +1116,14 @@ export default function TeacherVocabularyManager({
                 placeholder={"library - kütüphane\nplayground\nhistory - tarih"}
                 value={pasteText}
                 onChange={(e) => setPasteText(e.target.value)}
-                className="w-full p-3.5 rounded-2xl border border-slate-200 focus:border-[#DDD7C8] focus:outline-none text-sm font-medium"
+                className="w-full p-3.5 rounded-2xl border border-[#DDD7C8] focus:border-[#202020] focus:outline-none text-sm font-medium"
               />
               <button
                 type="submit"
                 disabled={busy}
-                className="px-5 py-2.5 rounded-xl bg-[#FFFDF7] hover:bg-[#FFFDF7] disabled:opacity-50 text-white font-bold text-sm cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-[#202020] hover:bg-black disabled:opacity-50 text-[#C5EF54] font-bold text-sm cursor-pointer"
               >
-                Onay Kuyruğuna Ekle
+                Kelimeleri Ekle
               </button>
             </form>
           )}
@@ -684,31 +1139,8 @@ export default function TeacherVocabularyManager({
                 type="file"
                 accept=".xlsx,.xls,.csv"
                 onChange={handleExcelUpload}
-                className="block w-full text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-bold file:bg-[#FFFDF7] file:text-[#202020] hover:file:bg-[#FFFDF7] cursor-pointer"
+                className="block w-full text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-bold file:bg-[#F6F3EA] file:text-[#202020] hover:file:bg-[#EAE4D3] cursor-pointer"
               />
-            </div>
-          )}
-
-          {addTab === "media" && (
-            <div className="space-y-3 py-2">
-              <p className="text-xs text-slate-500">
-                Kitap sayfası fotoğrafı (<strong>JPG, PNG, WEBP</strong>),{" "}
-                <strong>PDF</strong> veya <strong>TXT</strong> kelime listesi
-                yükleyin; sistem kelimeleri ve anlamlarını otomatik okuyup
-                eklesin.
-              </p>
-              <input
-                type="file"
-                accept="image/*,.pdf,.txt,.csv"
-                disabled={busy}
-                onChange={handleMediaUpload}
-                className="block w-full text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-bold file:bg-[#FFFDF7] file:text-[#202020] hover:file:bg-[#FFFDF7] cursor-pointer disabled:opacity-50"
-              />
-              {busy && (
-                <p className="text-xs font-bold text-[#202020]">
-                  Dosya okunuyor ve kelimeler çıkarılıyor, lütfen bekleyin...
-                </p>
-              )}
             </div>
           )}
 
@@ -720,28 +1152,28 @@ export default function TeacherVocabularyManager({
                 placeholder="İngilizce (ör. library)"
                 value={singleEnglish}
                 onChange={(e) => setSingleEnglish(e.target.value)}
-                className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold"
+                className="px-3.5 py-2.5 rounded-xl border border-[#DDD7C8] text-sm font-semibold"
               />
               <input
                 type="text"
                 placeholder="Türkçe (boşsa AI doldurur)"
                 value={singleTurkish}
                 onChange={(e) => setSingleTurkish(e.target.value)}
-                className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold"
+                className="px-3.5 py-2.5 rounded-xl border border-[#DDD7C8] text-sm font-semibold"
               />
               <input
                 type="text"
                 placeholder="Fonetik (ör. /ˈlaɪ.brer.i/)"
                 value={singlePhonetic}
                 onChange={(e) => setSinglePhonetic(e.target.value)}
-                className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold"
+                className="px-3.5 py-2.5 rounded-xl border border-[#DDD7C8] text-sm font-semibold"
               />
               <input
                 type="text"
                 placeholder="Örnek cümle"
                 value={singleExample}
                 onChange={(e) => setSingleExample(e.target.value)}
-                className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold"
+                className="px-3.5 py-2.5 rounded-xl border border-[#DDD7C8] text-sm font-semibold"
               />
               <div className="sm:col-span-2">
                 <button
@@ -757,21 +1189,199 @@ export default function TeacherVocabularyManager({
         </div>
       </div>
 
+      {/* EDITABLE AI PREVIEW TABLE */}
+      {previewWords.length > 0 && (
+        <div className="bg-[#FCFBF7] rounded-3xl border-2 border-[#202020] shadow-[6px_6px_0_rgba(32,32,32,0.12)] overflow-hidden">
+          <div className="px-6 py-4 bg-[#202020] text-white flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-black text-base flex items-center gap-2 text-[#C5EF54]">
+                <Sparkles className="w-5 h-5" />
+                AI Önizleme &amp; Düzenleme ({selectedPreviewCount}/
+                {previewWords.length} seçili)
+              </h3>
+              <p className="text-xs text-white/75 mt-0.5">
+                {previewSourceLabel} · Kaydetmeden önce istediğiniz kelimeyi
+                düzenleyebilir veya çıkarabilirsiniz.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setPreviewWords([])}
+                className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer"
+              >
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                disabled={busy || selectedPreviewCount === 0}
+                onClick={handleSavePreviewWords}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C5EF54] hover:bg-[#b5df44] text-[#202020] text-xs font-black cursor-pointer disabled:opacity-50"
+              >
+                <Check className="w-4 h-4" />
+                {publishImmediately
+                  ? `Seçilen ${selectedPreviewCount} Kelimeyi Yayınla`
+                  : `Seçilen ${selectedPreviewCount} Kelimeyi Kuyruğa Ekle`}
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto max-h-[420px]">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-[#EFECE3] text-[#202020] font-extrabold uppercase sticky top-0">
+                <tr>
+                  <th className="px-4 py-2.5 w-10">
+                    <input
+                      type="checkbox"
+                      checked={
+                        previewWords.length > 0 &&
+                        previewWords.every((w) => w.selected)
+                      }
+                      onChange={(e) => {
+                        const val = e.target.checked;
+                        setPreviewWords((prev) =>
+                          prev.map((item) => ({ ...item, selected: val }))
+                        );
+                      }}
+                    />
+                  </th>
+                  <th className="px-3 py-2.5">İngilizce</th>
+                  <th className="px-3 py-2.5">Türkçe</th>
+                  <th className="px-3 py-2.5">Örnek Cümle</th>
+                  <th className="px-3 py-2.5">Hafıza İpucu</th>
+                  <th className="px-3 py-2.5 w-12"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E5E0D3] bg-white">
+                {previewWords.map((row) => {
+                  const isDup = existingWordSet.has(
+                    row.english.trim().toLowerCase()
+                  );
+                  return (
+                    <tr
+                      key={row.uid}
+                      className={row.selected ? "" : "opacity-50 bg-slate-50"}
+                    >
+                      <td className="px-4 py-2">
+                        <input
+                          type="checkbox"
+                          checked={row.selected}
+                          onChange={(e) =>
+                            setPreviewWords((prev) =>
+                              prev.map((item) =>
+                                item.uid === row.uid
+                                  ? { ...item, selected: e.target.checked }
+                                  : item
+                              )
+                            )
+                          }
+                        />
+                      </td>
+                      <td className="px-3 py-2 min-w-[140px]">
+                        <input
+                          value={row.english}
+                          onChange={(e) =>
+                            setPreviewWords((prev) =>
+                              prev.map((item) =>
+                                item.uid === row.uid
+                                  ? { ...item, english: e.target.value }
+                                  : item
+                              )
+                            )
+                          }
+                          className="w-full px-2 py-1.5 rounded-lg border border-[#DDD7C8] font-bold text-[#202020]"
+                        />
+                        {isDup && (
+                          <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
+                            Havuzda var
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 min-w-[140px]">
+                        <input
+                          value={row.turkish}
+                          onChange={(e) =>
+                            setPreviewWords((prev) =>
+                              prev.map((item) =>
+                                item.uid === row.uid
+                                  ? { ...item, turkish: e.target.value }
+                                  : item
+                              )
+                            )
+                          }
+                          className="w-full px-2 py-1.5 rounded-lg border border-[#DDD7C8] font-semibold"
+                        />
+                      </td>
+                      <td className="px-3 py-2 min-w-[200px]">
+                        <input
+                          value={row.example_sentence}
+                          onChange={(e) =>
+                            setPreviewWords((prev) =>
+                              prev.map((item) =>
+                                item.uid === row.uid
+                                  ? { ...item, example_sentence: e.target.value }
+                                  : item
+                              )
+                            )
+                          }
+                          className="w-full px-2 py-1.5 rounded-lg border border-[#DDD7C8]"
+                        />
+                      </td>
+                      <td className="px-3 py-2 min-w-[180px]">
+                        <input
+                          value={row.memory_tip}
+                          onChange={(e) =>
+                            setPreviewWords((prev) =>
+                              prev.map((item) =>
+                                item.uid === row.uid
+                                  ? { ...item, memory_tip: e.target.value }
+                                  : item
+                              )
+                            )
+                          }
+                          className="w-full px-2 py-1.5 rounded-lg border border-[#DDD7C8]"
+                        />
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewWords((prev) =>
+                              prev.filter((item) => item.uid !== row.uid)
+                            )
+                          }
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          title="Önizlemeden çıkar"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Vocabulary Table & AI / Approval Bar */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white rounded-3xl border border-[#DDD7C8] shadow-sm overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#EAE5D8] flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <button
+              type="button"
               onClick={() => setStatusFilter("all")}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
                 statusFilter === "all"
-                  ? "bg-slate-900 text-white"
-                  : "bg-slate-100 text-slate-600"
+                  ? "bg-[#202020] text-white"
+                  : "bg-[#F6F3EA] text-slate-700"
               }`}
             >
               Tümü ({words.length})
             </button>
             <button
+              type="button"
               onClick={() => setStatusFilter("pending_approval")}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
                 statusFilter === "pending_approval"
@@ -782,6 +1392,7 @@ export default function TeacherVocabularyManager({
               Onay Bekleyenler ({pendingCount})
             </button>
             <button
+              type="button"
               onClick={() => setStatusFilter("approved")}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
                 statusFilter === "approved"
@@ -794,11 +1405,22 @@ export default function TeacherVocabularyManager({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {incompleteWordIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => handleAiEnrich(incompleteWordIds)}
+                disabled={busy}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FF7139] hover:bg-[#eb612a] disabled:opacity-40 text-[#202020] text-xs font-black cursor-pointer"
+              >
+                <Wand2 className="w-4 h-4" />
+                Eksikleri AI ile Doldur ({Math.min(incompleteWordIds.length, 20)})
+              </button>
+            )}
             <button
               type="button"
-              onClick={handleAiEnrich}
+              onClick={() => handleAiEnrich()}
               disabled={busy || selectedIds.length === 0}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FFFDF7] hover:bg-[#FFFDF7] disabled:opacity-40 text-white text-xs font-extrabold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#202020] hover:bg-black disabled:opacity-40 text-[#C5EF54] text-xs font-extrabold cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
               AI ile Zenginleştir ({Math.min(selectedIds.length, 20)})
@@ -817,7 +1439,7 @@ export default function TeacherVocabularyManager({
 
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 text-slate-600 font-bold text-xs uppercase">
+            <thead className="bg-[#FCFBF7] text-slate-600 font-bold text-xs uppercase">
               <tr>
                 <th className="px-4 py-3 w-10">
                   <input
@@ -848,7 +1470,7 @@ export default function TeacherVocabularyManager({
                 </tr>
               ) : (
                 filteredWords.map((w) => (
-                  <tr key={w.id} className="hover:bg-slate-50/70 align-top">
+                  <tr key={w.id} className="hover:bg-[#FCFBF7] align-top">
                     <td className="px-4 py-3">
                       <input
                         type="checkbox"
@@ -862,12 +1484,12 @@ export default function TeacherVocabularyManager({
                           type="button"
                           onClick={() => speakWord(w.english, w.audio_url)}
                           title="Telaffuzu dinle"
-                          className="p-1.5 rounded-lg bg-[#FFFDF7] text-[#202020] hover:bg-[#FFFDF7] cursor-pointer"
+                          className="p-1.5 rounded-lg bg-[#F6F3EA] text-[#202020] hover:bg-[#EAE4D3] cursor-pointer"
                         >
                           <Volume2 className="w-4 h-4" />
                         </button>
                         <div>
-                          <div className="font-extrabold text-slate-900">
+                          <div className="font-extrabold text-[#202020]">
                             {w.english}
                           </div>
                           {w.phonetic && (
@@ -895,7 +1517,7 @@ export default function TeacherVocabularyManager({
                         </div>
                       )}
                       {w.memory_tip && (
-                        <div className="text-[#202020] bg-[#FFFDF7] rounded-lg px-2 py-1">
+                        <div className="text-[#202020] bg-[#F6F3EA] rounded-lg px-2 py-1">
                           💡 {w.memory_tip}
                         </div>
                       )}

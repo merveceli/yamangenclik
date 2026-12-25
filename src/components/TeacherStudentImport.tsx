@@ -3,7 +3,15 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import * as XLSX from "xlsx";
-import { Upload, UserPlus, CheckCircle2, AlertCircle } from "lucide-react";
+import {
+  Upload,
+  UserPlus,
+  CheckCircle2,
+  AlertCircle,
+  Camera,
+  Sparkles,
+  Loader2,
+} from "lucide-react";
 
 interface ClassItem {
   id: string;
@@ -82,6 +90,7 @@ export default function TeacherStudentImport({
     text: string;
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [aiScanning, setAiScanning] = useState(false);
 
   const selectedClass = classes.find((c) => c.id === selectedClassId);
   const selectedInfo = inferClassAndGender(selectedClass?.name);
@@ -222,6 +231,73 @@ export default function TeacherStudentImport({
     reader.readAsArrayBuffer(file);
   }
 
+  async function handleAiRosterUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setStatusMsg(null);
+    setAiScanning(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("defaultClass", selectedInfo.className);
+      formData.append("defaultGender", selectedInfo.gender);
+
+      const res = await fetch("/api/teacher/students/ai-extract", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatusMsg({
+          type: "err",
+          text: data.error ?? "Liste fotoğrafı okunamadı.",
+        });
+        return;
+      }
+
+      const rows = Array.isArray(data.students) ? data.students : [];
+      if (rows.length === 0) {
+        setStatusMsg({
+          type: "err",
+          text: "Görselde öğrenci listesi bulunamadı. Daha net bir fotoğraf deneyin.",
+        });
+        return;
+      }
+
+      setPreviewRows(
+        rows.map((r: ParsedStudent) => {
+          const info = inferClassAndGender(
+            r.className || selectedInfo.className,
+            r.gender || selectedInfo.gender
+          );
+          return {
+            schoolNumber: String(r.schoolNumber ?? "").trim(),
+            firstName: String(r.firstName ?? "")
+              .trim()
+              .toLocaleUpperCase("tr-TR"),
+            lastName: String(r.lastName ?? "")
+              .trim()
+              .toLocaleUpperCase("tr-TR"),
+            className: info.className,
+            gender: info.gender,
+          };
+        })
+      );
+      setStatusMsg({
+        type: "ok",
+        text: `${rows.length} öğrenci fotoğraftan AI ile okundu! Önizlemeyi kontrol edip kaydedebilirsiniz.`,
+      });
+    } catch {
+      setStatusMsg({
+        type: "err",
+        text: "Fotoğraf işlenirken bağlantı hatası oluştu.",
+      });
+    } finally {
+      setAiScanning(false);
+      e.target.value = "";
+    }
+  }
+
   async function handleBulkImport() {
     if (previewRows.length === 0) return;
     setBusy(true);
@@ -339,6 +415,34 @@ export default function TeacherStudentImport({
             onChange={handleFileChange}
             className="block w-full text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-bold file:bg-[#F6F3EA] file:text-[#202020] hover:file:bg-[#ECE7DA] cursor-pointer"
           />
+
+          <div className="rounded-2xl border-2 border-dashed border-[#FF7139]/60 bg-[#FFF7F3] p-3.5 space-y-2">
+            <div className="flex items-center gap-2 text-xs font-black text-[#202020]">
+              <Sparkles className="w-4 h-4 text-[#FF7139]" />
+              Fotoğraf / Yoklama Listesinden AI ile Oku
+            </div>
+            <p className="text-[11px] text-slate-600">
+              Excel dosyanız yoksa e-Okul çıktısı veya el yazısı yoklama
+              listesinin fotoğrafını çekip yükleyin.
+            </p>
+            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#202020] hover:bg-black text-[#C5EF54] text-xs font-extrabold cursor-pointer">
+              {aiScanning ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Camera className="w-4 h-4" />
+              )}
+              {aiScanning
+                ? "Liste AI ile Okunuyor..."
+                : "Fotoğraf / PDF Yükle"}
+              <input
+                type="file"
+                accept="image/*,.pdf"
+                disabled={aiScanning || busy}
+                onChange={handleAiRosterUpload}
+                className="hidden"
+              />
+            </label>
+          </div>
 
           {previewRows.length > 0 && (
             <div className="space-y-3">

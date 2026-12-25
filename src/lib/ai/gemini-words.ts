@@ -1,3 +1,10 @@
+import {
+  DEFAULT_GEMINI_MODEL,
+  getGeminiClient,
+  parseJsonResponse,
+  withGeminiRetry,
+} from "@/lib/ai/genai";
+
 export interface EnrichWordInput {
   english: string;
   turkish?: string | null;
@@ -13,68 +20,100 @@ export interface EnrichedWordOutput {
   difficulty: 1 | 2 | 3;
 }
 
+export const WORD_LIST_JSON_SCHEMA = {
+  type: "array",
+  items: {
+    type: "object",
+    properties: {
+      english: { type: "string" },
+      turkish: { type: "string" },
+      phonetic: { type: "string" },
+      example_sentence: { type: "string" },
+      example_sentence_tr: { type: "string" },
+      memory_tip: { type: "string" },
+      difficulty: { type: "integer" },
+    },
+    required: [
+      "english",
+      "turkish",
+      "phonetic",
+      "example_sentence",
+      "example_sentence_tr",
+      "memory_tip",
+      "difficulty",
+    ],
+  },
+} as const;
+
+export function normalizeEnrichedWords(
+  items: unknown
+): EnrichedWordOutput[] {
+  const list = Array.isArray(items) ? items : [];
+  const seen = new Set<string>();
+  const out: EnrichedWordOutput[] = [];
+
+  for (const raw of list) {
+    const item = (raw ?? {}) as Partial<EnrichedWordOutput>;
+    const english = String(item.english ?? "").trim();
+    if (!english) continue;
+
+    const key = english.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const diff = Number(item.difficulty);
+    out.push({
+      english,
+      turkish: String(item.turkish ?? "").trim(),
+      phonetic: String(item.phonetic ?? "").trim(),
+      example_sentence: String(item.example_sentence ?? "").trim(),
+      example_sentence_tr: String(item.example_sentence_tr ?? "").trim(),
+      memory_tip: String(item.memory_tip ?? "").trim(),
+      difficulty: diff === 2 || diff === 3 ? diff : 1,
+    });
+  }
+
+  return out;
+}
+
 export async function enrichWordsWithGemini(
   words: EnrichWordInput[]
 ): Promise<EnrichedWordOutput[]> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error(
-      "GEMINI_API_KEY tanımlı değil. Lütfen .env.local dosyasına ekleyin."
-    );
-  }
-
   if (words.length === 0) return [];
 
-  const prompt = `Sen 5. sınıf (10-11 yaş) Türk öğrencilere İngilizce öğreten uzman bir öğretmensin.
-Aşağıdaki İngilizce kelimeler için JSON dizisi döndür.
-Her eleman şu alanlara sahip olmalı:
-- "english": İngilizce kelime (küçük harf, düzeltilmiş yazım)
-- "turkish": En yaygın ve 5. sınıf seviyesine uygun Türkçe anlamı (eğer kullanıcı zaten Türkçe verdiyse onu koru veya iyileştir)
-- "phonetic": Fonetik okunuş (ör. /ˈæp.əl/)
-- "example_sentence": 5. sınıf seviyesinde kısa, doğal bir İngilizce örnek cümle
+  const ai = getGeminiClient();
+  const prompt = `Aşağıdaki İngilizce kelimeleri 5. sınıf (10-11 yaş) Türk öğrenciler için zenginleştir.
+Her kelime için:
+- "english": İngilizce kelime (düzeltilmiş yazım, küçük harf; özel isim veya kalıp ise doğal hali)
+- "turkish": 5. sınıf seviyesine uygun en yaygın Türkçe anlamı (öğretmen zaten anlam verdiyse onu koru veya iyileştir)
+- "phonetic": Kolay okunan fonetik veya Türkçe okunuş ipucu (ör. /ˈlaɪ.brer.i/)
+- "example_sentence": Kısa ve doğal bir İngilizce örnek cümle
 - "example_sentence_tr": Örnek cümlenin Türkçe çevirisi
-- "memory_tip": Öğrencinin kelimeyi kolay hatırlaması için kısa, eğlenceli bir Türkçe hafıza tekniği / ipucu
+- "memory_tip": Öğrencinin kolay hatırlaması için eğlenceli Türkçe hafıza ipucu
 - "difficulty": 1 (kolay), 2 (orta) veya 3 (zor)
 
 Kelimeler:
 ${JSON.stringify(words)}`;
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          temperature: 0.4,
-        },
-      }),
-    }
+  const interaction = await withGeminiRetry(() =>
+    ai.interactions.create({
+      model: DEFAULT_GEMINI_MODEL,
+      input: prompt,
+      system_instruction:
+        "Sen Türkiye'deki 5. sınıf öğrencilerine İngilizce öğreten deneyimli bir öğretmensin. Sadece istenen JSON dizisini üret.",
+      generation_config: { thinking_level: "low" },
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: WORD_LIST_JSON_SCHEMA,
+      },
+      store: false,
+    })
   );
 
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Gemini API hatası (${res.status}): ${errText.slice(0, 200)}`);
-  }
-
-  const data = await res.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) {
-    throw new Error("Gemini API boş yanıt döndürdü.");
-  }
-
-  const parsed = JSON.parse(rawText) as EnrichedWordOutput[];
-  return parsed.map((item) => ({
-    english: String(item.english ?? "").trim(),
-    turkish: String(item.turkish ?? "").trim(),
-    phonetic: String(item.phonetic ?? "").trim(),
-    example_sentence: String(item.example_sentence ?? "").trim(),
-    example_sentence_tr: String(item.example_sentence_tr ?? "").trim(),
-    memory_tip: String(item.memory_tip ?? "").trim(),
-    difficulty: item.difficulty === 2 || item.difficulty === 3 ? item.difficulty : 1,
-  }));
+  const parsed = parseJsonResponse<EnrichedWordOutput[]>(
+    interaction.output_text,
+    []
+  );
+  return normalizeEnrichedWords(parsed);
 }

@@ -1,13 +1,30 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
+import {
+  DEFAULT_GEMINI_MODEL,
+  formatGeminiError,
+  getGeminiClient,
+  parseJsonResponse,
+  withGeminiRetry,
+} from "@/lib/ai/genai";
+import {
+  WORD_LIST_JSON_SCHEMA,
+  normalizeEnrichedWords,
+  type EnrichedWordOutput,
+} from "@/lib/ai/gemini-words";
 
 export interface ExtractedWord {
   english: string;
   turkish: string;
   phonetic?: string;
   example_sentence?: string;
+  example_sentence_tr?: string;
   memory_tip?: string;
+  difficulty?: 1 | 2 | 3;
 }
+
+const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_FILES = 5;
 
 function parsePlainTextLines(text: string): ExtractedWord[] {
   return text
@@ -24,9 +41,35 @@ function parsePlainTextLines(text: string): ExtractedWord[] {
     .filter((item) => item.english.length > 0);
 }
 
+function getAllowedMime(file: File): { kind: "text" | "image" | "document"; mime: string } | null {
+  const mime = (file.type || "").toLowerCase();
+  const name = file.name.toLowerCase();
+
+  if (mime.startsWith("text/") || name.endsWith(".txt") || name.endsWith(".csv")) {
+    return { kind: "text", mime: "text/plain" };
+  }
+  if (mime === "application/pdf" || name.endsWith(".pdf")) {
+    return { kind: "document", mime: "application/pdf" };
+  }
+  if (
+    mime.startsWith("image/") ||
+    /\.(jpg|jpeg|png|webp|heic|heif)$/i.test(name)
+  ) {
+    const resolved = mime.startsWith("image/")
+      ? mime
+      : name.endsWith(".png")
+        ? "image/png"
+        : name.endsWith(".webp")
+          ? "image/webp"
+          : "image/jpeg";
+    return { kind: "image", mime: resolved };
+  }
+  return null;
+}
+
 export async function POST(request: NextRequest) {
   const teacher = await getTeacherSession();
-  if (!teacher && process.env.NODE_ENV === "production") {
+  if (!teacher) {
     return NextResponse.json({ error: "Yetkisiz erişim." }, { status: 401 });
   }
 
@@ -40,158 +83,141 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const file = formData.get("file");
-  if (!(file instanceof File)) {
+  const collected: File[] = [];
+  for (const entry of formData.getAll("files")) {
+    if (entry instanceof File && entry.size > 0) collected.push(entry);
+  }
+  const singleFile = formData.get("file");
+  if (singleFile instanceof File && singleFile.size > 0) {
+    collected.push(singleFile);
+  }
+
+  if (collected.length === 0) {
     return NextResponse.json(
-      { error: "Lütfen bir fotoğraf, PDF veya metin dosyası seçin." },
+      { error: "Lütfen en az bir fotoğraf, PDF veya metin dosyası seçin." },
       { status: 400 }
     );
   }
 
-  const MAX_BYTES = 10 * 1024 * 1024;
-  if (file.size > MAX_BYTES) {
-    return NextResponse.json(
-      { error: "Dosya boyutu en fazla 10 MB olabilir." },
-      { status: 400 }
-    );
+  const files = collected.slice(0, MAX_FILES);
+  const customNote = String(formData.get("note") ?? "").trim().slice(0, 400);
+
+  for (const file of files) {
+    if (file.size > MAX_BYTES) {
+      return NextResponse.json(
+        { error: `"${file.name}" 10 MB sınırını aşıyor.` },
+        { status: 400 }
+      );
+    }
+    if (!getAllowedMime(file)) {
+      return NextResponse.json(
+        {
+          error: `"${file.name}" desteklenmiyor. Fotoğraf (JPG, PNG, WEBP), PDF veya TXT/CSV yükleyin.`,
+        },
+        { status: 400 }
+      );
+    }
   }
 
-  const mimeType = file.type || "application/octet-stream";
-  const fileName = file.name.toLowerCase();
-
-  // Plain text / CSV files can be parsed directly without Gemini
-  if (
-    mimeType.startsWith("text/") ||
-    fileName.endsWith(".txt") ||
-    fileName.endsWith(".csv")
-  ) {
-    const text = await file.text();
-    const words = parsePlainTextLines(text);
-    return NextResponse.json({ words });
-  }
-
-  // Image or PDF -> Gemini 2.5 Flash multimodal extraction
-  const isImage = mimeType.startsWith("image/");
-  const isPdf = mimeType === "application/pdf" || fileName.endsWith(".pdf");
-
-  if (!isImage && !isPdf) {
-    return NextResponse.json(
-      {
-        error:
-          "Desteklenen formatlar: Fotoğraf (JPG, PNG, WEBP), PDF veya TXT/CSV.",
-      },
-      { status: 400 }
-    );
-  }
-
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return NextResponse.json(
-      {
-        error:
-          "Fotoğraf veya PDF okumak için .env.local dosyasında GEMINI_API_KEY tanımlı olmalıdır.",
-      },
-      { status: 400 }
-    );
-  }
-
-  const arrayBuffer = await file.arrayBuffer();
-  const base64Data = Buffer.from(arrayBuffer).toString("base64");
-  const resolvedMime = isPdf ? "application/pdf" : mimeType;
-
-  const prompt = `Sen 5. sınıf İngilizce öğretmenine yardımcı olan bir asistansın.
-Bu görsel veya PDF belgesindeki tüm İngilizce kelimeleri/kalıpları ve varsa Türkçe anlamlarını oku.
-Sadece geçerli bir JSON dizisi döndür. Her eleman şu alanlara sahip olsun:
-- "english": İngilizce kelime veya kalıp (küçük harf)
-- "turkish": Türkçe anlamı (belgede yoksa 5. sınıf seviyesine uygun Türkçe karşılığını yaz)
-- "phonetic": Türkçe okunuşu (ör. "lay-brı-ri")
-- "example_sentence": Kısa bir 5. sınıf İngilizce örnek cümle
-- "memory_tip": Kısa bir Türkçe hatırlatma ipucu`;
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 25000);
-
-  let res: Response;
-  try {
-    res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-        apiKey
-      )}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                {
-                  inlineData: {
-                    mimeType: resolvedMime,
-                    data: base64Data,
-                  },
-                },
-              ],
-            },
-          ],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.2,
-          },
-        }),
+  // Fast path: only plain text/CSV files
+  const allText = files.every((f) => getAllowedMime(f)?.kind === "text");
+  if (allText) {
+    const words: ExtractedWord[] = [];
+    const seen = new Set<string>();
+    for (const f of files) {
+      const text = await f.text();
+      for (const row of parsePlainTextLines(text)) {
+        const key = row.english.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          words.push(row);
+        }
       }
-    );
-  } catch (err) {
-    const isTimeout = err instanceof Error && err.name === "AbortError";
-    return NextResponse.json(
-      {
-        error: isTimeout
-          ? "AI dosya okuma zaman aşımına uğradı (25 sn). Daha küçük veya net bir dosya deneyin."
-          : "AI servisine ulaşılamadı. Bağlantınızı ve GEMINI_API_KEY ayarını kontrol edin.",
-      },
-      { status: isTimeout ? 504 : 502 }
-    );
-  } finally {
-    clearTimeout(timeout);
+    }
+    return NextResponse.json({ words, fileCount: files.length });
   }
 
-  if (!res.ok) {
-    const errText = await res.text();
-    return NextResponse.json(
-      {
-        error: `AI dosya okuma hatası (${res.status}): ${errText.slice(0, 180)}`,
-      },
-      { status: 500 }
-    );
-  }
-
-  const data = await res.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) {
-    return NextResponse.json(
-      { error: "Dosyadan kelime çıkarılamadı." },
-      { status: 422 }
-    );
-  }
-
+  // Multimodal AI path (supports multiple textbook photos / PDF pages at once)
   try {
-    const parsed = JSON.parse(rawText) as ExtractedWord[];
-    const cleaned = parsed
-      .map((item) => ({
-        english: String(item.english ?? "").trim(),
-        turkish: String(item.turkish ?? "").trim(),
-        phonetic: String(item.phonetic ?? "").trim(),
-        example_sentence: String(item.example_sentence ?? "").trim(),
-        memory_tip: String(item.memory_tip ?? "").trim(),
-      }))
-      .filter((item) => item.english.length > 0);
+    const ai = getGeminiClient();
+    const contentBlocks: Array<
+      | { type: "text"; text: string }
+      | { type: "image"; mime_type: string; data: string }
+      | { type: "document"; mime_type: string; data: string }
+    > = [];
 
-    return NextResponse.json({ words: cleaned });
-  } catch {
+    for (const file of files) {
+      const info = getAllowedMime(file)!;
+      if (info.kind === "text") {
+        const text = await file.text();
+        contentBlocks.push({
+          type: "text",
+          text: `Ek metin dosyası (${file.name}):\n${text.slice(0, 12000)}`,
+        });
+      } else {
+        const buf = await file.arrayBuffer();
+        const base64Data = Buffer.from(buf).toString("base64");
+        if (info.kind === "document") {
+          contentBlocks.push({
+            type: "document",
+            mime_type: info.mime,
+            data: base64Data,
+          });
+        } else {
+          contentBlocks.push({
+            type: "image",
+            mime_type: info.mime,
+            data: base64Data,
+          });
+        }
+      }
+    }
+
+    contentBlocks.push({
+      type: "text",
+      text: `Verilen görsel/PDF/metin içeriklerindeki TÜM önemli İngilizce kelimeleri ve ifadeleri (el yazısı, defter, ders kitabı veya tahta fotoğrafı dahil) dikkatlice oku.
+Tekrarlanan kelimeleri birleştir. 5. sınıf (10-11 yaş) öğrencileri için her kelimeye şu alanları üret:
+- "english": İngilizce kelime veya kısa kalıp (doğru yazımlı)
+- "turkish": En uygun Türkçe anlamı (belgede varsa onu temel al)
+- "phonetic": Okunuş ipucu (ör. /ˈlaɪ.brer.i/)
+- "example_sentence": Kısa ve doğal İngilizce örnek cümle
+- "example_sentence_tr": Örnek cümlenin Türkçe çevirisi
+- "memory_tip": Akılda kalıcı kısa Türkçe hafıza ipucu
+- "difficulty": 1 (kolay), 2 (orta), 3 (zor)
+${customNote ? `\nÖğretmenin ek notu: ${customNote}` : ""}`,
+    });
+
+    const interaction = await withGeminiRetry(() =>
+      ai.interactions.create({
+        model: DEFAULT_GEMINI_MODEL,
+        input: contentBlocks,
+        system_instruction:
+          "Sen Türkiye'deki 5. sınıf İngilizce öğretmeninin OCR ve müfredat asistanısın. Görsel ve PDF'lerden eksiksiz kelime çıkarır, yalnızca istenen JSON dizisini döndürürsün.",
+        generation_config: { thinking_level: "low" },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: WORD_LIST_JSON_SCHEMA,
+        },
+        store: false,
+      })
+    );
+
+    const parsed = parseJsonResponse<EnrichedWordOutput[]>(
+      interaction.output_text,
+      []
+    );
+    const cleaned = normalizeEnrichedWords(parsed);
+
+    return NextResponse.json({
+      words: cleaned,
+      fileCount: files.length,
+    });
+  } catch (err) {
+    const formatted = formatGeminiError(err);
     return NextResponse.json(
-      { error: "AI yanıtı ayrıştırılamadı." },
-      { status: 500 }
+      { error: formatted.message },
+      { status: formatted.status }
     );
   }
 }

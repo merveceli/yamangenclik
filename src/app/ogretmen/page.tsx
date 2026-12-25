@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Users, BookText, Radio, ClipboardCheck, ArrowRight, Layers } from "lucide-react";
+import { Users, BookText, Radio, ClipboardCheck, ArrowRight, Layers, Sparkles, Camera } from "lucide-react";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { deriveClassInfo } from "@/lib/auth/student-credentials";
@@ -88,6 +88,40 @@ export default async function TeacherDashboardPage() {
       </header>
 
       <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
+        {/* AI Teacher Studio Quick Launch Banner */}
+        <section className="rounded-[20px] bg-[#202020] text-[#F6F3EA] p-6 border-2 border-[#202020] shadow-[6px_6px_0_rgba(255,113,57,0.35)] flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[#C5EF54]">
+              <Sparkles className="w-4 h-4" />
+              Yeni Yapay Zeka Araçları
+            </div>
+            <h2 className="text-xl font-black text-white">
+              Fotoğraftan kelime, sınav ve hikaye üretin — tek tek yazmayın!
+            </h2>
+            <p className="text-xs text-white/75 font-medium max-w-2xl">
+              Ders kitabı veya defter fotoğrafı yükleyin, yoklama listesinden
+              öğrenci aktarın, yazdırılabilir A4 çalışma kağıdı ve sınıf analiz
+              raporu oluşturun.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2.5 shrink-0">
+            <Link
+              href="/ogretmen/kelimeler"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF7139] hover:bg-[#eb612a] text-[#202020] text-xs font-black transition"
+            >
+              <Camera className="w-4 h-4" />
+              Fotoğraftan Kelime Tara
+            </Link>
+            <Link
+              href="/ogretmen/yapay-zeka"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#C5EF54] hover:bg-[#b5df44] text-[#202020] text-xs font-black transition"
+            >
+              <Sparkles className="w-4 h-4" />
+              AI Stüdyosunu Aç
+            </Link>
+          </div>
+        </section>
+
         {/* Class Summary & Student Session Logs (Vanilla CSS) */}
         <TeacherSessionsPanel
           sessions={sessions}
@@ -125,7 +159,20 @@ export default async function TeacherDashboardPage() {
         </section>
 
         {/* Modules Navigation */}
-        <section className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <section className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <Link
+            href="/ogretmen/yapay-zeka"
+            className="bg-[#202020] rounded-[18px] p-6 border-2 border-[#202020] hover:border-[#FF7139] shadow-[var(--shadow-card)] transition group"
+          >
+            <Sparkles className="w-8 h-8 text-[#C5EF54] mb-3" />
+            <h2 className="font-extrabold text-white group-hover:text-[#C5EF54]">
+              Yapay Zeka Stüdyosu
+            </h2>
+            <p className="text-xs text-white/75 mt-1">
+              Fotoğraftan A4 sınav/çalışma kağıdı, hikaye/diyalog üretici ve
+              akıllı sınıf analizi.
+            </p>
+          </Link>
           <Link
             href="/ogretmen/siniflar"
             className="bg-white rounded-[18px] p-6 border border-[#C9D0F0] hover:border-[#7B61FF] shadow-[var(--shadow-card)] transition group"

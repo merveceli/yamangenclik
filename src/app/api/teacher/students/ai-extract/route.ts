@@ -1,0 +1,152 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { getTeacherSession } from "@/lib/auth/teacher-session";
+import {
+  DEFAULT_GEMINI_MODEL,
+  formatGeminiError,
+  getGeminiClient,
+  parseJsonResponse,
+  withGeminiRetry,
+} from "@/lib/ai/genai";
+
+export interface ExtractedStudentRow {
+  schoolNumber: string;
+  firstName: string;
+  lastName: string;
+  className: string;
+  gender: string;
+}
+
+const STUDENT_LIST_SCHEMA = {
+  type: "array",
+  items: {
+    type: "object",
+    properties: {
+      schoolNumber: { type: "string" },
+      firstName: { type: "string" },
+      lastName: { type: "string" },
+      className: { type: "string" },
+      gender: { type: "string" },
+    },
+    required: ["schoolNumber", "firstName", "lastName", "className", "gender"],
+  },
+} as const;
+
+const MAX_BYTES = 10 * 1024 * 1024;
+
+export async function POST(request: NextRequest) {
+  const teacher = await getTeacherSession();
+  if (!teacher) {
+    return NextResponse.json({ error: "Yetkisiz erişim." }, { status: 401 });
+  }
+
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return NextResponse.json(
+      { error: "Dosya verisi okunamadı." },
+      { status: 400 }
+    );
+  }
+
+  const file = formData.get("file");
+  const defaultClass = String(formData.get("defaultClass") ?? "").trim();
+  const defaultGender = String(formData.get("defaultGender") ?? "").trim();
+
+  if (!(file instanceof File) || file.size === 0) {
+    return NextResponse.json(
+      { error: "Lütfen bir sınıf listesi fotoğrafı veya PDF dosyası seçin." },
+      { status: 400 }
+    );
+  }
+
+  if (file.size > MAX_BYTES) {
+    return NextResponse.json(
+      { error: "Dosya boyutu en fazla 10 MB olabilir." },
+      { status: 400 }
+    );
+  }
+
+  const mime = (file.type || "").toLowerCase();
+  const name = file.name.toLowerCase();
+  const isPdf = mime === "application/pdf" || name.endsWith(".pdf");
+  const isImage =
+    mime.startsWith("image/") || /\.(jpg|jpeg|png|webp|heic|heif)$/i.test(name);
+
+  if (!isPdf && !isImage) {
+    return NextResponse.json(
+      { error: "Lütfen JPG, PNG, WEBP fotoğrafı veya PDF yükleyin." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const ai = getGeminiClient();
+    const buf = await file.arrayBuffer();
+    const base64Data = Buffer.from(buf).toString("base64");
+    const resolvedMime = isPdf
+      ? "application/pdf"
+      : mime.startsWith("image/")
+        ? mime
+        : name.endsWith(".png")
+          ? "image/png"
+          : "image/jpeg";
+
+    const interaction = await withGeminiRetry(() =>
+      ai.interactions.create({
+        model: DEFAULT_GEMINI_MODEL,
+        input: [
+          isPdf
+            ? { type: "document", mime_type: resolvedMime, data: base64Data }
+            : { type: "image", mime_type: resolvedMime, data: base64Data },
+          {
+            type: "text",
+            text: `Bu sınıf listesi veya yoklama belgesindeki tüm öğrencileri oku.
+Her öğrenci için şu JSON alanlarını çıkar:
+- "schoolNumber": Okul numarası (sadece rakam/kod, yoksa boş bırakma — sıra numarasını kullan)
+- "firstName": Öğrencinin adı (BÜYÜK HARF, Türkçe karakterleri koru)
+- "lastName": Öğrencinin soyadı (BÜYÜK HARF, Türkçe karakterleri koru)
+- "className": Belgede varsa şube (ör. 5A veya 5B), yoksa "${defaultClass}"
+- "gender": Belgede varsa "Kız" veya "Erkek", yoksa "${defaultGender}"`,
+          },
+        ],
+        system_instruction:
+          "Sen bir okul öğrenci işleri OCR asistanısın. Tablo, e-Okul çıktısı veya el yazısı yoklama fotoğraflarından öğrenci listesini eksiksiz çıkarır ve yalnızca JSON dizisi döndürürsün.",
+        generation_config: { thinking_level: "low" },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: STUDENT_LIST_SCHEMA,
+        },
+        store: false,
+      })
+    );
+
+    const parsed = parseJsonResponse<ExtractedStudentRow[]>(
+      interaction.output_text,
+      []
+    );
+
+    const students = (Array.isArray(parsed) ? parsed : [])
+      .map((s) => ({
+        schoolNumber: String(s?.schoolNumber ?? "").trim(),
+        firstName: String(s?.firstName ?? "")
+          .trim()
+          .toLocaleUpperCase("tr-TR"),
+        lastName: String(s?.lastName ?? "")
+          .trim()
+          .toLocaleUpperCase("tr-TR"),
+        className: String(s?.className ?? defaultClass).trim() || defaultClass,
+        gender: String(s?.gender ?? defaultGender).trim() || defaultGender,
+      }))
+      .filter((s) => s.schoolNumber && s.firstName && s.lastName);
+
+    return NextResponse.json({ students });
+  } catch (err) {
+    const formatted = formatGeminiError(err);
+    return NextResponse.json(
+      { error: formatted.message },
+      { status: formatted.status }
+    );
+  }
+}
