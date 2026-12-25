@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getStudentSession } from "@/lib/auth/student-session";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { isArcadePackDescription } from "@/lib/games/arcade-packs";
 
 export async function GET() {
   const session = await getStudentSession();
@@ -31,8 +32,9 @@ export async function GET() {
   const visible = (activities ?? [])
     .filter(
       (a) =>
-        a.target_class_ids.length === 0 ||
-        a.target_class_ids.includes(session.classId)
+        !isArcadePackDescription(a.description) &&
+        (a.target_class_ids.length === 0 ||
+          a.target_class_ids.includes(session.classId))
     )
     .map((a) => ({
       ...a,

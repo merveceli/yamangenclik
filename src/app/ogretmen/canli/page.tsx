@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
-import { curriculumData, THEME_LABELS_TR } from "@/data/curriculum";
+import { UNIT_LESSONS } from "@/data/unitLessons";
 import LiveCompetitionClient, {
   type CompetitionUnit,
   type CompetitionWord,
@@ -31,9 +31,9 @@ export default async function TeacherLiveCompetitionPage() {
         .order("order_index", { ascending: true }),
       admin
         .from("words")
-        .select("id, english, turkish, unit_id, phonetic, is_approved")
+        .select("id, english, turkish, unit_id, phonetic, status")
         .eq("school_id", teacher.school_id)
-        .eq("is_approved", true)
+        .eq("status", "approved")
         .order("created_at", { ascending: false })
         .limit(400),
     ]);
@@ -64,14 +64,16 @@ export default async function TeacherLiveCompetitionPage() {
 
   if (words.length < 4) {
     usingFallback = true;
-    words = curriculumData.map((item) => ({
-      id: item.id,
-      english: item.word,
-      turkish: item.turkishMeaning,
-      unitId: item.theme,
-      unitTitle: THEME_LABELS_TR[item.theme] ?? item.theme,
-      phonetic: item.phonetic ?? null,
-    }));
+    words = UNIT_LESSONS.flatMap((lesson) =>
+      lesson.vocabulary.map((item) => ({
+        id: item.id,
+        english: item.en,
+        turkish: item.tr,
+        unitId: lesson.slug,
+        unitTitle: `${lesson.number}. Ünite: ${lesson.titleTr}`,
+        phonetic: item.phonetic ?? null,
+      }))
+    );
   }
 
   const countByUnit = new Map<string, { title: string; count: number }>();

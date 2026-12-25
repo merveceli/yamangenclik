@@ -296,10 +296,11 @@ export async function getStudentNotificationFeed(
       admin
         .from("activities")
         .select(
-          "id, title, activity_type, due_date, target_class_ids, created_at"
+          "id, title, type, due_date, target_class_ids, created_at"
         )
         .eq("school_id", schoolId)
         .eq("is_published", true)
+        .neq("type", "game")
         .order("created_at", { ascending: false })
         .limit(40),
       admin
@@ -346,7 +347,7 @@ export async function getStudentNotificationFeed(
     let pendingHomeworkCount = 0;
 
     for (const act of pendingActivities) {
-      const isExam = act.activity_type === "exam";
+      const isExam = act.type === "exam";
       if (isExam) pendingExamCount += 1;
       else pendingHomeworkCount += 1;
 

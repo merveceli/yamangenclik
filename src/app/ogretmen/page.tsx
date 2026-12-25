@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Users, BookText, Radio, ClipboardCheck, ArrowRight, Layers, Sparkles, Camera } from "lucide-react";
+import { Users, BookText, Radio, ClipboardCheck, ArrowRight, Layers, Sparkles, Camera, Gamepad2 } from "lucide-react";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { deriveClassInfo } from "@/lib/auth/student-credentials";
@@ -223,6 +223,20 @@ export default async function TeacherDashboardPage() {
             </h2>
             <p className="text-xs text-slate-500 mt-1">
               Ödev, kelime testi, sınav oluşturma ve otomatik değerlendirme.
+            </p>
+          </Link>
+
+          <Link
+            href="/ogretmen/oyunlar"
+            className="bg-[#FFF1EA] rounded-[18px] p-6 border-2 border-[#FF7139] hover:bg-[#ffe7da] shadow-[var(--shadow-card)] transition group"
+          >
+            <Gamepad2 className="w-8 h-8 text-[#D44E18] mb-3" />
+            <h2 className="font-extrabold text-slate-900 group-hover:text-[#D44E18]">
+              Oyun Hazırla (Arcade Planet)
+            </h2>
+            <p className="text-xs text-slate-600 mt-1">
+              Mobil oyun kelimelerini seç, 5 üniteyi tek tıkla kur ve sınıflara
+              özel oyun görevleri yayınla.
             </p>
           </Link>
 

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getStudentSession } from "@/lib/auth/student-session";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { resolveWordsForArcadeGame } from "@/lib/games/arcade-packs";
 
 export async function GET(request: NextRequest) {
   const session = await getStudentSession();
@@ -8,8 +9,42 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Oturum bulunamadı." }, { status: 401 });
   }
 
-  const limitParam = Number(request.nextUrl.searchParams.get("limit") ?? "8");
-  const limit = Math.min(Math.max(limitParam, 4), 20);
+  const searchParams = request.nextUrl.searchParams;
+  const limitParam = Number(searchParams.get("limit") ?? "12");
+  const limit = Math.min(Math.max(Number.isFinite(limitParam) ? limitParam : 12, 4), 40);
+  const packId = searchParams.get("packId");
+  const unitSlug = searchParams.get("unit");
+  const gameSlug = searchParams.get("slug") ?? undefined;
+
+  // If arcade pack/unit/slug requested, use unified Arcade Planet resolver
+  if (packId || unitSlug || gameSlug) {
+    const resolved = await resolveWordsForArcadeGame({
+      schoolId: session.schoolId,
+      classId: session.classId,
+      gameSlug,
+      packId,
+      unitSlug,
+    });
+
+    const sliced = resolved.words.slice(0, limit);
+    return NextResponse.json({
+      sourceLabel: resolved.sourceLabel,
+      sourceType: resolved.sourceType,
+      difficulty: resolved.difficulty ?? null,
+      words: sliced.map((w) => ({
+        ...w,
+        english: w.en,
+        turkish: w.tr,
+      })),
+      distractors: resolved.words.map((w) => ({
+        id: w.id,
+        english: w.en,
+        turkish: w.tr,
+        en: w.en,
+        tr: w.tr,
+      })),
+    });
+  }
 
   const admin = createSupabaseAdminClient();
 
@@ -29,13 +64,31 @@ export async function GET(request: NextRequest) {
 
   const allWords = words ?? [];
   if (allWords.length === 0) {
-    return NextResponse.json({ words: [], distractors: [] });
+    const resolved = await resolveWordsForArcadeGame({
+      schoolId: session.schoolId,
+      classId: session.classId,
+    });
+    return NextResponse.json({
+      sourceLabel: resolved.sourceLabel,
+      sourceType: resolved.sourceType,
+      words: resolved.words.slice(0, limit).map((w) => ({
+        ...w,
+        english: w.en,
+        turkish: w.tr,
+      })),
+      distractors: resolved.words.map((w) => ({
+        id: w.id,
+        english: w.en,
+        turkish: w.tr,
+        en: w.en,
+        tr: w.tr,
+      })),
+    });
   }
 
   const now = Date.now();
   const progMap = new Map((progress ?? []).map((p) => [p.word_id, p]));
 
-  // Prioritize: 1) needs_review or due for review, 2) unseen words, 3) others
   const sorted = [...allWords].sort((a, b) => {
     const pa = progMap.get(a.id);
     const pb = progMap.get(b.id);

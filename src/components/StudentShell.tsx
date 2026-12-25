@@ -24,6 +24,7 @@ import {
   FileCheck2,
   CheckCheck,
   AlertCircle,
+  GraduationCap,
 } from "lucide-react";
 import PreferencesHydrator from "@/components/PreferencesHydrator";
 import PoolNotificationBanner from "@/components/PoolNotificationBanner";
@@ -36,6 +37,12 @@ import "./StudentShell.css";
 
 const NAV_ITEMS = [
   { href: "/panel", label: "Ana Sayfa", shortLabel: "Ana Sayfa", icon: Home },
+  {
+    href: "/dersler",
+    label: "Konu Anlatımı",
+    shortLabel: "Dersler",
+    icon: GraduationCap,
+  },
   { href: "/oyunlar", label: "Oyunlar", shortLabel: "Oyunlar", icon: Gamepad2 },
   {
     href: "/flash-kartlar",
@@ -85,18 +92,19 @@ const NAV_ITEMS = [
 
 const MOBILE_PRIMARY_ITEMS = [
   NAV_ITEMS[0], // Ana Sayfa
-  NAV_ITEMS[1], // Oyunlar
-  NAV_ITEMS[2], // Flash Kartlar
-  NAV_ITEMS[3], // Kelime Defterim
+  NAV_ITEMS[1], // Konu Anlatımı
+  NAV_ITEMS[2], // Oyunlar
+  NAV_ITEMS[3], // Flash Kartlar
 ];
 
 const MOBILE_MORE_ITEMS = [
-  NAV_ITEMS[4], // Sıralama
-  NAV_ITEMS[5], // Maskot Mağazası
-  NAV_ITEMS[6], // Ödevler
-  NAV_ITEMS[7], // İlerlemem
-  NAV_ITEMS[9], // Ortak Havuz
-  NAV_ITEMS[8], // Ayarlar
+  NAV_ITEMS[4], // Kelime Defterim
+  NAV_ITEMS[5], // Sıralama
+  NAV_ITEMS[6], // Maskot Mağazası
+  NAV_ITEMS[7], // Ödevler
+  NAV_ITEMS[8], // İlerlemem
+  NAV_ITEMS[10], // Ortak Havuz
+  NAV_ITEMS[9], // Ayarlar
 ];
 
 export default function StudentShell({

@@ -14,6 +14,7 @@ const STUDENT_PROTECTED_PREFIXES = [
   "/skor-tablosu",
   "/etkinlikler",
   "/canli",
+  "/dersler",
 ];
 
 export async function middleware(request: NextRequest) {
@@ -92,6 +93,7 @@ export const config = {
     "/skor-tablosu/:path*",
     "/etkinlikler/:path*",
     "/canli/:path*",
+    "/dersler/:path*",
     "/ogretmen/:path*",
   ],
 };

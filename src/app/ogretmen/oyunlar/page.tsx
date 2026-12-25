@@ -1,0 +1,92 @@
+import { redirect } from "next/navigation";
+import { getTeacherSession } from "@/lib/auth/teacher-session";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { parseArcadePackRow } from "@/lib/games/arcade-packs";
+import TeacherArcadeBuilder, {
+  type BuilderClassItem,
+  type BuilderDbUnit,
+  type BuilderDbWord,
+} from "@/components/TeacherArcadeBuilder";
+
+export const dynamic = "force-dynamic";
+
+export default async function TeacherArcadeGamesPage() {
+  const teacher = await getTeacherSession();
+  if (!teacher) {
+    redirect("/ogretmen/giris");
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const [classesRes, unitsRes, wordsRes, packsRes] = await Promise.all([
+    supabase
+      .from("classes")
+      .select("id, name, label")
+      .eq("school_id", teacher.school_id)
+      .order("name", { ascending: true }),
+    supabase
+      .from("units")
+      .select("id, title, order_index")
+      .eq("school_id", teacher.school_id)
+      .order("order_index", { ascending: true }),
+    supabase
+      .from("words")
+      .select("id, english, turkish, unit_id")
+      .eq("school_id", teacher.school_id)
+      .eq("status", "approved")
+      .order("created_at", { ascending: false })
+      .limit(300),
+    supabase
+      .from("activities")
+      .select(
+        "id, title, description, type, target_class_ids, question_count, is_published, created_at"
+      )
+      .eq("school_id", teacher.school_id)
+      .eq("type", "game")
+      .order("created_at", { ascending: false }),
+  ]);
+
+  const classes: BuilderClassItem[] = (classesRes.data ?? []).map((c) => ({
+    id: c.id,
+    name: c.name,
+    label: c.label ?? null,
+  }));
+
+  const dbWordsRaw = wordsRes.data ?? [];
+  const wordCountByUnit = new Map<string, number>();
+  for (const w of dbWordsRaw) {
+    if (w.unit_id) {
+      wordCountByUnit.set(w.unit_id, (wordCountByUnit.get(w.unit_id) ?? 0) + 1);
+    }
+  }
+
+  const units: BuilderDbUnit[] = (unitsRes.data ?? []).map((u) => ({
+    id: u.id,
+    title: u.title,
+    order_index: u.order_index,
+    wordCount: wordCountByUnit.get(u.id) ?? 0,
+  }));
+
+  const unitTitleMap = new Map(units.map((u) => [u.id, u.title]));
+  const dbWords: BuilderDbWord[] = dbWordsRaw
+    .filter((w) => w.english?.trim() && w.turkish?.trim())
+    .map((w) => ({
+      id: w.id,
+      en: w.english.trim(),
+      tr: w.turkish.trim(),
+      unitId: w.unit_id ?? null,
+      unitTitle: (w.unit_id && unitTitleMap.get(w.unit_id)) || "Ortak Havuz",
+    }));
+
+  const packs = (packsRes.data ?? [])
+    .map(parseArcadePackRow)
+    .filter((p): p is NonNullable<typeof p> => Boolean(p));
+
+  return (
+    <TeacherArcadeBuilder
+      initialClasses={classes}
+      initialUnits={units}
+      initialDbWords={dbWords}
+      initialPacks={packs}
+    />
+  );
+}

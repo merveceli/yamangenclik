@@ -1,9 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import sampleData from "@/data/gameSampleData.json";
+import { BookOpenText, Sparkles } from "lucide-react";
+import { UNIT_LESSONS } from "@/data/unitLessons";
 import type { Difficulty, Word } from "@/games/types";
 import { ArcadeGameWordsProvider } from "@/components/games/ArcadeGameContext";
 
@@ -35,90 +37,182 @@ export type ArcadeGameSlug =
   | "ucak-yolculugu"
   | "hafiza-kartlari";
 
+export interface ArcadeGameLauncherProps {
+  slug: ArcadeGameSlug;
+  initialWords: Word[];
+  sourceLabel: string;
+  initialDifficulty?: Difficulty;
+  initialUnitSlug?: string | null;
+  packId?: string | null;
+}
+
 export default function ArcadeGameLauncher({
   slug,
-}: {
-  slug: ArcadeGameSlug;
-}) {
+  initialWords,
+  sourceLabel,
+  initialDifficulty = "easy",
+  initialUnitSlug = null,
+  packId = null,
+}: ArcadeGameLauncherProps) {
   const router = useRouter();
-  const [difficulty, setDifficulty] = useState<Difficulty>("easy");
-  const words = sampleData.words as Word[];
+  const [difficulty, setDifficulty] = useState<Difficulty>(initialDifficulty);
+  const [words, setWords] = useState<Word[]>(initialWords);
+  const [activeSourceLabel, setActiveSourceLabel] = useState(sourceLabel);
+  const [selectedUnit, setSelectedUnit] = useState<string>(
+    packId ? "pack" : initialUnitSlug ?? "default"
+  );
+  const [loadingWords, setLoadingWords] = useState(false);
 
   const onBack = () => router.push("/oyunlar");
   const onOtherGame = () => router.push("/oyunlar");
 
+  const handleUnitSwitch = async (nextValue: string) => {
+    setSelectedUnit(nextValue);
+    setLoadingWords(true);
+    try {
+      const qs = new URLSearchParams({ slug });
+      if (nextValue === "pack" && packId) {
+        qs.set("packId", packId);
+      } else if (nextValue !== "default" && nextValue !== "all") {
+        qs.set("unit", nextValue);
+      }
+      const res = await fetch(`/api/student/games/words?${qs.toString()}`);
+      if (res.ok) {
+        const data = (await res.json()) as {
+          words?: Word[];
+          sourceLabel?: string;
+        };
+        if (Array.isArray(data.words) && data.words.length >= 2) {
+          setWords(data.words);
+          if (data.sourceLabel) setActiveSourceLabel(data.sourceLabel);
+        }
+      }
+    } finally {
+      setLoadingWords(false);
+    }
+  };
+
+  const gameKeySuffix = `${selectedUnit}-${difficulty}-${words[0]?.id ?? "w"}`;
+
   return (
     <ArcadeGameWordsProvider words={words}>
-    <div className="space-y-3">
-      <div className="flex items-center justify-end gap-2">
-        {(
-          [
-            { id: "easy", label: "Kolay" },
-            { id: "medium", label: "Orta" },
-            { id: "hard", label: "Zor" },
-          ] as const
-        ).map((d) => (
-          <button
-            key={d.id}
-            type="button"
-            onClick={() => setDifficulty(d.id)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
-              difficulty === d.id
-                ? "bg-[#FF7139] text-white border-[#FF7139]"
-                : "bg-[#202020] text-slate-300 border-white/10 hover:text-white"
-            }`}
-          >
-            {d.label}
-          </button>
-        ))}
-      </div>
+      <div className="space-y-3">
+        {/* Active Word Source + Unit Switcher + Difficulty */}
+        <div className="rounded-2xl bg-[#202020] text-[#F6F3EA] border border-black/20 p-3 sm:px-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#C5EF54]">
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate max-w-[260px] sm:max-w-none">
+                {loadingWords ? "Kelimeler yükleniyor..." : activeSourceLabel}
+              </span>
+            </span>
+            <span className="text-[11px] font-bold text-white/60">
+              · {words.length} kelime
+            </span>
+            {selectedUnit !== "default" && selectedUnit !== "pack" && (
+              <Link
+                href={`/dersler/${selectedUnit}`}
+                className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#FF9D76] hover:underline ml-1"
+              >
+                <BookOpenText className="w-3.5 h-3.5" />
+                Konu Anlatımı
+              </Link>
+            )}
+          </div>
 
-      {slug === "balon-patlat" && (
-        <BalonPatlatGame
-          key={`balon-${difficulty}`}
-          words={words}
-          difficulty={difficulty}
-          onBack={onBack}
-          onOtherGame={onOtherGame}
-        />
-      )}
-      {slug === "kostebek-yakala" && (
-        <KostebekYakalaGame
-          key={`kostebek-${difficulty}`}
-          words={words}
-          difficulty={difficulty}
-          onBack={onBack}
-          onOtherGame={onOtherGame}
-        />
-      )}
-      {slug === "labirent-avcisi" && (
-        <LabirentAvcisiGame
-          key={`labirent-${difficulty}`}
-          words={words}
-          difficulty={difficulty}
-          onBack={onBack}
-          onOtherGame={onOtherGame}
-        />
-      )}
-      {slug === "ucak-yolculugu" && (
-        <UcakYolculuguGame
-          key={`ucak-${difficulty}`}
-          words={words}
-          difficulty={difficulty}
-          onBack={onBack}
-          onOtherGame={onOtherGame}
-        />
-      )}
-      {slug === "hafiza-kartlari" && (
-        <HafizaKartlariGame
-          key={`hafiza-${difficulty}`}
-          words={words}
-          difficulty={difficulty}
-          onBack={onBack}
-          onOtherGame={onOtherGame}
-        />
-      )}
-    </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={selectedUnit}
+              onChange={(e) => handleUnitSwitch(e.target.value)}
+              aria-label="Kelime kaynağı veya ünite seç"
+              className="px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-[#FF7139]"
+            >
+              {packId && (
+                <option value="pack" className="text-[#202020]">
+                  Öğretmen Görevi
+                </option>
+              )}
+              <option value="default" className="text-[#202020]">
+                Varsayılan (Öğretmen / Havuz)
+              </option>
+              {UNIT_LESSONS.map((u) => (
+                <option key={u.slug} value={u.slug} className="text-[#202020]">
+                  {u.number}. Ünite: {u.titleTr}
+                </option>
+              ))}
+            </select>
+
+            <div className="flex items-center gap-1.5">
+              {(
+                [
+                  { id: "easy", label: "Kolay" },
+                  { id: "medium", label: "Orta" },
+                  { id: "hard", label: "Zor" },
+                ] as const
+              ).map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => setDifficulty(d.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                    difficulty === d.id
+                      ? "bg-[#FF7139] text-white border-[#FF7139]"
+                      : "bg-white/5 text-slate-200 border-white/10 hover:text-white"
+                  }`}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {slug === "balon-patlat" && (
+          <BalonPatlatGame
+            key={`balon-${gameKeySuffix}`}
+            words={words}
+            difficulty={difficulty}
+            onBack={onBack}
+            onOtherGame={onOtherGame}
+          />
+        )}
+        {slug === "kostebek-yakala" && (
+          <KostebekYakalaGame
+            key={`kostebek-${gameKeySuffix}`}
+            words={words}
+            difficulty={difficulty}
+            onBack={onBack}
+            onOtherGame={onOtherGame}
+          />
+        )}
+        {slug === "labirent-avcisi" && (
+          <LabirentAvcisiGame
+            key={`labirent-${gameKeySuffix}`}
+            words={words}
+            difficulty={difficulty}
+            onBack={onBack}
+            onOtherGame={onOtherGame}
+          />
+        )}
+        {slug === "ucak-yolculugu" && (
+          <UcakYolculuguGame
+            key={`ucak-${gameKeySuffix}`}
+            words={words}
+            difficulty={difficulty}
+            onBack={onBack}
+            onOtherGame={onOtherGame}
+          />
+        )}
+        {slug === "hafiza-kartlari" && (
+          <HafizaKartlariGame
+            key={`hafiza-${gameKeySuffix}`}
+            words={words}
+            difficulty={difficulty}
+            onBack={onBack}
+            onOtherGame={onOtherGame}
+          />
+        )}
+      </div>
     </ArcadeGameWordsProvider>
   );
 }

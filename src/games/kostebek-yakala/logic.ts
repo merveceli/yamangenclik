@@ -26,7 +26,11 @@ const CATEGORY_TR: Record<string, string> = {
 };
 
 export function getCategoryPrompt(category: string): string {
-  return CATEGORY_TR[category] ?? `${category} kelimelerini yakala`;
+  const key = category.trim();
+  const mapped = CATEGORY_TR[key.toLowerCase()];
+  if (mapped) return mapped;
+  if (!key || key === "Genel") return "Doğru kelimeleri yakala";
+  return `${key} kelimelerini yakala`;
 }
 
 export interface ActiveMole {

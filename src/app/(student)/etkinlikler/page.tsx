@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { getStudentSession } from "@/lib/auth/student-session";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { isArcadePackDescription } from "@/lib/games/arcade-packs";
 
 export const dynamic = "force-dynamic";
 
@@ -58,8 +59,9 @@ export default async function StudentActivitiesPage() {
 
   const visible = (activities ?? []).filter(
     (a) =>
-      a.target_class_ids.length === 0 ||
-      a.target_class_ids.includes(session.classId)
+      !isArcadePackDescription(a.description) &&
+      (a.target_class_ids.length === 0 ||
+        a.target_class_ids.includes(session.classId))
   );
 
   return (

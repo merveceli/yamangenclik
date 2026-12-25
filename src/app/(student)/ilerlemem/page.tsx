@@ -130,7 +130,7 @@ export default async function StudentProgressPage() {
       .eq("student_id", session.studentId),
     admin
       .from("activity_submissions")
-      .select("id, score, max_score, submitted_at")
+      .select("id, score, correct_count, wrong_count, completed_at")
       .eq("student_id", session.studentId),
     admin
       .from("student_vocabulary_notebook")
@@ -183,14 +183,16 @@ export default async function StudentProgressPage() {
   ).length;
 
   const avgActivityScore = (() => {
-    const valid = activitySubmissions.filter(
-      (s) => typeof s.score === "number" && (s.max_score ?? 0) > 0
-    );
+    const valid = activitySubmissions.filter((s) => {
+      const total = Number(s.correct_count ?? 0) + Number(s.wrong_count ?? 0);
+      return total > 0;
+    });
     if (valid.length === 0) return null;
-    const sumPct = valid.reduce(
-      (sum, s) => sum + Math.round(((s.score ?? 0) / (s.max_score ?? 1)) * 100),
-      0
-    );
+    const sumPct = valid.reduce((sum, s) => {
+      const c = Number(s.correct_count ?? 0);
+      const w = Number(s.wrong_count ?? 0);
+      return sum + Math.round((c / Math.max(1, c + w)) * 100);
+    }, 0);
     return Math.round(sumPct / valid.length);
   })();
 

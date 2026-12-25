@@ -90,9 +90,10 @@ export default async function StudentHomePage() {
       .order("total_points", { ascending: false }),
     admin
       .from("activities")
-      .select("id, title, activity_type, target_class_ids, due_date")
+      .select("id, title, type, target_class_ids, due_date")
       .eq("school_id", session.schoolId)
       .eq("is_published", true)
+      .neq("type", "game")
       .order("created_at", { ascending: false }),
     admin
       .from("activity_submissions")
@@ -134,7 +135,7 @@ export default async function StudentHomePage() {
         a.target_class_ids.includes(session.classId))
   );
   const pendingExamCount = pendingHomeworks.filter(
-    (a) => a.activity_type === "exam"
+    (a) => a.type === "exam"
   ).length;
   const completedDeckIds = new Set(
     (studentFlashcardSessions ?? [])
@@ -204,7 +205,7 @@ export default async function StudentHomePage() {
           pendingFlashcardCount={pendingFlashcardCount}
           latestId={latestHomework?.id ?? ""}
           latestTitle={latestHomework?.title ?? ""}
-          latestType={latestHomework?.activity_type ?? "homework"}
+          latestType={latestHomework?.type ?? "homework"}
           latestDueDate={latestHomework?.due_date ?? null}
         />
       )}
@@ -218,8 +219,8 @@ export default async function StudentHomePage() {
             Yeni kelimeler keşfet, eğlenceli oyunları tamamla ve sınıfın için
             XP kazan.
           </p>
-          <Link href="/sozluk?tab=havuz" className="sp-cta-btn">
-            Öğrenmeye Başla
+          <Link href="/dersler" className="sp-cta-btn">
+            Konu Anlatımı &amp; Kelimeler
             <ArrowRight size={16} strokeWidth={2.5} />
           </Link>
         </div>

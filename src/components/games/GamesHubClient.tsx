@@ -24,6 +24,11 @@ import {
   type GameCategory,
   type GameItem,
 } from "@/data/gamesCatalog";
+import { UNIT_LESSONS } from "@/data/unitLessons";
+import {
+  ARCADE_GAME_OPTIONS,
+  type ArcadeGamePack,
+} from "@/lib/games/arcade-pack-shared";
 
 type FilterTab = "all" | GameCategory | "favorites";
 type SortOption = "recommended" | "new" | "popular" | "highscore";
@@ -38,6 +43,7 @@ interface StoredGameStats {
 interface GamesHubClientProps {
   studentLevel?: number;
   unlearnedWordsCount?: number;
+  teacherPacks?: ArcadeGamePack[];
 }
 
 const STORAGE_FAVORITES = "oyunlar_favorites_v1";
@@ -70,8 +76,10 @@ function getTimeUntilMidnight(): string {
 export default function GamesHubClient({
   studentLevel = 5,
   unlearnedWordsCount = 12,
+  teacherPacks = [],
 }: GamesHubClientProps) {
   const router = useRouter();
+  const [selectedUnitSlug, setSelectedUnitSlug] = useState<string>("default");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
@@ -181,7 +189,11 @@ export default function GamesHubClient({
     } catch {
       // Ignore
     }
-    router.push(`/oyunlar/${game.slug}?difficulty=${difficulty}`);
+    const qs = new URLSearchParams({ difficulty });
+    if (selectedUnitSlug !== "default") {
+      qs.set("unit", selectedUnitSlug);
+    }
+    router.push(`/oyunlar/${game.slug}?${qs.toString()}`);
   };
 
   const isLocked = (game: GameItem) => {
@@ -256,6 +268,137 @@ export default function GamesHubClient({
   return (
     <div className="min-h-screen bg-[#F6F3EA] text-[#202020] font-[family-name:var(--font-dm-sans)] text-[14px] pb-16 overflow-x-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-8">
+        {/* 0. TEACHER ARCADE PLANET PACKS */}
+        {teacherPacks.length > 0 && (
+          <section
+            aria-labelledby="teacher-packs-heading"
+            className="rounded-3xl bg-[#202020] text-[#F6F3EA] p-5 sm:p-6 border-2 border-[#202020] shadow-[6px_6px_0_rgba(255,113,57,0.3)] space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-black uppercase tracking-wider text-[#C5EF54]">
+                  Arcade Planet · Öğretmen Seçimi
+                </div>
+                <h2
+                  id="teacher-packs-heading"
+                  className="text-lg sm:text-xl font-black text-white"
+                >
+                  Öğretmeninin Hazırladığı Oyunlar
+                </h2>
+              </div>
+              <span className="text-xs font-bold text-white/70">
+                {teacherPacks.length} özel oyun hazır
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {teacherPacks.slice(0, 6).map((pack) => {
+                const targetSlug =
+                  pack.payload.gameSlug === "all"
+                    ? "balon-patlat"
+                    : pack.payload.gameSlug;
+                const gameLabel =
+                  ARCADE_GAME_OPTIONS.find(
+                    (o) => o.slug === pack.payload.gameSlug
+                  )?.label ?? "Tüm Mobil Oyunlar";
+                return (
+                  <button
+                    key={pack.id}
+                    type="button"
+                    onClick={() =>
+                      router.push(
+                        `/oyunlar/${targetSlug}?packId=${encodeURIComponent(
+                          pack.id
+                        )}&difficulty=${pack.payload.difficulty}`
+                      )
+                    }
+                    className="text-left rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 hover:border-[#FF7139] p-4 flex items-center justify-between gap-3 transition-colors"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {pack.payload.useAsDefault && (
+                          <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-[#C5EF54] text-[#202020]">
+                            Varsayılan
+                          </span>
+                        )}
+                        <span className="text-[11px] font-bold text-white/70">
+                          {gameLabel}
+                        </span>
+                      </div>
+                      <h3 className="text-sm font-black text-white truncate">
+                        {pack.title}
+                      </h3>
+                      <p className="text-xs font-semibold text-white/65">
+                        {pack.payload.words.length} kelime
+                      </p>
+                    </div>
+                    <span className="w-10 h-10 rounded-xl bg-[#FF7139] text-[#202020] flex items-center justify-center shrink-0">
+                      <Play className="w-4 h-4 fill-current" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* 0.5. UNIT SELECTOR STRIP */}
+        <section
+          aria-label="Üniteye göre oyna"
+          className="rounded-2xl bg-[#FFFDF7] border border-[#DDD7C8] p-4 space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-black text-[#202020]">
+                Üniteye Göre Oyna (1–5. Ünite)
+              </h2>
+              <p className="text-xs font-semibold text-[#68665F]">
+                Seçtiğin ünitenin kelimeleri açtığın her mobil oyunda otomatik
+                kullanılır.
+              </p>
+            </div>
+            {selectedUnitSlug !== "default" && (
+              <button
+                type="button"
+                onClick={() => router.push(`/dersler/${selectedUnitSlug}`)}
+                className="text-xs font-black text-[#FF7139] hover:underline"
+              >
+                Bu ünitenin konu anlatımını aç →
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedUnitSlug("default")}
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-colors ${
+                selectedUnitSlug === "default"
+                  ? "bg-[#202020] border-[#202020] text-[#F6F3EA]"
+                  : "bg-white border-[#DDD7C8] text-[#202020] hover:border-[#202020]"
+              }`}
+            >
+              Varsayılan (Öğretmen / Havuz)
+            </button>
+            {UNIT_LESSONS.map((u) => {
+              const active = selectedUnitSlug === u.slug;
+              return (
+                <button
+                  key={u.slug}
+                  type="button"
+                  onClick={() => setSelectedUnitSlug(u.slug)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-colors ${
+                    active
+                      ? "bg-[#FF7139] border-[#FF7139] text-white"
+                      : "bg-white border-[#DDD7C8] text-[#202020] hover:border-[#FF7139]"
+                  }`}
+                >
+                  {u.number}. {u.titleTr}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         {/* 1. HERO CARD: Sıradaki önerim */}
         <section aria-labelledby="hero-heading">
           <div className="relative rounded-[14px] bg-[#FF7139] border border-[#202020] overflow-hidden min-h-[280px] md:min-h-[300px] flex items-center">
