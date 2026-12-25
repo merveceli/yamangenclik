@@ -4,9 +4,14 @@ import FlashcardsClient from "@/components/FlashcardsClient";
 import ArcadeGameLauncher, {
   type ArcadeGameSlug,
 } from "@/components/games/ArcadeGameLauncher";
+import GrammarFillGame from "@/components/games/GrammarFillGame";
 import { getStudentSession } from "@/lib/auth/student-session";
-import { resolveWordsForArcadeGame } from "@/lib/games/arcade-packs";
-import { getUnitWordsAsArcadeWords } from "@/data/unitLessons";
+import {
+  getPublishedArcadePackById,
+  resolveWordsForArcadeGame,
+} from "@/lib/games/arcade-packs";
+import { getUnitLessonBySlug, getUnitWordsAsArcadeWords } from "@/data/unitLessons";
+import { getGrammarQuestionsByUnit } from "@/data/grammarQuestions";
 import type { Difficulty } from "@/games/types";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +32,7 @@ const VALID_MODES = [
   "letter_order",
   "quiz_marathon",
   "flashcards",
+  "bosluk-doldurma",
   ...ARCADE_MODES,
 ];
 
@@ -50,8 +56,48 @@ export default async function GameModePage({
     notFound();
   }
 
+  const sp = await searchParams;
+
+  if (mod === "bosluk-doldurma") {
+    const packId =
+      typeof sp.packId === "string" && sp.packId.trim()
+        ? sp.packId.trim()
+        : null;
+    const unitSlug =
+      typeof sp.unit === "string" && sp.unit.trim() ? sp.unit.trim() : null;
+
+    if (packId) {
+      const pack = await getPublishedArcadePackById(packId);
+      if (pack && pack.payload.grammarQuestions?.length) {
+        return (
+          <GrammarFillGame
+            title={pack.title}
+            questions={pack.payload.grammarQuestions}
+            notes={pack.payload.notes}
+            backHref="/oyunlar"
+            backLabel="Oyunlara Dön"
+          />
+        );
+      }
+    }
+
+    const lesson = unitSlug ? getUnitLessonBySlug(unitSlug) : null;
+    const questions = getGrammarQuestionsByUnit(unitSlug);
+    const title = lesson
+      ? `${lesson.number}. Ünite: ${lesson.titleTr} — Grammar`
+      : "5. Sınıf Grammar Boşluk Doldurma";
+
+    return (
+      <GrammarFillGame
+        title={title}
+        questions={questions}
+        backHref="/oyunlar"
+        backLabel="Oyunlara Dön"
+      />
+    );
+  }
+
   if (ARCADE_MODES.includes(mod as ArcadeGameSlug)) {
-    const sp = await searchParams;
     const packId =
       typeof sp.packId === "string" && sp.packId.trim()
         ? sp.packId.trim()

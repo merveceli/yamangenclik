@@ -9,6 +9,8 @@ import {
 } from "@/lib/games/arcade-packs";
 import type { Difficulty, Word } from "@/games/types";
 
+import type { GrammarBlankQuestion } from "@/data/grammarQuestions";
+
 const VALID_GAME_SLUGS = new Set<ArcadeGameTargetSlug>([
   "all",
   "balon-patlat",
@@ -16,7 +18,52 @@ const VALID_GAME_SLUGS = new Set<ArcadeGameTargetSlug>([
   "labirent-avcisi",
   "ucak-yolculugu",
   "hafiza-kartlari",
+  "bosluk-doldurma",
 ]);
+
+function normalizeGrammarQuestions(raw: unknown): GrammarBlankQuestion[] {
+  if (!Array.isArray(raw)) return [];
+  const out: GrammarBlankQuestion[] = [];
+  raw.forEach((item, idx) => {
+    if (!item || typeof item !== "object") return;
+    const obj = item as Partial<GrammarBlankQuestion>;
+    const sentence = String(obj.sentence ?? "").trim();
+    const answer = String(obj.answer ?? "").trim();
+    const options = Array.isArray(obj.options)
+      ? Array.from(
+          new Set(
+            obj.options.map((o) => String(o).trim()).filter(Boolean)
+          )
+        )
+      : [];
+    if (!sentence || !answer || options.length < 2) return;
+    if (!options.some((o) => o.toLowerCase() === answer.toLowerCase())) {
+      options.unshift(answer);
+    }
+    const normalizedSentence = sentence.includes("___")
+      ? sentence
+      : sentence.replace(/_+/, "___");
+    out.push({
+      id:
+        typeof obj.id === "string" && obj.id.trim()
+          ? obj.id.trim()
+          : `gq_${Date.now()}_${idx}`,
+      unitSlug:
+        typeof obj.unitSlug === "string" && obj.unitSlug.trim()
+          ? obj.unitSlug.trim()
+          : "general",
+      grammarTopic:
+        typeof obj.grammarTopic === "string" && obj.grammarTopic.trim()
+          ? obj.grammarTopic.trim()
+          : "Grammar",
+      sentence: normalizedSentence,
+      options: options.slice(0, 4),
+      answer,
+      explanation: String(obj.explanation ?? "").trim(),
+    });
+  });
+  return out;
+}
 
 function normalizeWords(raw: unknown): Word[] {
   if (!Array.isArray(raw)) return [];
@@ -82,6 +129,7 @@ export async function POST(request: NextRequest) {
 
   let body: {
     title?: string;
+    mode?: "vocab" | "grammar_fill";
     gameSlug?: ArcadeGameTargetSlug;
     unitSlug?: string | null;
     unitId?: string | null;
@@ -91,6 +139,7 @@ export async function POST(request: NextRequest) {
     isPublished?: boolean;
     notes?: string;
     words?: unknown;
+    grammarQuestions?: unknown;
   };
   try {
     body = await request.json();
@@ -106,16 +155,32 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const words = normalizeWords(body.words);
-  if (words.length < 4) {
+  const isGrammar =
+    body.mode === "grammar_fill" || body.gameSlug === "bosluk-doldurma";
+  const words = isGrammar ? [] : normalizeWords(body.words);
+  const grammarQuestions = isGrammar
+    ? normalizeGrammarQuestions(body.grammarQuestions)
+    : [];
+
+  if (isGrammar && grammarQuestions.length < 2) {
+    return NextResponse.json(
+      {
+        error:
+          "Grammar boşluk doldurma oyunu için en az 2 soru eklemelisiniz.",
+      },
+      { status: 400 }
+    );
+  }
+  if (!isGrammar && words.length < 4) {
     return NextResponse.json(
       { error: "Bir oyun oluşturmak için en az 4 kelime seçmelisiniz." },
       { status: 400 }
     );
   }
 
-  const gameSlug: ArcadeGameTargetSlug =
-    body.gameSlug && VALID_GAME_SLUGS.has(body.gameSlug)
+  const gameSlug: ArcadeGameTargetSlug = isGrammar
+    ? "bosluk-doldurma"
+    : body.gameSlug && VALID_GAME_SLUGS.has(body.gameSlug)
       ? body.gameSlug
       : "all";
   const difficulty: Difficulty =
@@ -124,6 +189,7 @@ export async function POST(request: NextRequest) {
       : "easy";
 
   const payload: ArcadePackPayload = {
+    mode: isGrammar ? "grammar_fill" : "vocab",
     gameSlug,
     unitSlug: body.unitSlug || null,
     unitId: body.unitId || null,
@@ -131,6 +197,7 @@ export async function POST(request: NextRequest) {
     useAsDefault: Boolean(body.useAsDefault),
     notes: body.notes?.trim() || "",
     words,
+    grammarQuestions: isGrammar ? grammarQuestions : undefined,
   };
 
   const targetClassIds = Array.isArray(body.targetClassIds)
@@ -178,7 +245,7 @@ export async function POST(request: NextRequest) {
       description: serializeArcadePack(payload),
       type: "game",
       target_class_ids: targetClassIds,
-      question_count: words.length,
+      question_count: isGrammar ? grammarQuestions.length : words.length,
       is_published: body.isPublished !== false,
     })
     .select(

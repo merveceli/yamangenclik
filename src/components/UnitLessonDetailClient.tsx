@@ -626,13 +626,22 @@ export default function UnitLessonDetailClient({
                 ünitenin kelimeleriyle oynarsın.
               </p>
             </div>
-            <Link
-              href="/flash-kartlar"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#202020] text-[#F6F3EA] text-xs font-black"
-            >
-              <Layers className="w-4 h-4 text-[#C5EF54]" />
-              Flash Kartları Aç
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href={`/oyunlar/bosluk-doldurma?unit=${lesson.slug}`}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF7139] hover:bg-[#eb612a] text-white text-xs font-black transition-colors"
+              >
+                <Sparkles className="w-4 h-4" />
+                Grammar Boşluk Doldurma
+              </Link>
+              <Link
+                href="/flash-kartlar"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#202020] text-[#F6F3EA] text-xs font-black"
+              >
+                <Layers className="w-4 h-4 text-[#C5EF54]" />
+                Flash Kartları Aç
+              </Link>
+            </div>
           </div>
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">

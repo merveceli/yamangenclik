@@ -110,10 +110,10 @@ export default async function StudentHomePage() {
       .eq("student_id", session.studentId),
     admin
       .from("units")
-      .select("id, title")
+      .select("id, title, order_index")
       .eq("school_id", session.schoolId)
-      .order("order_index", { ascending: false })
-      .limit(1),
+      .order("order_index", { ascending: true })
+      .limit(10),
   ]);
 
   if (studentError || dailyError || classesError || allStudentsError) {
@@ -194,7 +194,11 @@ export default async function StudentHomePage() {
 
   const maxClassPoints = Math.max(100, ...classScores.map((c) => c.points));
 
-  const featuredUnitTitle = units?.[0]?.title || "Unit 5 · Health & Body";
+  const validDbUnits = (units ?? []).filter(
+    (u) => !/health\s*(&|and)?\s*body|unit\s*5\s*[-·:]?\s*health/i.test(u.title ?? "")
+  );
+  const featuredUnitTitle =
+    validDbUnits[0]?.title || "1. Ünite: School Life (Okul Yaşamı)";
 
   return (
     <div className="sp-page">
@@ -373,8 +377,9 @@ export default async function StudentHomePage() {
             <div className="sp-continue-thumb">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/images/unit-health-body-thumb.webp"
+                src="/images/discovery-memory-cards.webp"
                 alt={featuredUnitTitle}
+                referrerPolicy="no-referrer"
                 className="sp-continue-img"
               />
             </div>

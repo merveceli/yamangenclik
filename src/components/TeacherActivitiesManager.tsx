@@ -287,7 +287,7 @@ export default function TeacherActivitiesManager({
     if (!topic) {
       setMsg({
         type: "err",
-        text: "Lütfen AI için kısa bir konu yazın (ör: Unit 5 Health).",
+        text: "Lütfen AI için kısa bir konu yazın (ör: 1. Ünite School Life).",
       });
       return;
     }
@@ -709,7 +709,7 @@ export default function TeacherActivitiesManager({
                 type="text"
                 className="tam-input"
                 style={{ flex: "1 1 220px", height: "38px", fontSize: "13px" }}
-                placeholder="Konu yazın (ör: Unit 5 Health, Daily Routines...)"
+                placeholder="Konu yazın (ör: School Life, Daily Routines...)"
                 value={aiTopic}
                 onChange={(e) => setAiTopic(e.target.value)}
               />

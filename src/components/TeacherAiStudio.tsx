@@ -305,7 +305,7 @@ export default function TeacherAiStudio({ units }: { units: UnitOption[] }) {
                   type="text"
                   value={wsTopic}
                   onChange={(e) => setWsTopic(e.target.value)}
-                  placeholder="Örn: Unit 5 Health & Body — 5 çoktan seçmeli, 5 boşluk doldurma"
+                  placeholder="Örn: 1. Ünite School Life — 5 çoktan seçmeli, 5 boşluk doldurma"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#DDD7C8] focus:border-[#202020] focus:outline-none text-sm font-semibold"
                 />
               </div>

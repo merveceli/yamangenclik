@@ -1,4 +1,5 @@
 import type { Difficulty, Word } from "@/games/types";
+import type { GrammarBlankQuestion } from "@/data/grammarQuestions";
 
 export const ARCADE_PACK_PREFIX = "[ARCADE_PACK]";
 
@@ -8,7 +9,10 @@ export type ArcadeGameTargetSlug =
   | "kostebek-yakala"
   | "labirent-avcisi"
   | "ucak-yolculugu"
-  | "hafiza-kartlari";
+  | "hafiza-kartlari"
+  | "bosluk-doldurma";
+
+export type ArcadePackMode = "vocab" | "grammar_fill";
 
 export const ARCADE_GAME_OPTIONS: Array<{
   slug: ArcadeGameTargetSlug;
@@ -20,9 +24,11 @@ export const ARCADE_GAME_OPTIONS: Array<{
   { slug: "labirent-avcisi", label: "Labirent Avcısı" },
   { slug: "ucak-yolculugu", label: "Uçak Yolculuğu" },
   { slug: "hafiza-kartlari", label: "Hafıza Kartları" },
+  { slug: "bosluk-doldurma", label: "Grammar Boşluk Doldurma" },
 ];
 
 export interface ArcadePackPayload {
+  mode?: ArcadePackMode;
   gameSlug: ArcadeGameTargetSlug;
   unitSlug: string | null;
   unitId: string | null;
@@ -30,6 +36,7 @@ export interface ArcadePackPayload {
   useAsDefault: boolean;
   notes?: string;
   words: Word[];
+  grammarQuestions?: GrammarBlankQuestion[];
 }
 
 export interface ArcadeGamePack {
@@ -66,9 +73,12 @@ export function parseArcadePackRow(row: {
   try {
     const rawJson = (row.description ?? "").slice(ARCADE_PACK_PREFIX.length);
     const parsed = JSON.parse(rawJson) as Partial<ArcadePackPayload>;
-    const words = Array.isArray(parsed.words)
+
+    const words: Word[] = Array.isArray(parsed.words)
       ? parsed.words
-          .filter((w) => w && typeof w.en === "string" && typeof w.tr === "string")
+          .filter(
+            (w) => w && typeof w.en === "string" && typeof w.tr === "string"
+          )
           .map((w, idx) => ({
             id: typeof w.id === "string" && w.id ? w.id : `${row.id}_w${idx}`,
             en: w.en.trim(),
@@ -81,7 +91,44 @@ export function parseArcadePackRow(row: {
           .filter((w) => w.en.length > 0 && w.tr.length > 0)
       : [];
 
-    if (words.length === 0) return null;
+    const grammarQuestions: GrammarBlankQuestion[] = Array.isArray(
+      parsed.grammarQuestions
+    )
+      ? parsed.grammarQuestions
+          .filter(
+            (q) =>
+              q &&
+              typeof q.sentence === "string" &&
+              typeof q.answer === "string" &&
+              Array.isArray(q.options) &&
+              q.options.length >= 2
+          )
+          .map((q, idx) => ({
+            id:
+              typeof q.id === "string" && q.id ? q.id : `${row.id}_gq${idx}`,
+            unitSlug: typeof q.unitSlug === "string" ? q.unitSlug : "general",
+            grammarTopic:
+              typeof q.grammarTopic === "string" && q.grammarTopic.trim()
+                ? q.grammarTopic.trim()
+                : "Grammar",
+            sentence: q.sentence.trim(),
+            options: q.options
+              .map((o) => String(o).trim())
+              .filter(Boolean)
+              .slice(0, 4),
+            answer: q.answer.trim(),
+            explanation: typeof q.explanation === "string" ? q.explanation : "",
+          }))
+          .filter((q) => q.sentence.length > 0 && q.answer.length > 0)
+      : [];
+
+    const isGrammar =
+      parsed.mode === "grammar_fill" ||
+      parsed.gameSlug === "bosluk-doldurma" ||
+      (grammarQuestions.length > 0 && words.length === 0);
+
+    if (!isGrammar && words.length === 0) return null;
+    if (isGrammar && grammarQuestions.length === 0) return null;
 
     const validDifficulty: Difficulty =
       parsed.difficulty === "medium" || parsed.difficulty === "hard"
@@ -95,19 +142,35 @@ export function parseArcadePackRow(row: {
       targetClassIds: Array.isArray(row.target_class_ids)
         ? row.target_class_ids
         : [],
-      questionCount: Number(row.question_count ?? words.length),
+      questionCount: Number(
+        row.question_count ??
+          (isGrammar ? grammarQuestions.length : words.length)
+      ),
       createdAt: row.created_at,
       payload: {
-        gameSlug: parsed.gameSlug ?? "all",
+        mode: isGrammar ? "grammar_fill" : "vocab",
+        gameSlug: isGrammar ? "bosluk-doldurma" : (parsed.gameSlug ?? "all"),
         unitSlug: parsed.unitSlug ?? null,
         unitId: parsed.unitId ?? null,
         difficulty: validDifficulty,
         useAsDefault: Boolean(parsed.useAsDefault),
         notes: typeof parsed.notes === "string" ? parsed.notes : "",
         words,
+        grammarQuestions: grammarQuestions.length > 0 ? grammarQuestions : undefined,
       },
     };
   } catch {
     return null;
   }
+}
+
+export function buildGameShareMessage(title: string, shareUrl: string, isGrammar?: boolean): string {
+  const kind = isGrammar ? "Grammar Boşluk Doldurma" : "İngilizce Kelime";
+  return `Merhaba! Yeni bir ${kind} oyunu hazırladım: "${title}"\nHemen telefonda veya bilgisayarda oynamak için tıkla:\n${shareUrl}`;
+}
+
+export function buildWhatsAppShareUrl(title: string, shareUrl: string, isGrammar?: boolean): string {
+  return `https://wa.me/?text=${encodeURIComponent(
+    buildGameShareMessage(title, shareUrl, isGrammar)
+  )}`;
 }

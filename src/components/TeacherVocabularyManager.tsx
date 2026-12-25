@@ -774,7 +774,7 @@ export default function TeacherVocabularyManager({
           <form onSubmit={handleCreateUnit} className="flex gap-2">
             <input
               type="text"
-              placeholder="Örn: Unit 5 - Health"
+              placeholder="Örn: 1. Ünite - School Life"
               value={newUnitTitle}
               onChange={(e) => setNewUnitTitle(e.target.value)}
               className="flex-1 min-w-0 px-3.5 py-2 rounded-xl border border-[#DDD7C8] focus:border-[#202020] focus:outline-none text-sm font-semibold"
@@ -1062,7 +1062,7 @@ export default function TeacherVocabularyManager({
                   required
                   value={topicQuery}
                   onChange={(e) => setTopicQuery(e.target.value)}
-                  placeholder="Örn: Health & Body, Daily Routine, Movies..."
+                  placeholder="Örn: School Life, Classroom Life, Family Life..."
                   className="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-[#DDD7C8] focus:border-[#202020] focus:outline-none text-sm font-semibold"
                 />
                 <select

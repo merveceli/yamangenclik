@@ -293,14 +293,21 @@ export default function GamesHubClient({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {teacherPacks.slice(0, 6).map((pack) => {
-                const targetSlug =
-                  pack.payload.gameSlug === "all"
+                const isGrammar =
+                  pack.payload.mode === "grammar_fill" ||
+                  pack.payload.gameSlug === "bosluk-doldurma";
+                const targetSlug = isGrammar
+                  ? "bosluk-doldurma"
+                  : pack.payload.gameSlug === "all"
                     ? "balon-patlat"
                     : pack.payload.gameSlug;
                 const gameLabel =
                   ARCADE_GAME_OPTIONS.find(
                     (o) => o.slug === pack.payload.gameSlug
                   )?.label ?? "Tüm Mobil Oyunlar";
+                const countLabel = isGrammar
+                  ? `${pack.payload.grammarQuestions?.length ?? pack.questionCount} grammar sorusu`
+                  : `${pack.payload.words.length} kelime`;
                 return (
                   <button
                     key={pack.id}
@@ -316,6 +323,11 @@ export default function GamesHubClient({
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {isGrammar && (
+                          <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-[#FF7139] text-white">
+                            Grammar
+                          </span>
+                        )}
                         {pack.payload.useAsDefault && (
                           <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-[#C5EF54] text-[#202020]">
                             Varsayılan
@@ -329,7 +341,7 @@ export default function GamesHubClient({
                         {pack.title}
                       </h3>
                       <p className="text-xs font-semibold text-white/65">
-                        {pack.payload.words.length} kelime
+                        {countLabel}
                       </p>
                     </div>
                     <span className="w-10 h-10 rounded-xl bg-[#FF7139] text-[#202020] flex items-center justify-center shrink-0">
@@ -396,6 +408,19 @@ export default function GamesHubClient({
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() =>
+                router.push(
+                  selectedUnitSlug !== "default"
+                    ? `/oyunlar/bosluk-doldurma?unit=${selectedUnitSlug}`
+                    : "/oyunlar/bosluk-doldurma"
+                )
+              }
+              className="px-3.5 py-1.5 rounded-xl text-xs font-black bg-[#202020] text-[#C5EF54] hover:bg-[#353535] transition-colors ml-auto"
+            >
+              Grammar Boşluk Doldurma Oyna →
+            </button>
           </div>
         </section>
 

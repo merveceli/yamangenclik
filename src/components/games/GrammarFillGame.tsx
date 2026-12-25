@@ -1,0 +1,462 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Flame,
+  Keyboard,
+  ListChecks,
+  RotateCcw,
+  Share2,
+  Sparkles,
+  Trophy,
+  Volume2,
+  XCircle,
+} from "lucide-react";
+import { playWordPronunciation } from "@/lib/audio/client";
+import type { GrammarBlankQuestion } from "@/data/grammarQuestions";
+import { buildWhatsAppShareUrl } from "@/lib/games/arcade-pack-shared";
+
+type PlayMode = "choice" | "type";
+
+function shuffleArray<T>(items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+export default function GrammarFillGame({
+  title,
+  questions,
+  notes,
+  shareUrl,
+  backHref = "/oyunlar",
+  backLabel = "Oyunlara Dön",
+}: {
+  title: string;
+  questions: GrammarBlankQuestion[];
+  notes?: string;
+  shareUrl?: string;
+  backHref?: string;
+  backLabel?: string;
+}) {
+  const [playMode, setPlayMode] = useState<PlayMode>("choice");
+  const [seed, setSeed] = useState(0);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [selectedOption, setSelectedOption] = useState<string | null>(null);
+  const [typedValue, setTypedValue] = useState("");
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isCorrect, setIsCorrect] = useState(false);
+  const [score, setScore] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [bestStreak, setBestStreak] = useState(0);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [finished, setFinished] = useState(false);
+
+  const orderedQuestions = useMemo(() => {
+    void seed;
+    return questions.map((q) => ({
+      ...q,
+      shuffledOptions: shuffleArray(q.options),
+    }));
+  }, [questions, seed]);
+
+  const current = orderedQuestions[currentIndex];
+  const total = orderedQuestions.length;
+  const progressPct =
+    total > 0 ? Math.round(((currentIndex + (isSubmitted ? 1 : 0)) / total) * 100) : 0;
+
+  const fullSentenceWithAnswer = current
+    ? current.sentence.replace("___", current.answer)
+    : "";
+
+  const submitAnswer = (value: string) => {
+    if (!current || isSubmitted) return;
+    const cleaned = value.trim();
+    if (!cleaned) return;
+
+    const correct =
+      cleaned.toLowerCase() === current.answer.trim().toLowerCase();
+    setSelectedOption(cleaned);
+    setIsSubmitted(true);
+    setIsCorrect(correct);
+
+    if (correct) {
+      const nextStreak = streak + 1;
+      setStreak(nextStreak);
+      setBestStreak((prev) => Math.max(prev, nextStreak));
+      setCorrectCount((prev) => prev + 1);
+      setScore((prev) => prev + 100 + Math.min(50, (nextStreak - 1) * 15));
+    } else {
+      setStreak(0);
+    }
+  };
+
+  const handleNext = () => {
+    if (currentIndex + 1 >= total) {
+      setFinished(true);
+      return;
+    }
+    setCurrentIndex((prev) => prev + 1);
+    setSelectedOption(null);
+    setTypedValue("");
+    setIsSubmitted(false);
+    setIsCorrect(false);
+  };
+
+  const handleRestart = () => {
+    setSeed((prev) => prev + 1);
+    setCurrentIndex(0);
+    setSelectedOption(null);
+    setTypedValue("");
+    setIsSubmitted(false);
+    setIsCorrect(false);
+    setScore(0);
+    setStreak(0);
+    setBestStreak(0);
+    setCorrectCount(0);
+    setFinished(false);
+  };
+
+  if (!current || total === 0) {
+    return (
+      <div className="rounded-3xl bg-white border-2 border-[#DDD7C8] p-8 text-center space-y-3">
+        <p className="text-base font-black text-[#202020]">
+          Bu oyunda henüz soru bulunmuyor.
+        </p>
+        <Link
+          href={backHref}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#202020] text-[#F6F3EA] text-xs font-black"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          {backLabel}
+        </Link>
+      </div>
+    );
+  }
+
+  const accuracy = Math.round((correctCount / Math.max(1, total)) * 100);
+  const parts = current.sentence.split("___");
+  const displayedBlank = isSubmitted
+    ? isCorrect
+      ? selectedOption
+      : current.answer
+    : "______";
+
+  const whatsappUrl = shareUrl
+    ? buildWhatsAppShareUrl(title, shareUrl, true)
+    : null;
+
+  if (finished) {
+    return (
+      <div className="max-w-2xl mx-auto rounded-3xl bg-[#FFFDF7] border-2 border-[#202020] shadow-[8px_8px_0_rgba(32,32,32,0.12)] overflow-hidden">
+        <div className="bg-[#202020] text-[#F6F3EA] p-6 sm:p-8 text-center space-y-3">
+          <div className="w-16 h-16 rounded-2xl bg-[#C5EF54] text-[#202020] flex items-center justify-center mx-auto">
+            <Trophy className="w-8 h-8" />
+          </div>
+          <div className="text-xs font-black uppercase tracking-wider text-[#C5EF54]">
+            Tebrikler! Oyun Tamamlandı
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-black text-white">
+            {title}
+          </h2>
+          <p className="text-sm font-semibold text-white/75">
+            {accuracy >= 80
+              ? "Harika iş çıkardın! Grammar kurallarına çok hakimsin."
+              : accuracy >= 50
+                ? "Güzel ilerliyorsun! Tekrar oynayarak tam puan alabilirsin."
+                : "Bir kez daha deneyelim, bu sefer çok daha iyi olacak!"}
+          </p>
+        </div>
+
+        <div className="p-6 sm:p-8 space-y-6">
+          <div className="grid grid-cols-3 gap-3 text-center">
+            <div className="rounded-2xl bg-[#F6F3EA] border border-[#DDD7C8] p-4">
+              <div className="text-2xl font-black text-[#FF7139]">{score}</div>
+              <div className="text-[11px] font-extrabold text-[#6E6759]">
+                Toplam Puan
+              </div>
+            </div>
+            <div className="rounded-2xl bg-[#F6F3EA] border border-[#DDD7C8] p-4">
+              <div className="text-2xl font-black text-emerald-600">
+                {correctCount}/{total}
+              </div>
+              <div className="text-[11px] font-extrabold text-[#6E6759]">
+                Doğru (%{accuracy})
+              </div>
+            </div>
+            <div className="rounded-2xl bg-[#F6F3EA] border border-[#DDD7C8] p-4">
+              <div className="text-2xl font-black text-[#202020]">
+                {bestStreak}x
+              </div>
+              <div className="text-[11px] font-extrabold text-[#6E6759]">
+                En İyi Seri
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={handleRestart}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-[#FF7139] hover:bg-[#eb612a] text-white text-sm font-black transition-colors"
+            >
+              <RotateCcw className="w-4 h-4" />
+              Tekrar Oyna
+            </button>
+            {whatsappUrl && (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-[#25D366] hover:bg-[#1fb959] text-white text-sm font-black transition-colors"
+              >
+                <Share2 className="w-4 h-4" />
+                WhatsApp&apos;ta Paylaş
+              </a>
+            )}
+            <Link
+              href={backHref}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white border-2 border-[#DDD7C8] hover:border-[#202020] text-[#202020] text-sm font-black transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              {backLabel}
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-4 pb-10">
+      {/* Top Meta Bar */}
+      <div className="rounded-2xl bg-[#202020] text-[#F6F3EA] p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-0.5 min-w-0">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#C5EF54]">
+            <Sparkles className="w-3.5 h-3.5" />
+            Grammar Boşluk Doldurma
+          </div>
+          <h1 className="text-base sm:text-lg font-black text-white truncate">
+            {title}
+          </h1>
+          {notes && (
+            <p className="text-xs font-medium text-white/70">{notes}</p>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setPlayMode("choice")}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border transition-colors ${
+              playMode === "choice"
+                ? "bg-[#C5EF54] border-[#C5EF54] text-[#202020]"
+                : "bg-white/10 border-white/15 text-white/80"
+            }`}
+          >
+            <ListChecks className="w-3.5 h-3.5" />
+            Şıklı
+          </button>
+          <button
+            type="button"
+            onClick={() => setPlayMode("type")}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border transition-colors ${
+              playMode === "type"
+                ? "bg-[#C5EF54] border-[#C5EF54] text-[#202020]"
+                : "bg-white/10 border-white/15 text-white/80"
+            }`}
+          >
+            <Keyboard className="w-3.5 h-3.5" />
+            Yazarak
+          </button>
+        </div>
+      </div>
+
+      {/* Progress & Score */}
+      <div className="bg-white rounded-2xl border border-[#DDD7C8] px-4 py-3 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black">
+          <span className="text-[#202020]">
+            Soru {currentIndex + 1} / {total}
+          </span>
+          <div className="flex items-center gap-3">
+            {streak >= 2 && (
+              <span className="inline-flex items-center gap-1 text-[#D44E18]">
+                <Flame className="w-4 h-4 fill-current" />
+                {streak}x Seri!
+              </span>
+            )}
+            <span className="text-[#FF7139]">{score} puan</span>
+          </div>
+        </div>
+        <div className="h-2.5 w-full rounded-full bg-[#ECE6D8] overflow-hidden">
+          <div
+            className="h-full rounded-full bg-[#FF7139] transition-all duration-300"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+      </div>
+
+      {/* Question Card */}
+      <section className="rounded-3xl bg-[#FFFDF7] border-2 border-[#202020] shadow-[6px_6px_0_rgba(32,32,32,0.1)] p-6 sm:p-8 space-y-6">
+        <div className="flex items-center justify-between gap-3">
+          <span className="px-3 py-1 rounded-xl bg-[#FFF1EA] border border-[#FF7139]/40 text-[#C2410C] text-xs font-black">
+            {current.grammarTopic}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => playWordPronunciation(fullSentenceWithAnswer)}
+            disabled={!isSubmitted}
+            title={
+              isSubmitted
+                ? "Doğru cümleyi İngilizce dinle"
+                : "Cevapladıktan sonra cümleyi dinleyebilirsin"
+            }
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border transition-colors ${
+              isSubmitted
+                ? "bg-[#202020] text-[#F6F3EA] border-[#202020] hover:bg-[#353535]"
+                : "bg-[#F6F3EA] text-[#9E9789] border-[#DDD7C8] cursor-not-allowed"
+            }`}
+          >
+            <Volume2 className="w-4 h-4" />
+            Dinle
+          </button>
+        </div>
+
+        {/* Sentence with animated blank */}
+        <p className="text-xl sm:text-3xl font-black text-[#202020] leading-snug text-center py-4">
+          {parts[0]}
+          <span
+            className={`inline-block mx-1.5 px-4 py-1 rounded-2xl border-b-4 align-baseline transition-all ${
+              !isSubmitted
+                ? "bg-[#FFF1EA] border-[#FF7139] text-[#FF7139] min-w-[96px]"
+                : isCorrect
+                  ? "bg-emerald-100 border-emerald-600 text-emerald-800"
+                  : "bg-rose-100 border-rose-600 text-rose-800"
+            }`}
+          >
+            {displayedBlank}
+          </span>
+          {parts.slice(1).join("___")}
+        </p>
+
+        {/* Answer Input Area */}
+        {playMode === "choice" ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {current.shuffledOptions.map((opt) => {
+              const isChosen =
+                selectedOption?.toLowerCase() === opt.toLowerCase();
+              const isRightOpt =
+                opt.toLowerCase() === current.answer.toLowerCase();
+
+              let style =
+                "bg-white border-[#DDD7C8] text-[#202020] hover:border-[#202020] hover:bg-[#F6F3EA] active:scale-[0.98]";
+              if (isSubmitted) {
+                if (isRightOpt) {
+                  style =
+                    "bg-emerald-50 border-emerald-600 text-emerald-900";
+                } else if (isChosen && !isRightOpt) {
+                  style = "bg-rose-50 border-rose-500 text-rose-900";
+                } else {
+                  style =
+                    "bg-[#F6F3EA] border-[#E8E2D5] text-[#9A9385] opacity-70";
+                }
+              }
+
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  disabled={isSubmitted}
+                  onClick={() => submitAnswer(opt)}
+                  className={`px-5 py-4 rounded-2xl border-2 text-base sm:text-lg font-black flex items-center justify-between gap-2 transition-all ${style}`}
+                >
+                  <span>{opt}</span>
+                  {isSubmitted && isRightOpt && (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                  )}
+                  {isSubmitted && isChosen && !isRightOpt && (
+                    <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitAnswer(typedValue);
+            }}
+            className="flex flex-col sm:flex-row gap-2.5"
+          >
+            <input
+              type="text"
+              value={typedValue}
+              disabled={isSubmitted}
+              onChange={(e) => setTypedValue(e.target.value)}
+              placeholder="Boşluğa gelecek kelimeyi yaz..."
+              autoComplete="off"
+              className="flex-1 px-4 py-3.5 rounded-2xl bg-white border-2 border-[#DDD7C8] focus:border-[#202020] focus:outline-none text-base font-bold text-[#202020]"
+            />
+            {!isSubmitted && (
+              <button
+                type="submit"
+                className="px-6 py-3.5 rounded-2xl bg-[#FF7139] hover:bg-[#eb612a] text-white text-sm font-black transition-colors shrink-0"
+              >
+                Kontrol Et
+              </button>
+            )}
+          </form>
+        )}
+
+        {/* Instant Feedback & Explanation */}
+        {isSubmitted && (
+          <div className="space-y-4">
+            <div
+              className={`rounded-2xl p-4 border-2 flex items-start gap-3 ${
+                isCorrect
+                  ? "bg-emerald-50 border-emerald-500 text-emerald-950"
+                  : "bg-rose-50 border-rose-400 text-rose-950"
+              }`}
+            >
+              {isCorrect ? (
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+              ) : (
+                <XCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+              )}
+              <div className="space-y-1 text-sm">
+                <div className="font-black">
+                  {isCorrect
+                    ? "Harika! Doğru cevap 🎉"
+                    : `Doğru cevap: "${current.answer}"`}
+                </div>
+                {current.explanation && (
+                  <p className="font-semibold opacity-90">
+                    {current.explanation}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleNext}
+              className="w-full py-3.5 rounded-2xl bg-[#202020] hover:bg-[#353535] text-[#F6F3EA] text-sm font-black inline-flex items-center justify-center gap-2 transition-colors"
+            >
+              {currentIndex + 1 >= total ? "Sonucu Gör" : "Sonraki Soru"}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

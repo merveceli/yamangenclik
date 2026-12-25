@@ -863,7 +863,7 @@ export default function TeacherFlashcardsManager({
                   className="tfc-input"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Örn: Unit 5 Health Kelimeleri"
+                  placeholder="Örn: 1. Ünite School Life Kelimeleri"
                 />
               </div>
 

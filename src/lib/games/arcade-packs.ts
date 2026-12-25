@@ -59,6 +59,28 @@ export async function listPublishedArcadePacksForStudent(
   }
 }
 
+export async function getPublishedArcadePackById(
+  id: string
+): Promise<ArcadeGamePack | null> {
+  try {
+    const admin = createSupabaseAdminClient();
+    const { data, error } = await admin
+      .from("activities")
+      .select(
+        "id, title, description, type, target_class_ids, question_count, is_published, created_at"
+      )
+      .eq("id", id)
+      .eq("type", "game")
+      .eq("is_published", true)
+      .maybeSingle();
+
+    if (error || !data) return null;
+    return parseArcadePackRow(data);
+  } catch {
+    return null;
+  }
+}
+
 export interface ResolvedArcadeWordsResult {
   words: Word[];
   sourceLabel: string;
@@ -161,12 +183,18 @@ export async function resolveWordsForArcadeGame(params: {
     }
   }
 
-  // 3) Teacher's default Arcade Planet pack for this class & game slug
+  // 3) Teacher's default Arcade Planet vocab pack for this class & game slug
+  const vocabPacks = packs.filter(
+    (p) =>
+      p.payload.mode !== "grammar_fill" &&
+      p.payload.gameSlug !== "bosluk-doldurma" &&
+      p.payload.words.length >= 2
+  );
   const defaultPack =
-    packs.find(
+    vocabPacks.find(
       (p) => p.payload.useAsDefault && p.payload.gameSlug === params.gameSlug
     ) ??
-    packs.find(
+    vocabPacks.find(
       (p) => p.payload.useAsDefault && p.payload.gameSlug === "all"
     ) ??
     null;

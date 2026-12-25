@@ -232,11 +232,11 @@ export default async function TeacherDashboardPage() {
           >
             <Gamepad2 className="w-8 h-8 text-[#D44E18] mb-3" />
             <h2 className="font-extrabold text-slate-900 group-hover:text-[#D44E18]">
-              Oyun Hazırla (Arcade Planet)
+              Oyun Hazırla (Kelime &amp; Grammar)
             </h2>
             <p className="text-xs text-slate-600 mt-1">
-              Mobil oyun kelimelerini seç, 5 üniteyi tek tıkla kur ve sınıflara
-              özel oyun görevleri yayınla.
+              Kelime ve grammar boşluk doldurma oyunları oluştur, linki
+              WhatsApp&apos;tan paylaş ve 5 üniteyi tek tıkla kur.
             </p>
           </Link>
 
