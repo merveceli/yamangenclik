@@ -19,29 +19,6 @@ export default function GameSceneArt({
   zoomOnHover = true,
   objectPosition = "center",
 }: GameSceneArtProps) {
-  const coverKinds: Record<string, GameCoverKind> = {
-    listen_find: "listen",
-    word_hunt: "hunt",
-    matching: "matching",
-    quick_fill: "speed",
-    "hafiza-kartlari": "memory",
-    "labirent-avcisi": "maze",
-    "ucak-yolculugu": "airplane",
-    "balon-patlat": "balloon",
-    "kostebek-yakala": "mole",
-    flashcards: "flashcards",
-    letter_order: "unscramble",
-    quiz_marathon: "quiz",
-  };
-  const coverKind = coverKinds[game.slug];
-  if (coverKind) {
-    return (
-      <div className={`w-full h-full ${locked ? "grayscale opacity-60" : ""}`}>
-        <GameCover kind={coverKind} title={game.title} className="w-full h-full" />
-      </div>
-    );
-  }
-
   const mediaClass = [
     "w-full h-full object-cover",
     zoomOnHover
@@ -62,7 +39,31 @@ export default function GameSceneArt({
         style={{ objectPosition }}
         loading="lazy"
         decoding="async"
+        referrerPolicy="no-referrer"
       />
+    );
+  }
+
+  const coverKinds: Record<string, GameCoverKind> = {
+    listen_find: "listen",
+    word_hunt: "hunt",
+    matching: "matching",
+    quick_fill: "speed",
+    "hafiza-kartlari": "memory",
+    "labirent-avcisi": "maze",
+    "ucak-yolculugu": "airplane",
+    "balon-patlat": "balloon",
+    "kostebek-yakala": "mole",
+    flashcards: "flashcards",
+    letter_order: "unscramble",
+    quiz_marathon: "quiz",
+  };
+  const coverKind = coverKinds[game.slug];
+  if (coverKind) {
+    return (
+      <div className={`w-full h-full ${locked ? "grayscale opacity-60" : ""}`}>
+        <GameCover kind={coverKind} title={game.title} className="w-full h-full" />
+      </div>
     );
   }
 

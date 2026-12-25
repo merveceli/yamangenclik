@@ -354,8 +354,8 @@ export default function GamesHubClient({
                     onClick={() => openGameOrLock(game)}
                     className="group rounded-2xl bg-[#202020] border border-[#DDD7C8] hover:border-[#68665F] overflow-hidden text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7139]"
                   >
-                    <div className="relative aspect-video w-full bg-[#202020] overflow-hidden">
-                      <GameSceneArt game={game} className="brightness-110" />
+                    <div className="relative aspect-video w-full bg-[#ECE6D8] overflow-hidden">
+                      <GameSceneArt game={game} />
                       <div className="absolute inset-0 bg-[#202020]/45 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity flex items-center justify-center">
                         <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF7139] text-[#202020] font-[family-name:var(--font-sora)] font-bold text-sm">
                           <Play className="w-4 h-4 fill-current" />
@@ -639,7 +639,7 @@ export default function GamesHubClient({
                         className="absolute top-3 right-3 w-9 h-9 rounded-xl bg-[#202020]/85 border border-[#DDD7C8] flex items-center justify-center text-[#F6F3EA] hover:border-[#FF7139] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7139]"
                       >
                         <Heart
-                          className={`w-4 h-4 ${fav ? "fill-[#FF7139] text-[#FF7139]" : "text-[#68665F]"}`}
+                          className={`w-4 h-4 ${fav ? "fill-[#FF7139] text-[#FF7139]" : "text-[#F6F3EA]/80"}`}
                         />
                       </button>
 
