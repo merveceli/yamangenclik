@@ -9,6 +9,7 @@ import TeacherSessionsPanel, {
   type StudentSessionRecord,
 } from "@/components/TeacherSessionsPanel";
 import TeacherTributeNote from "@/components/TeacherTributeNote";
+import PWAInstallButton from "@/components/PWAInstallButton";
 
 export const dynamic = "force-dynamic";
 
@@ -19,24 +20,28 @@ export default async function TeacherDashboardPage() {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { data: classes } = await supabase
-    .from("classes")
-    .select("id, name, label")
-    .eq("school_id", teacher.school_id)
-    .order("name", { ascending: true });
-
-  const { data: students } = await supabase
-    .from("students")
-    .select("id, class_id, class_name, gender, total_points")
-    .eq("school_id", teacher.school_id);
-
-  const { data: sessionRows, error: sessionsError } = await supabase
-    .from("student_sessions")
-    .select(
-      "id, student_id, student_no, full_name, class_name, gender, login_at, logout_at"
-    )
-    .order("login_at", { ascending: false })
-    .limit(500);
+  const [
+    { data: classes },
+    { data: students },
+    { data: sessionRows, error: sessionsError },
+  ] = await Promise.all([
+    supabase
+      .from("classes")
+      .select("id, name, label")
+      .eq("school_id", teacher.school_id)
+      .order("name", { ascending: true }),
+    supabase
+      .from("students")
+      .select("id, class_id, class_name, gender, total_points")
+      .eq("school_id", teacher.school_id),
+    supabase
+      .from("student_sessions")
+      .select(
+        "id, student_id, student_no, full_name, class_name, gender, login_at, logout_at"
+      )
+      .order("login_at", { ascending: false })
+      .limit(500),
+  ]);
 
   const sessions: StudentSessionRecord[] = (sessionRows ?? []).map((row) => ({
     id: row.id,
@@ -84,7 +89,10 @@ export default async function TeacherDashboardPage() {
               Hoş geldiniz, <strong className="text-[#F6F3EA]">{teacher.full_name}</strong>
             </p>
           </div>
-          <TeacherLogoutButton />
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <PWAInstallButton variant="light" />
+            <TeacherLogoutButton />
+          </div>
         </div>
       </header>
 

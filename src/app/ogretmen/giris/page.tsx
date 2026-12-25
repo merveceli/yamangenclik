@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Mail, Lock, ArrowLeft, LogIn } from "lucide-react";
+import { Mail, Lock, ArrowLeft, LogIn, Loader2 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export default function TeacherLoginPage() {
@@ -121,9 +121,13 @@ export default function TeacherLoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 rounded-2xl bg-[#0F7A3E] hover:bg-[#138D49] active:translate-y-0.5 disabled:opacity-50 text-white font-black border-b-4 border-[#09542A] flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/15 transition-all cursor-pointer"
+              className="w-full py-3.5 rounded-2xl bg-[#0F7A3E] hover:bg-[#138D49] active:translate-y-0.5 disabled:opacity-70 text-white font-black border-b-4 border-[#09542A] flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/15 transition-all cursor-pointer"
             >
-              <LogIn className="w-5 h-5" />
+              {loading ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <LogIn className="w-5 h-5" />
+              )}
               {loading ? "Giriş Yapılıyor..." : "Giriş Yap"}
             </button>
           </form>

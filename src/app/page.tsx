@@ -15,6 +15,7 @@ import {
 } from "@/lib/supabase/server";
 import StudentLoginForm from "@/components/StudentLoginForm";
 import SchoolLogo from "@/components/SchoolLogo";
+import PWAInstallButton from "@/components/PWAInstallButton";
 import { TR } from "@/content/tr";
 import styles from "./page.module.css";
 
@@ -155,6 +156,7 @@ export default async function HomePage() {
               <span />
               <span />
             </label>
+            <PWAInstallButton variant="dark" />
             <Link href="/ogretmen/giris" className={styles.pill}>
               {TR.login.teacherLink}
             </Link>

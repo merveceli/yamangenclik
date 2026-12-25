@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Hash, UserRound } from "lucide-react";
+import { ArrowRight, Hash, Loader2, UserRound } from "lucide-react";
 import SchoolLogo from "@/components/SchoolLogo";
 import { CampusButton } from "@/components/ui/CampusPrimitives";
 import { TR } from "@/content/tr";
@@ -166,7 +166,11 @@ export default function StudentLoginForm({
             className="w-full py-3.5 text-[16px]"
           >
             <span>{loading ? TR.login.submitting : TR.login.submit}</span>
-            <ArrowRight className="w-4 h-4" />
+            {loading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <ArrowRight className="w-4 h-4" />
+            )}
           </CampusButton>
         </form>
       </div>

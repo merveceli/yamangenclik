@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import PreferencesHydrator from "@/components/PreferencesHydrator";
 import PoolNotificationBanner from "@/components/PoolNotificationBanner";
+import PWAInstallButton from "@/components/PWAInstallButton";
 import type {
   NotificationCategory,
   PoolNotificationSummary,
@@ -398,6 +399,9 @@ export default function StudentShell({
 
         <div className="ys-sidebar-footer">
           <div className="ys-sidebar-wave" aria-hidden="true" />
+          <div className="mb-3 px-1">
+            <PWAInstallButton variant="light" />
+          </div>
           <div className="ys-sidebar-quote">
             Learn
             <br />
