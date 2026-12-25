@@ -13,6 +13,8 @@ import {
   Sparkles,
   Volume2,
 } from "lucide-react";
+import FlashcardImage from "@/components/flashcards/FlashcardImage";
+import "@/components/flashcards/FlashcardsHub.css";
 import "./WordNotebookClient.css";
 
 export interface NotebookWord {
@@ -231,9 +233,12 @@ export default function WordNotebookClient({
               <div
                 role="button"
                 tabIndex={0}
-                className={`wn-flashcard ${
-                  revealed ? "wn-flashcard--revealed" : ""
-                }`}
+                className="wn-flip-scene"
+                aria-label={
+                  revealed
+                    ? "Kartın ön yüzüne dönmek için dokun"
+                    : "Türkçe anlamını görmek için dokun"
+                }
                 onClick={() => setRevealed((prev) => !prev)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -242,36 +247,76 @@ export default function WordNotebookClient({
                   }
                 }}
               >
-                {current.unit && (
-                  <span className="wn-unit-tag">{current.unit}</span>
-                )}
-                <h2 className="wn-flashcard-word">{current.word}</h2>
-                <button
-                  type="button"
-                  className="wn-secondary-btn"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    speakWord(current.word);
-                  }}
+                <div
+                  className={`wn-flip-inner ${
+                    revealed ? "is-flipped" : ""
+                  }`}
                 >
-                  <Volume2 size={16} />
-                  Dinle
-                </button>
-
-                {revealed ? (
-                  <>
-                    <div className="wn-flashcard-meaning">
-                      {current.meaning || "Anlam eklenmemiş"}
+                  {/* FRONT FACE: English word + AI-fetched image */}
+                  <div className="wn-flip-face wn-flip-face--front">
+                    <div className="wn-flip-top">
+                      <span className="wn-unit-tag">
+                        {current.unit || "Kelime Defterim"}
+                      </span>
+                      <button
+                        type="button"
+                        className="wn-secondary-btn wn-flip-audio"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          speakWord(current.word);
+                        }}
+                      >
+                        <Volume2 size={15} />
+                        Dinle
+                      </button>
                     </div>
-                    {current.example && (
-                      <p className="wn-example">{current.example}</p>
-                    )}
-                  </>
-                ) : (
-                  <div className="wn-flashcard-hint">
-                    Anlamını görmek için karta dokun
+
+                    <div className="wn-flip-body">
+                      <FlashcardImage
+                        english={current.word}
+                        turkish={current.meaning}
+                        exampleSentence={current.example}
+                      />
+                      <h2 className="wn-flashcard-word">{current.word}</h2>
+                    </div>
+
+                    <div className="wn-flashcard-hint">
+                      Türkçe anlamını görmek için karta dokun
+                    </div>
                   </div>
-                )}
+
+                  {/* BACK FACE: Turkish translation + example */}
+                  <div className="wn-flip-face wn-flip-face--back">
+                    <div className="wn-flip-top">
+                      <span className="wn-unit-tag">Türkçe Anlamı</span>
+                      <button
+                        type="button"
+                        className="wn-secondary-btn wn-flip-audio"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          speakWord(current.word);
+                        }}
+                      >
+                        <Volume2 size={15} />
+                        Tekrar Dinle
+                      </button>
+                    </div>
+
+                    <div className="wn-flip-body">
+                      <div className="wn-flashcard-meaning">
+                        {current.meaning || "Anlam eklenmemiş"}
+                      </div>
+                      <span className="wn-flip-word-ref">{current.word}</span>
+                      {current.example && (
+                        <p className="wn-example">{current.example}</p>
+                      )}
+                    </div>
+
+                    <div className="wn-flashcard-hint">
+                      Ön yüze dönmek için karta dokun
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <div className="wn-review-actions">

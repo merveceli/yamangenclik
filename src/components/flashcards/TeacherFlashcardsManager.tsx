@@ -9,9 +9,11 @@ import {
   Copy,
   Edit3,
   Layers,
+  Loader2,
   Plus,
   Search,
   Send,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -134,6 +136,8 @@ export default function TeacherFlashcardsManager({
   const [poolSearch, setPoolSearch] = useState("");
   const [poolUnitFilter, setPoolUnitFilter] = useState("");
   const [savingDeck, setSavingDeck] = useState(false);
+  const [findingImageIdx, setFindingImageIdx] = useState<number | null>(null);
+  const [findingAllImages, setFindingAllImages] = useState(false);
 
   // Assignment modal state
   const [assignDeck, setAssignDeck] = useState<TeacherDeckSummary | null>(null);
@@ -301,6 +305,111 @@ export default function TeacherFlashcardsManager({
 
   function removeCard(index: number) {
     setCards((prev) => prev.filter((_, idx) => idx !== index));
+  }
+
+  async function handleFindImageForCard(index: number, refresh = false) {
+    const target = cards[index];
+    if (!target || !target.english.trim()) {
+      setMessage({
+        type: "error",
+        text: "Önce kartın İngilizce kelimesini girin.",
+      });
+      return;
+    }
+
+    setFindingImageIdx(index);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/teacher/flashcards/find-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          english: target.english,
+          turkish: target.turkish || null,
+          exampleSentence: target.exampleSentence || null,
+          wordId: target.wordId ?? null,
+          flashcardId: target.id ?? null,
+          refresh,
+        }),
+      });
+      const json = (await res.json()) as {
+        imageUrl?: string | null;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(json.error || "Görsel aranamadı.");
+      }
+      if (!json.imageUrl) {
+        setMessage({
+          type: "error",
+          text: `"${target.english}" için uygun görsel bulunamadı.`,
+        });
+        return;
+      }
+      updateCard(index, { imageUrl: json.imageUrl });
+      setMessage({
+        type: "ok",
+        text: `"${target.english}" için AI görsel eklendi.`,
+      });
+    } catch (err) {
+      setMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : "Görsel bulunamadı.",
+      });
+    } finally {
+      setFindingImageIdx(null);
+    }
+  }
+
+  async function handleFindAllMissingImages() {
+    const targets = cards
+      .map((c, idx) => ({ c, idx }))
+      .filter(({ c }) => c.english.trim() && !c.imageUrl?.trim());
+
+    if (targets.length === 0) {
+      setMessage({
+        type: "ok",
+        text: "Tüm kartlarda zaten görsel bulunuyor.",
+      });
+      return;
+    }
+
+    setFindingAllImages(true);
+    setMessage(null);
+    let foundCount = 0;
+
+    for (const { c, idx } of targets) {
+      try {
+        const res = await fetch("/api/teacher/flashcards/find-image", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            english: c.english,
+            turkish: c.turkish || null,
+            exampleSentence: c.exampleSentence || null,
+            wordId: c.wordId ?? null,
+            flashcardId: c.id ?? null,
+          }),
+        });
+        if (!res.ok) continue;
+        const json = (await res.json()) as { imageUrl?: string | null };
+        if (json.imageUrl) {
+          foundCount += 1;
+          updateCard(idx, { imageUrl: json.imageUrl });
+        }
+      } catch {
+        // Continue with next card
+      }
+    }
+
+    setFindingAllImages(false);
+    setMessage({
+      type: foundCount > 0 ? "ok" : "error",
+      text:
+        foundCount > 0
+          ? `${foundCount} / ${targets.length} kart için AI ile görsel bulundu.`
+          : "Eksik kartlar için uygun görsel bulunamadı.",
+    });
   }
 
   async function handleSaveDeck() {
@@ -895,14 +1004,33 @@ export default function TeacherFlashcardsManager({
               <strong style={{ fontSize: "14px" }}>
                 Destedeki Kartlar ({cards.length})
               </strong>
-              <button
-                type="button"
-                className="tfc-btn tfc-btn--ink"
-                onClick={addBlankCard}
-              >
-                <Plus size={14} />
-                Yeni Kart Ekle
-              </button>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                {cards.length > 0 && (
+                  <button
+                    type="button"
+                    className="tfc-btn tfc-btn--primary"
+                    disabled={findingAllImages || findingImageIdx !== null}
+                    onClick={handleFindAllMissingImages}
+                  >
+                    {findingAllImages ? (
+                      <Loader2 size={14} className="tfc-spin" />
+                    ) : (
+                      <Sparkles size={14} />
+                    )}
+                    {findingAllImages
+                      ? "Görseller Bulunuyor..."
+                      : "Eksik Görselleri AI ile Bul"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="tfc-btn tfc-btn--ink"
+                  onClick={addBlankCard}
+                >
+                  <Plus size={14} />
+                  Yeni Kart Ekle
+                </button>
+              </div>
             </div>
 
             {cards.length === 0 ? (
@@ -981,16 +1109,58 @@ export default function TeacherFlashcardsManager({
                         }
                       />
                     </div>
-                    <div className="tfc-field">
-                      <label className="tfc-label">Görsel URL (Opsiyonel)</label>
-                      <input
-                        className="tfc-input"
-                        value={card.imageUrl ?? ""}
-                        placeholder="https://..."
-                        onChange={(e) =>
-                          updateCard(idx, { imageUrl: e.target.value })
-                        }
-                      />
+                    <div className="tfc-field tfc-field--full">
+                      <label className="tfc-label">
+                        Ön Yüz Görseli (AI Otomatik Bulur veya Manuel URL)
+                      </label>
+                      <div className="tfc-img-row">
+                        {card.imageUrl?.trim() ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={card.imageUrl}
+                            alt={card.english || "Kart görseli"}
+                            className="tfc-img-thumb"
+                            referrerPolicy="no-referrer"
+                          />
+                        ) : (
+                          <div className="tfc-img-thumb tfc-img-thumb--empty">
+                            Yok
+                          </div>
+                        )}
+                        <input
+                          className="tfc-input"
+                          value={card.imageUrl ?? ""}
+                          placeholder="Boş bırakırsanız AI öğrenci kartında otomatik bulur"
+                          onChange={(e) =>
+                            updateCard(idx, { imageUrl: e.target.value })
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="tfc-btn tfc-btn--primary"
+                          style={{ whiteSpace: "nowrap" }}
+                          disabled={
+                            findingImageIdx === idx ||
+                            findingAllImages ||
+                            !card.english.trim()
+                          }
+                          onClick={() =>
+                            handleFindImageForCard(
+                              idx,
+                              Boolean(card.imageUrl?.trim())
+                            )
+                          }
+                        >
+                          {findingImageIdx === idx ? (
+                            <Loader2 size={14} className="tfc-spin" />
+                          ) : (
+                            <Sparkles size={14} />
+                          )}
+                          {card.imageUrl?.trim()
+                            ? "Farklı Görsel"
+                            : "AI Görsel Bul"}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

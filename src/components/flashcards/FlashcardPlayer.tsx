@@ -14,6 +14,9 @@ import {
 import type { FlashcardItem } from "@/lib/flashcards/types";
 import { calculateAccuracyPct } from "@/lib/flashcards/types";
 import { getTtsRateFromPreferences } from "@/lib/preferences";
+import FlashcardImage, {
+  fetchWordImageClient,
+} from "@/components/flashcards/FlashcardImage";
 import "./FlashcardsHub.css";
 
 interface ActiveSessionState {
@@ -73,6 +76,19 @@ export default function FlashcardPlayer({
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToast(null), 2400);
   }, []);
+
+  useEffect(() => {
+    const nextCard = roundCards[currentIndex + 1];
+    if (nextCard && !nextCard.imageUrl) {
+      fetchWordImageClient({
+        english: nextCard.english,
+        turkish: nextCard.turkish,
+        exampleSentence: nextCard.exampleSentence,
+        flashcardId: nextCard.id,
+        wordId: nextCard.wordId,
+      });
+    }
+  }, [roundCards, currentIndex]);
 
   useEffect(() => {
     return () => {
@@ -586,6 +602,14 @@ export default function FlashcardPlayer({
             </div>
 
             <div className="fcp-face-body">
+              <FlashcardImage
+                english={currentCard.english}
+                turkish={currentCard.turkish}
+                exampleSentence={currentCard.exampleSentence}
+                flashcardId={currentCard.id}
+                wordId={currentCard.wordId}
+                imageUrl={currentCard.imageUrl}
+              />
               <h3 className="fcp-word">{currentCard.english}</h3>
               {currentCard.phonetic && (
                 <span className="fcp-phonetic">{currentCard.phonetic}</span>
@@ -594,14 +618,14 @@ export default function FlashcardPlayer({
 
             <div className="fcp-flip-hint">
               <RefreshCw size={13} />
-              Anlamını görmek için karta dokun
+              Türkçe anlamını görmek için karta dokun
             </div>
           </div>
 
           {/* BACK FACE */}
           <div className="fcp-face fcp-face--back">
             <div className="fcp-face-top">
-              <span className="fcp-unit-tag">{currentCard.english}</span>
+              <span className="fcp-unit-tag">Türkçe Anlamı</span>
               <button
                 type="button"
                 className={`fcp-audio-btn ${
@@ -619,15 +643,8 @@ export default function FlashcardPlayer({
             </div>
 
             <div className="fcp-face-body">
-              {currentCard.imageUrl && (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={currentCard.imageUrl}
-                  alt={currentCard.english}
-                  className="fcp-card-img"
-                />
-              )}
               <h3 className="fcp-meaning">{currentCard.turkish}</h3>
+              <span className="fcp-back-word-ref">{currentCard.english}</span>
 
               {currentCard.exampleSentence && (
                 <div className="fcp-example-box">

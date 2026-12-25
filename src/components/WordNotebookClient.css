@@ -418,51 +418,107 @@
   transition: width 0.25s ease;
 }
 
-.wn-flashcard {
+.wn-flip-scene {
+  perspective: 1200px;
+  width: 100%;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wn-flip-inner {
+  position: relative;
+  width: 100%;
+  min-height: 410px;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wn-flip-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.wn-flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 22px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  box-shadow: 0 14px 32px rgba(32, 32, 32, 0.08);
+}
+
+.wn-flip-face--front {
   background-color: #ffffff;
   border: 2px solid #202020;
-  border-radius: 20px;
-  padding: 36px 28px;
-  min-height: 270px;
+  transform: rotateY(0deg);
+}
+
+.wn-flip-face--back {
+  background: linear-gradient(160deg, #fffaf4 0%, #fde8d6 100%);
+  border: 2px solid #f26e35;
+  transform: rotateY(180deg);
+}
+
+.wn-flip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wn-flip-audio {
+  padding: 7px 13px;
+  font-size: 12px;
+  border-radius: 999px;
+}
+
+.wn-flip-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 16px;
-  box-shadow: 0 14px 32px rgba(32, 32, 32, 0.08);
-  cursor: pointer;
-  transition: background-color 0.2s ease, transform 0.15s ease;
+  gap: 12px;
 }
 
-.wn-flashcard:hover {
-  transform: translateY(-2px);
-}
-
-.wn-flashcard--revealed {
-  background-color: #fcfbf7;
-  border-color: #16a34a;
+.wn-flip-word-ref {
+  font-size: 13px;
+  font-weight: 700;
+  color: #5e5a52;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.78);
 }
 
 .wn-flashcard-word {
   margin: 0;
   font-family: var(--font-display, "Bricolage Grotesque", ui-sans-serif, sans-serif);
-  font-size: 34px;
+  font-size: 32px;
   font-weight: 900;
   color: #202020;
   word-break: break-word;
 }
 
 .wn-flashcard-hint {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
-  color: #827f75;
+  color: #6f6a60;
+  text-align: center;
 }
 
 .wn-flashcard-meaning {
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 900;
-  color: #166534;
+  color: #202020;
 }
 
 .wn-review-actions {

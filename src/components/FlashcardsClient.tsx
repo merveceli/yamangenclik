@@ -19,6 +19,10 @@ import {
   playWordPronunciation,
   warmUpSpeechSynthesis,
 } from "@/lib/audio/client";
+import FlashcardImage, {
+  fetchWordImageClient,
+} from "@/components/flashcards/FlashcardImage";
+import "@/components/flashcards/FlashcardsHub.css";
 
 export default function FlashcardsClient() {
   const [selectedTheme, setSelectedTheme] = useState<string>("all");
@@ -38,6 +42,17 @@ export default function FlashcardsClient() {
   }, [selectedTheme]);
 
   const currentCard = cards[currentIndex] ?? cards[0];
+
+  useEffect(() => {
+    const nextCard = cards[(currentIndex + 1) % Math.max(cards.length, 1)];
+    if (nextCard && nextCard !== currentCard) {
+      fetchWordImageClient({
+        english: nextCard.word,
+        turkish: nextCard.turkishMeaning,
+        exampleSentence: nextCard.contextSentence,
+      });
+    }
+  }, [cards, currentIndex, currentCard]);
 
   function handleThemeChange(theme: string) {
     setSelectedTheme(theme);
@@ -123,7 +138,7 @@ export default function FlashcardsClient() {
             onClick={() => handleThemeChange("all")}
             className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition ${
               selectedTheme === "all"
-                ? "bg-[#FFFDF7] text-white shadow-sm"
+                ? "bg-[#202020] text-[#F6F3EA] shadow-sm"
                 : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
             }`}
           >
@@ -136,7 +151,7 @@ export default function FlashcardsClient() {
               onClick={() => handleThemeChange(theme)}
               className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                 selectedTheme === theme
-                  ? "bg-[#FFFDF7] text-white shadow-sm"
+                  ? "bg-[#202020] text-[#F6F3EA] shadow-sm"
                   : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
               }`}
             >
@@ -149,55 +164,37 @@ export default function FlashcardsClient() {
       {/* 3D Flip Card */}
       <div
         className="cursor-pointer select-none"
-        style={{ perspective: "1000px" }}
+        style={{ perspective: "1200px" }}
+        role="button"
+        tabIndex={0}
         onClick={() => setIsFlipped((prev) => !prev)}
+        onKeyDown={(e) => {
+          if (e.key === " " || e.key === "Enter") {
+            e.preventDefault();
+            setIsFlipped((prev) => !prev);
+          }
+        }}
       >
         <div
-          className="relative h-72 w-full transition-transform duration-500"
+          className="relative min-h-[420px] w-full transition-transform duration-500"
           style={{
             transformStyle: "preserve-3d",
+            WebkitTransformStyle: "preserve-3d",
             transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
           }}
         >
-          {/* Front Face */}
+          {/* Front Face: English word + AI image */}
           <div
-            className="absolute inset-0 flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-            style={{ backfaceVisibility: "hidden" }}
-          >
-            <div className="flex items-center justify-between">
-              <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
-                {THEME_LABELS_TR[currentCard.theme]}
-              </span>
-              <span className="text-xs font-semibold text-slate-400">
-                Ön Yüz
-              </span>
-            </div>
-
-            <div className="space-y-3 text-center">
-              <p className="text-lg font-extrabold text-slate-800 sm:text-xl leading-relaxed">
-                {currentCard.contextSentence}
-              </p>
-              <p className="text-xs font-semibold text-slate-400">
-                {currentCard.englishDefinition}
-              </p>
-            </div>
-
-            <div className="text-center text-xs font-bold text-[#202020]">
-              Cevabı görmek için karta tıkla
-            </div>
-          </div>
-
-          {/* Back Face */}
-          <div
-            className="absolute inset-0 flex flex-col justify-between rounded-2xl border border-[#DDD7C8] bg-[#FFFDF7]/60 p-6 shadow-sm"
+            className="absolute inset-0 flex flex-col justify-between rounded-3xl border border-[#DDD7C8] bg-[#FFFDF7] p-6 shadow-md"
             style={{
               backfaceVisibility: "hidden",
-              transform: "rotateY(180deg)",
+              WebkitBackfaceVisibility: "hidden",
+              transform: "rotateY(0deg)",
             }}
           >
-            <div className="flex items-center justify-between">
-              <span className="rounded-lg bg-[#FFFDF7] px-2.5 py-1 text-[11px] font-bold text-[#202020]">
-                Cevap
+            <div className="flex items-center justify-between gap-2">
+              <span className="rounded-full bg-[#F2EDE2] px-3 py-1 text-[11px] font-extrabold text-[#4A463E]">
+                {THEME_LABELS_TR[currentCard.theme]}
               </span>
               <button
                 type="button"
@@ -205,7 +202,7 @@ export default function FlashcardsClient() {
                   e.stopPropagation();
                   playWordPronunciation(currentCard.word);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFFDF7] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#FFFDF7] transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#DDD7C8] bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#202020] hover:border-[#FF7139] transition cursor-pointer"
                 title="Telaffuzu dinle"
               >
                 <Volume2 className="h-4 w-4" />
@@ -213,20 +210,80 @@ export default function FlashcardsClient() {
               </button>
             </div>
 
-            <div className="space-y-2 text-center">
-              <div className="text-3xl font-black text-slate-900">
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 py-3 text-center">
+              <FlashcardImage
+                english={currentCard.word}
+                turkish={currentCard.turkishMeaning}
+                exampleSentence={currentCard.contextSentence}
+              />
+              <div className="text-3xl font-black text-[#202020] sm:text-4xl">
                 {currentCard.word}
               </div>
-              <div className="font-mono text-xs text-slate-500">
-                {currentCard.phonetic} • {currentCard.turkishPronunciation}
-              </div>
-              <div className="text-lg font-extrabold text-[#202020]">
-                {currentCard.turkishMeaning}
-              </div>
+              {currentCard.phonetic && (
+                <div className="rounded-full bg-[#F2EDE2] px-3 py-1 font-mono text-xs font-semibold text-[#5E5A52]">
+                  {currentCard.phonetic}
+                  {currentCard.turkishPronunciation
+                    ? ` • ${currentCard.turkishPronunciation}`
+                    : ""}
+                </div>
+              )}
             </div>
 
-            <div className="text-center text-xs font-semibold text-slate-500">
-              Tekrar çevirmek için tıkla
+            <div className="text-center text-xs font-bold text-[#6F6A60]">
+              Türkçe anlamını görmek için karta dokun
+            </div>
+          </div>
+
+          {/* Back Face: Turkish meaning + example sentence */}
+          <div
+            className="absolute inset-0 flex flex-col justify-between rounded-3xl border border-[#F26E35]/35 bg-gradient-to-br from-[#FFFAF4] to-[#FDE8D6] p-6 shadow-md"
+            style={{
+              backfaceVisibility: "hidden",
+              WebkitBackfaceVisibility: "hidden",
+              transform: "rotateY(180deg)",
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="rounded-full bg-white/80 px-3 py-1 text-[11px] font-extrabold text-[#202020]">
+                Türkçe Anlamı
+              </span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  playWordPronunciation(currentCard.word);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#202020] px-3.5 py-1.5 text-xs font-bold text-[#F6F3EA] hover:bg-[#333] transition cursor-pointer"
+                title="Telaffuzu dinle"
+              >
+                <Volume2 className="h-4 w-4" />
+                Tekrar Dinle
+              </button>
+            </div>
+
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 overflow-y-auto py-3 text-center">
+              <div className="text-3xl font-black text-[#202020]">
+                {currentCard.turkishMeaning}
+              </div>
+              <span className="rounded-full bg-white/75 px-3 py-0.5 text-xs font-bold text-[#5E5A52]">
+                {currentCard.word}
+              </span>
+              {currentCard.contextSentence && (
+                <div className="w-full rounded-2xl border border-[#202020]/10 bg-white/85 p-3.5 text-left">
+                  <p className="text-sm font-bold text-[#202020]">
+                    {currentCard.contextSentence}
+                  </p>
+                  {currentCard.englishDefinition && (
+                    <p className="mt-1 text-xs font-medium text-[#6F6A60]">
+                      {currentCard.englishDefinition}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="text-center text-xs font-bold text-[#6F6A60]">
+              Ön yüze dönmek için karta dokun
             </div>
           </div>
         </div>
