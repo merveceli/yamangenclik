@@ -1,0 +1,388 @@
+/* ==========================================================================
+   Teacher Dashboard Tabs — Single Active Section, Mobile-First Vanilla CSS
+   ========================================================================== */
+
+.tdt-page {
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 18px 20px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  font-family: var(--font-sans, "DM Sans", ui-sans-serif, system-ui, sans-serif);
+  color: #202020;
+}
+
+.tdt-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: #fcfbf7;
+  border: 1.5px solid #ddd7c8;
+}
+
+.tdt-title {
+  margin: 0;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: clamp(20px, 2.6vw, 26px);
+  font-weight: 800;
+  color: #202020;
+  line-height: 1.15;
+}
+
+.tdt-welcome {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: #666157;
+  font-weight: 600;
+}
+
+.tdt-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Single-Section Tab Bar */
+.tdt-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px;
+  background: #fcfbf7;
+  border: 2px solid #ddd7c8;
+  border-radius: 16px;
+}
+
+.tdt-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 8px 14px;
+  border-radius: 11px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: #5b564c;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.tdt-tab-btn:hover {
+  background: #efeae0;
+  color: #202020;
+}
+
+.tdt-tab-btn.is-active {
+  background: #202020;
+  color: #c5ef54;
+}
+
+/* Active Section Header & Faded Helper Line */
+.tdt-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tdt-section-title {
+  margin: 0;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: 19px;
+  font-weight: 800;
+  color: #202020;
+}
+
+.tdt-section-hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #706a5f;
+  font-weight: 500;
+}
+
+.tdt-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Summary Class Cards */
+.tdt-class-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.tdt-class-card {
+  background: #ffffff;
+  border: 1.5px solid #ddd7c8;
+  border-radius: 18px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  box-shadow: 0 8px 22px rgba(32, 32, 32, 0.05);
+}
+
+.tdt-class-pill {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: #f6f3ea;
+  border: 1px solid #ddd7c8;
+  color: #202020;
+  font-size: 12.5px;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+.tdt-class-count {
+  font-size: 24px;
+  font-weight: 900;
+  color: #202020;
+  line-height: 1.1;
+}
+
+.tdt-class-points {
+  margin-top: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #6b655a;
+}
+
+.tdt-manage-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: #202020;
+  color: #f6f3ea;
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tdt-manage-btn:hover {
+  background: #333333;
+}
+
+/* AI Quick Banner */
+.tdt-ai-banner {
+  border-radius: 20px;
+  background: #202020;
+  color: #f6f3ea;
+  padding: 20px 22px;
+  border: 2px solid #202020;
+  box-shadow: 5px 5px 0 rgba(255, 113, 57, 0.3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.tdt-ai-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 600px;
+}
+
+.tdt-ai-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #c5ef54;
+}
+
+.tdt-ai-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.tdt-ai-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: rgba(246, 243, 234, 0.78);
+}
+
+.tdt-ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.tdt-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.tdt-cta-btn--orange {
+  background: #ff7139;
+  color: #202020;
+}
+
+.tdt-cta-btn--lime {
+  background: #c5ef54;
+  color: #202020;
+}
+
+/* Modules Grid */
+.tdt-modules-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.tdt-mod-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px;
+  border-radius: 18px;
+  border: 1.5px solid #ddd7c8;
+  background: #ffffff;
+  text-decoration: none;
+  color: #202020;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+  box-shadow: 0 6px 18px rgba(32, 32, 32, 0.04);
+}
+
+.tdt-mod-card:hover {
+  transform: translateY(-2px);
+  border-color: #202020;
+}
+
+.tdt-mod-card--dark {
+  background: #202020;
+  border-color: #202020;
+  color: #ffffff;
+}
+
+.tdt-mod-card--orange {
+  background: #fff1ea;
+  border: 2px solid #ff7139;
+}
+
+.tdt-mod-card--green {
+  background: #f3fce0;
+  border: 2px solid #65a30d;
+}
+
+.tdt-mod-title {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: inherit;
+}
+
+.tdt-mod-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: #666157;
+}
+
+.tdt-mod-card--dark .tdt-mod-desc {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Responsive (Mobile <= 768px) */
+@media (max-width: 960px) {
+  .tdt-modules-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .tdt-page {
+    padding: 12px 14px 20px;
+    gap: 14px;
+  }
+
+  .tdt-header {
+    padding: 15px 14px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tdt-header-actions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tdt-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    padding: 5px;
+  }
+
+  .tdt-tab-btn {
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11.5px;
+    padding: 8px 6px;
+    min-height: 54px;
+    text-align: center;
+  }
+
+  .tdt-class-grid,
+  .tdt-modules-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tdt-class-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tdt-manage-btn,
+  .tdt-ai-actions,
+  .tdt-cta-btn {
+    width: 100%;
+  }
+
+  .tdt-ai-actions {
+    flex-direction: column;
+  }
+
+  .tdt-ai-banner {
+    padding: 16px;
+  }
+}
