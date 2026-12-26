@@ -170,14 +170,17 @@
   justify-content: center;
   gap: 6px;
   min-height: 44px;
-  padding: 0 18px;
+  padding: 10px 14px;
   border-radius: 12px;
   background: #202020;
   color: #f6f3ea;
   text-decoration: none;
   font-size: 13.5px;
   font-weight: 800;
-  white-space: nowrap;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  word-break: break-word;
   flex-shrink: 0;
 }
 
@@ -244,12 +247,15 @@
   justify-content: center;
   gap: 7px;
   min-height: 44px;
-  padding: 0 16px;
+  padding: 10px 14px;
   border-radius: 12px;
   text-decoration: none;
   font-size: 13px;
   font-weight: 800;
-  white-space: nowrap;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  word-break: break-word;
 }
 
 .tdt-cta-btn--orange {

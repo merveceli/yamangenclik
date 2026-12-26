@@ -151,11 +151,11 @@ export default function GameShell({
         }`}
       >
         <div
-          className={`max-w-4xl mx-auto flex items-center justify-between gap-2 ${
+          className={`max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2 ${
             isMeadow ? "px-2 py-1.5 sm:px-3 sm:py-2" : "px-2.5 sm:px-3 py-2"
           }`}
         >
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <button
               type="button"
               onPointerDown={onBack}
@@ -168,12 +168,12 @@ export default function GameShell({
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <h1 className="font-[family-name:var(--font-sora)] font-bold text-[clamp(0.85rem,3.4vw,1.15rem)] leading-tight break-words">
+            <h1 className="font-[family-name:var(--font-sora)] font-bold text-[clamp(0.85rem,3.4vw,1.15rem)] leading-tight break-words min-w-0">
               {title}
             </h1>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 max-w-full">
             {/* Combo badge */}
             {combo >= 2 && (
               <div
@@ -484,18 +484,20 @@ export default function GameShell({
 
       {/* How To Play 3-Step Modal */}
       {showHowTo && (
-        <div className="fixed inset-0 z-50 bg-[#202020]/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#202020]/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
           <div
-            className={`w-full max-w-md rounded-3xl border-4 p-6 space-y-4 ${
+            className={`w-full max-w-md max-h-[90dvh] flex flex-col overflow-hidden rounded-3xl border-4 ${
               isMeadow
                 ? "bg-[#FFF8E8] border-[#C96F41] text-[#3A2112]"
                 : "bg-[#202020] border-[#202020] text-white"
             }`}
           >
-            <h2 className="font-[family-name:var(--font-sora)] text-xl font-bold">
-              Nasıl oynanır?
-            </h2>
-            <ol className="space-y-3">
+            <div className="p-5 pb-3 shrink-0">
+              <h2 className="font-[family-name:var(--font-sora)] text-xl font-bold">
+                Nasıl oynanır?
+              </h2>
+            </div>
+            <ol className="px-5 pb-4 space-y-3 overflow-y-auto flex-1">
               {howToPlaySteps.map((step, idx) => (
                 <li
                   key={idx}
@@ -518,17 +520,19 @@ export default function GameShell({
                 </li>
               ))}
             </ol>
-            <button
-              type="button"
-              onClick={() => setShowHowTo(false)}
-              className={`w-full min-h-[44px] py-3 rounded-2xl border-2 font-bold cursor-pointer ${
-                isMeadow
-                  ? "bg-[#7AA33E] border-[#4D701F] text-white hover:bg-[#6d9435]"
-                  : "bg-[#C5EF54] border-[#202020] text-[#202020]"
-              }`}
-            >
-              Anladım
-            </button>
+            <div className="p-4 pt-3 shrink-0 border-t border-black/10">
+              <button
+                type="button"
+                onClick={() => setShowHowTo(false)}
+                className={`w-full min-h-[44px] py-3 px-4 rounded-2xl border-2 font-bold cursor-pointer ${
+                  isMeadow
+                    ? "bg-[#7AA33E] border-[#4D701F] text-white hover:bg-[#6d9435]"
+                    : "bg-[#C5EF54] border-[#202020] text-[#202020]"
+                }`}
+              >
+                Anladım
+              </button>
+            </div>
           </div>
         </div>
       )}
