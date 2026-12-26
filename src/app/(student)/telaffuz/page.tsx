@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 import { getStudentSession } from "@/lib/auth/student-session";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
-import { resolveWordsForArcadeGame } from "@/lib/games/arcade-packs";
+import { loadTeacherPronunciationPack } from "@/lib/pronunciation-pack";
+import { UNIT_LESSONS } from "@/data/unitLessons";
 import PronunciationTestClient, {
+  type PronunciationUnitGroup,
   type PronunciationWord,
 } from "@/components/PronunciationTestClient";
 
@@ -15,49 +17,65 @@ export default async function PronunciationPage() {
   }
 
   const admin = createSupabaseAdminClient();
-  const { data: schoolWords } = await admin
-    .from("words")
-    .select(
-      "id, english, turkish, phonetic, example_sentence, image_url"
-    )
-    .eq("school_id", session.schoolId)
-    .eq("status", "approved")
-    .limit(40);
+  const [teacherPack, { data: schoolWords }] = await Promise.all([
+    loadTeacherPronunciationPack(session.schoolId),
+    admin
+      .from("words")
+      .select("id, english, turkish, phonetic, example_sentence, image_url")
+      .eq("school_id", session.schoolId)
+      .eq("status", "approved")
+      .limit(60),
+  ]);
 
-  let words: PronunciationWord[] = [];
-  let sourceLabel = "Okul Kelime Listesi";
-
-  if (schoolWords && schoolWords.length >= 4) {
-    words = schoolWords.map((w) => ({
-      id: w.id,
-      english: w.english,
-      turkish: w.turkish,
-      phonetic: w.phonetic,
-      exampleSentence: w.example_sentence,
-      imageUrl: w.image_url,
-    }));
-  } else {
-    const resolved = await resolveWordsForArcadeGame({
-      schoolId: session.schoolId,
-      classId: session.classId,
-    });
-    sourceLabel = resolved.sourceLabel;
-    words = resolved.words.map((w) => ({
-      id: w.id,
-      english: w.en,
-      turkish: w.tr,
-      phonetic: null,
-      exampleSentence: null,
-      imageUrl: w.imageUrl ?? null,
-    }));
+  const schoolImageByKey = new Map<string, string>();
+  const schoolPhoneticByKey = new Map<string, string>();
+  for (const row of schoolWords ?? []) {
+    const key = row.english.trim().toLowerCase();
+    if (row.image_url) schoolImageByKey.set(key, row.image_url);
+    if (row.phonetic) schoolPhoneticByKey.set(key, row.phonetic);
   }
 
-  const selectedWords = words.slice(0, 12);
+  const teacherWords: PronunciationWord[] = teacherPack.words.map((w) => {
+    const key = w.english.trim().toLowerCase();
+    return {
+      id: w.id,
+      english: w.english,
+      turkish: w.turkish || "Öğretmen Kelimesi",
+      phonetic: w.phonetic ?? schoolPhoneticByKey.get(key) ?? null,
+      exampleSentence: w.exampleSentence ?? null,
+      imageUrl: schoolImageByKey.get(key) ?? null,
+      source: "teacher",
+      sourceTag:
+        w.source === "unit" && w.unitLabel
+          ? `Öğretmen · ${w.unitLabel}`
+          : "Öğretmen Seçimi",
+    };
+  });
+
+  const unitGroups: PronunciationUnitGroup[] = UNIT_LESSONS.map((unit) => ({
+    slug: unit.slug,
+    number: unit.number,
+    titleTr: unit.titleTr,
+    titleEn: unit.titleEn,
+    words: unit.vocabulary.map((item) => {
+      const key = item.en.trim().toLowerCase();
+      return {
+        id: `unit_${unit.slug}_${item.id}`,
+        english: item.en,
+        turkish: item.tr,
+        phonetic: item.phonetic ?? schoolPhoneticByKey.get(key) ?? null,
+        exampleSentence: item.example ?? null,
+        imageUrl: schoolImageByKey.get(key) ?? null,
+        source: "unit",
+        sourceTag: `${unit.number}. ${unit.titleTr}`,
+      };
+    }),
+  }));
 
   return (
     <PronunciationTestClient
-      initialWords={selectedWords}
-      sourceLabel={sourceLabel}
+      teacherWords={teacherWords}
+      unitGroups={unitGroups}
     />
   );
 }

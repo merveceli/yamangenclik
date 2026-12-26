@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getStudentSession } from "@/lib/auth/student-session";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { isArcadePackDescription } from "@/lib/games/arcade-packs";
+import { isPronunciationPackDescription } from "@/lib/pronunciation-pack";
 
 export async function GET() {
   const session = await getStudentSession();
@@ -33,6 +34,7 @@ export async function GET() {
     .filter(
       (a) =>
         !isArcadePackDescription(a.description) &&
+        !isPronunciationPackDescription(a.description) &&
         (a.target_class_ids.length === 0 ||
           a.target_class_ids.includes(session.classId))
     )

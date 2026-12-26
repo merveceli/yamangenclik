@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createActivityNotification } from "@/lib/notifications";
+import { isPronunciationPackDescription } from "@/lib/pronunciation-pack";
 
 interface CustomWordInput {
   english: string;
@@ -39,7 +40,10 @@ export async function GET() {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ activities: data ?? [] });
+  const visible = (data ?? []).filter(
+    (a) => !isPronunciationPackDescription(a.description)
+  );
+  return NextResponse.json({ activities: visible });
 }
 
 export async function POST(request: NextRequest) {
