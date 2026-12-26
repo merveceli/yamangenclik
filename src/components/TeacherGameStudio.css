@@ -1116,3 +1116,58 @@
   font-weight: 700;
   font-size: 14px;
 }
+
+@media (max-width: 768px) {
+  .tgs-root {
+    overflow-x: hidden;
+    padding-bottom: 16px;
+  }
+
+  .tgs-container {
+    padding: 14px 14px 0;
+  }
+
+  .tgs-header {
+    padding: 14px;
+  }
+
+  .tgs-header-inner,
+  .tgs-header-left {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tgs-tabs,
+  .tgs-toolbar,
+  .tgs-step-nav,
+  .tgs-share-actions,
+  .tgs-pack-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tgs-btn,
+  .tgs-back-btn,
+  .tgs-tab-btn,
+  .tgs-select,
+  .tgs-input {
+    width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+
+  .tgs-pill-btn,
+  .tgs-switch {
+    min-height: 44px;
+  }
+
+  .tgs-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .tgs-table {
+    min-width: 580px;
+  }
+}
+
