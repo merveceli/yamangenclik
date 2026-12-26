@@ -247,12 +247,12 @@ export default function TeacherActivitiesManager({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setMsg({ type: "err", text: data.error ?? "Fotoğraf okunamadı." });
+        setMsg({ type: "err", text: data.error ?? "Dosya okunamadı." });
         return;
       }
       const list = Array.isArray(data.words) ? data.words : [];
       if (list.length === 0) {
-        setMsg({ type: "err", text: "Fotoğrafta kelime bulunamadı." });
+        setMsg({ type: "err", text: "Dosyada kelime bulunamadı." });
         return;
       }
       setCustomWords(
@@ -267,15 +267,16 @@ export default function TeacherActivitiesManager({
         const shortType =
           ASSIGNMENT_TYPES.find((t) => t.value === assignmentType)?.label ??
           "Ödev";
-        setTitle(`Kitap Sayfası - ${shortType}`);
+        const isDoc = /\.(docx?|pdf|txt|csv)$/i.test(file.name);
+        setTitle(`${isDoc ? "Belge" : "Kitap Sayfası"} - ${shortType}`);
       }
       setShowAdvanced(true);
       setMsg({
         type: "ok",
-        text: `${list.length} kelime fotoğraftan okunup ödeve eklendi! Kontrol edip "Ödevi Yayınla"ya basabilirsiniz.`,
+        text: `${list.length} kelime "${file.name}" dosyasından okunup ödeve eklendi! Kontrol edip "Ödevi Yayınla"ya basabilirsiniz.`,
       });
     } catch {
-      setMsg({ type: "err", text: "Fotoğraf işlenirken hata oluştu." });
+      setMsg({ type: "err", text: "Dosya işlenirken hata oluştu." });
     } finally {
       setAiBusy(false);
       e.target.value = "";
@@ -695,7 +696,7 @@ export default function TeacherActivitiesManager({
               }}
             >
               <Sparkles size={16} color="#FF7139" />
-              Yapay Zeka ile Hızlı Ödev Doldur (Fotoğraftan veya Konudan)
+              Yapay Zeka ile Hızlı Ödev Doldur (Fotoğraf, PDF, Word veya Konudan)
             </div>
             <div
               style={{
@@ -742,7 +743,7 @@ export default function TeacherActivitiesManager({
                   background: "#FF7139",
                   color: "#202020",
                   borderColor: "#202020",
-                  height: "38px",
+                  minHeight: "44px",
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "6px",
@@ -754,10 +755,10 @@ export default function TeacherActivitiesManager({
                 ) : (
                   <Camera size={14} />
                 )}
-                Fotoğraf / PDF Yükle
+                Fotoğraf / PDF / Word Yükle
                 <input
                   type="file"
-                  accept="image/*,.pdf"
+                  accept="image/*,.pdf,.docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
                   disabled={aiBusy || busy}
                   onChange={handleAiPhotoForHomework}
                   style={{ display: "none" }}

@@ -216,7 +216,7 @@ export default function TeacherVocabularyManager({
       if (mediaFiles.length + added.length >= 5) {
         setMsg({
           type: "err",
-          text: "Tek seferde en fazla 5 fotoğraf/PDF yükleyebilirsiniz.",
+          text: "Tek seferde en fazla 5 fotoğraf/PDF/Word dosyası yükleyebilirsiniz.",
         });
         break;
       }
@@ -294,13 +294,13 @@ export default function TeacherVocabularyManager({
     if (mediaFiles.length === 0) {
       setMsg({
         type: "err",
-        text: "Önce en az bir fotoğraf veya PDF seçin (veya Ctrl+V ile yapıştırın).",
+        text: "Önce en az bir fotoğraf, PDF veya Word (.docx / .doc) dosyası seçin.",
       });
       return;
     }
 
     setBusy(true);
-    setBusyLabel("Fotoğraflar yapay zeka ile taranıyor...");
+    setBusyLabel("Dosyalar yapay zeka ile taranıyor...");
     setMsg(null);
     try {
       const formData = new FormData();
@@ -328,7 +328,7 @@ export default function TeacherVocabularyManager({
       if (extracted.length === 0) {
         setMsg({
           type: "err",
-          text: "Görsellerde kelime bulunamadı. Daha net bir fotoğraf deneyin.",
+          text: "Dosyada kelime bulunamadı. Daha net bir görsel veya metin içeren belge deneyin.",
         });
         return;
       }
@@ -347,7 +347,7 @@ export default function TeacherVocabularyManager({
         text:
           err instanceof Error
             ? `Tarama hatası: ${err.message}`
-            : "Fotoğraf taranırken bir hata oluştu.",
+            : "Dosya taranırken bir hata oluştu.",
       });
     } finally {
       setBusy(false);
@@ -860,7 +860,7 @@ export default function TeacherVocabularyManager({
                 }`}
               >
                 <Camera className="w-4 h-4 shrink-0" />
-                Fotoğraf / PDF Tara (AI)
+                Fotoğraf / PDF / Word (AI)
               </button>
               <button
                 type="button"
@@ -939,12 +939,12 @@ export default function TeacherVocabularyManager({
                   <ImagePlus className="w-6 h-6 text-[#FF7139]" />
                 </div>
                 <p className="text-sm font-extrabold text-[#202020]">
-                  Kitap sayfası, defter veya tahta fotoğrafını buraya sürükleyin
+                  Kitap sayfası fotoğrafı, PDF veya Word (.docx / .doc) dosyasını buraya sürükleyin
                 </p>
                 <p className="text-xs text-slate-500 mt-1">
-                  El yazısı desteklenir · Aynı anda <strong>5 adede kadar</strong>{" "}
-                  fotoğraf veya PDF · <strong>Ctrl+V</strong> ile ekran görüntüsü
-                  yapıştırabilirsiniz
+                  El yazısı ve Word belgeleri desteklenir · Aynı anda{" "}
+                  <strong>5 adede kadar</strong> dosya · <strong>Ctrl+V</strong>{" "}
+                  ile ekran görüntüsü yapıştırabilirsiniz
                 </p>
 
                 <div className="tvm-media-actions mt-4">
@@ -964,7 +964,7 @@ export default function TeacherVocabularyManager({
                     className="tvm-btn rounded-xl bg-white border border-[#202020] text-[#202020] hover:bg-[#F6F3EA] text-xs font-extrabold cursor-pointer disabled:opacity-50"
                   >
                     <Upload className="w-4 h-4 shrink-0" />
-                    Dosya / PDF Seç
+                    Dosya / PDF / Word Seç
                   </button>
                 </div>
 
@@ -982,7 +982,7 @@ export default function TeacherVocabularyManager({
                 <input
                   ref={galleryInputRef}
                   type="file"
-                  accept="image/*,.pdf,.txt,.csv"
+                  accept="image/*,.pdf,.docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,.txt,.csv"
                   multiple
                   className="hidden"
                   onChange={(e) => {
@@ -1124,13 +1124,65 @@ export default function TeacherVocabularyManager({
                 onChange={(e) => setPasteText(e.target.value)}
                 className="w-full p-3.5 rounded-2xl border border-[#DDD7C8] focus:border-[#202020] focus:outline-none text-sm font-medium"
               />
-              <button
-                type="submit"
-                disabled={busy}
-                className="px-5 py-2.5 rounded-xl bg-[#202020] hover:bg-black disabled:opacity-50 text-[#C5EF54] font-bold text-sm cursor-pointer"
-              >
-                Kelimeleri Ekle
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="tvm-btn rounded-xl bg-[#202020] hover:bg-black disabled:opacity-50 text-[#C5EF54] font-bold text-sm cursor-pointer"
+                >
+                  Kelimeleri Ekle
+                </button>
+                <label className="tvm-btn rounded-xl bg-[#F6F3EA] border border-[#202020] text-[#202020] hover:bg-[#EAE4D3] font-bold text-sm cursor-pointer">
+                  <Upload className="w-4 h-4 shrink-0" />
+                  Word&apos;den Metin Yükle (.docx / .doc)
+                  <input
+                    type="file"
+                    accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,.txt,.csv"
+                    disabled={busy}
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!file) return;
+                      setBusy(true);
+                      setBusyLabel("Word dosyası okunuyor...");
+                      setMsg(null);
+                      try {
+                        const fd = new FormData();
+                        fd.append("file", file);
+                        const res = await fetch("/api/teacher/files/extract-text", {
+                          method: "POST",
+                          body: fd,
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                          setMsg({
+                            type: "err",
+                            text: data.error ?? "Word dosyası okunamadı.",
+                          });
+                          return;
+                        }
+                        const extracted = String(data.text ?? "").trim();
+                        setPasteText((prev) =>
+                          prev.trim() ? `${prev.trim()}\n${extracted}` : extracted
+                        );
+                        setMsg({
+                          type: "ok",
+                          text: `"${file.name}" içindeki metin kutuya aktarıldı. Kontrol edip "Kelimeleri Ekle"ye basın.`,
+                        });
+                      } catch {
+                        setMsg({
+                          type: "err",
+                          text: "Word dosyası yüklenirken hata oluştu.",
+                        });
+                      } finally {
+                        setBusy(false);
+                        setBusyLabel("");
+                      }
+                    }}
+                  />
+                </label>
+              </div>
             </form>
           )}
 

@@ -12,6 +12,7 @@ import {
   EyeOff,
   Gamepad2,
   Layers,
+  Loader2,
   Plus,
   RefreshCw,
   Search,
@@ -19,6 +20,7 @@ import {
   Sparkles,
   Star,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { UNIT_LESSONS } from "@/data/unitLessons";
@@ -159,6 +161,7 @@ export default function TeacherArcadeBuilder({
   const [customExplanation, setCustomExplanation] = useState("");
   const [customTopicLabel, setCustomTopicLabel] = useState("");
   const [bulkGrammarText, setBulkGrammarText] = useState("");
+  const [wordImporting, setWordImporting] = useState(false);
 
   // Save & list state
   const [saving, setSaving] = useState(false);
@@ -459,6 +462,96 @@ export default function TeacherArcadeBuilder({
     setFormError(null);
     addWords(parsed);
     setBulkText("");
+  };
+
+  const handleWordImportVocab = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || wordImporting) return;
+
+    setWordImporting(true);
+    setFormError(null);
+    setFormMessage(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/teacher/words/extract", {
+        method: "POST",
+        body: fd,
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        words?: Array<{ english?: string; turkish?: string }>;
+        error?: string;
+      };
+      if (!res.ok) {
+        setFormError(data.error ?? "Word dosyası okunamadı.");
+        return;
+      }
+      const list = Array.isArray(data.words) ? data.words : [];
+      const mapped: Word[] = list
+        .filter((w) => String(w.english ?? "").trim())
+        .map((w, idx) => ({
+          id: `word_${Date.now()}_${idx}`,
+          en: String(w.english ?? "").trim(),
+          tr: String(w.turkish ?? "").trim(),
+          category: "Word Dosyası",
+        }));
+      if (mapped.length === 0) {
+        setFormError("Word dosyasında kelime bulunamadı.");
+        return;
+      }
+      addWords(mapped);
+      setFormMessage(`"${file.name}" içinden ${mapped.length} kelime eklendi.`);
+    } catch {
+      setFormError("Word dosyası yüklenirken bağlantı hatası oluştu.");
+    } finally {
+      setWordImporting(false);
+    }
+  };
+
+  const handleWordImportGrammar = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || wordImporting) return;
+
+    setWordImporting(true);
+    setFormError(null);
+    setFormMessage(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/teacher/files/extract-text", {
+        method: "POST",
+        body: fd,
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        text?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        setFormError(data.error ?? "Word dosyası okunamadı.");
+        return;
+      }
+      const extracted = String(data.text ?? "").trim();
+      if (!extracted) {
+        setFormError("Word dosyasında okunabilir metin bulunamadı.");
+        return;
+      }
+      setBulkGrammarText((prev) =>
+        prev.trim() ? `${prev.trim()}\n${extracted}` : extracted
+      );
+      setFormMessage(
+        `"${file.name}" içindeki metin toplu soru alanına aktarıldı.`
+      );
+    } catch {
+      setFormError("Word dosyası yüklenirken bağlantı hatası oluştu.");
+    } finally {
+      setWordImporting(false);
+    }
   };
 
   const handleSavePack = async (e: React.FormEvent) => {
@@ -1191,13 +1284,32 @@ export default function TeacherArcadeBuilder({
                           }
                           className="w-full px-3 py-2 rounded-xl bg-white border border-[#DDD7C8] text-xs font-medium focus:outline-none focus:border-[#202020]"
                         />
-                        <button
-                          type="button"
-                          onClick={handleAddBulk}
-                          className="px-3.5 py-2 rounded-xl bg-[#FF7139] text-white text-xs font-black"
-                        >
-                          Listeden Kelimeleri Ekle
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleAddBulk}
+                            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#FF7139] text-white text-xs font-black cursor-pointer"
+                          >
+                            Listeden Kelimeleri Ekle
+                          </button>
+                          <label className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-white border border-[#202020] text-[#202020] hover:bg-[#F6F3EA] text-xs font-black cursor-pointer leading-snug text-center">
+                            {wordImporting ? (
+                              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                            ) : (
+                              <Upload className="w-4 h-4 shrink-0" />
+                            )}
+                            {wordImporting
+                              ? "Word Okunuyor..."
+                              : "Word'den Ekle (.docx / .doc)"}
+                            <input
+                              type="file"
+                              accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
+                              disabled={wordImporting}
+                              onChange={handleWordImportVocab}
+                              className="hidden"
+                            />
+                          </label>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -1392,13 +1504,32 @@ export default function TeacherArcadeBuilder({
                       }
                       className="w-full px-3 py-2 rounded-xl bg-white border border-[#DDD7C8] text-xs font-medium"
                     />
-                    <button
-                      type="button"
-                      onClick={handleAddBulkGrammar}
-                      className="px-3 py-1.5 rounded-xl bg-[#FF7139] text-white text-xs font-black"
-                    >
-                      Toplu Soruları Ekle
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleAddBulkGrammar}
+                        className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#FF7139] text-white text-xs font-black cursor-pointer"
+                      >
+                        Toplu Soruları Ekle
+                      </button>
+                      <label className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-white border border-[#202020] text-[#202020] hover:bg-[#F6F3EA] text-xs font-black cursor-pointer leading-snug text-center">
+                        {wordImporting ? (
+                          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                        ) : (
+                          <Upload className="w-4 h-4 shrink-0" />
+                        )}
+                        {wordImporting
+                          ? "Word Okunuyor..."
+                          : "Word'den Soru Al (.docx / .doc)"}
+                        <input
+                          type="file"
+                          accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,.txt,.csv"
+                          disabled={wordImporting}
+                          onChange={handleWordImportGrammar}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
                   </div>
                 </div>
 

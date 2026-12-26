@@ -430,7 +430,7 @@ export default function TeacherFlashcardsManager({
       if (prev.length + incoming.length > 5) {
         setMessage({
           type: "error",
-          text: "Tek seferde en fazla 5 fotoğraf/PDF yükleyebilirsiniz.",
+          text: "Tek seferde en fazla 5 fotoğraf/PDF/Word dosyası yükleyebilirsiniz.",
         });
       }
       return merged;
@@ -442,7 +442,7 @@ export default function TeacherFlashcardsManager({
     if (aiFiles.length === 0) {
       setMessage({
         type: "error",
-        text: "Lütfen en az bir fotoğraf veya PDF seçin.",
+        text: "Lütfen en az bir fotoğraf, PDF veya Word (.docx / .doc) dosyası seçin.",
       });
       return;
     }
@@ -471,13 +471,13 @@ export default function TeacherFlashcardsManager({
         error?: string;
       };
       if (!res.ok) {
-        throw new Error(json.error || "Fotoğraf taranamadı.");
+        throw new Error(json.error || "Dosya taranamadı.");
       }
       const extracted = Array.isArray(json.words) ? json.words : [];
       if (extracted.length === 0) {
         setMessage({
           type: "error",
-          text: "Fotoğrafta kelime bulunamadı. Daha net bir görsel deneyin.",
+          text: "Dosyada kelime bulunamadı. Daha net bir görsel veya metin içeren belge deneyin.",
         });
         return;
       }
@@ -493,12 +493,12 @@ export default function TeacherFlashcardsManager({
       );
       setMessage({
         type: "ok",
-        text: `${extracted.length} kelime fotoğraftan çıkarıldı! Kontrol edip desteye ekleyebilirsiniz.`,
+        text: `${extracted.length} kelime dosyadan çıkarıldı! Kontrol edip desteye ekleyebilirsiniz.`,
       });
     } catch (err) {
       setMessage({
         type: "error",
-        text: err instanceof Error ? err.message : "Fotoğraf taranırken hata oluştu.",
+        text: err instanceof Error ? err.message : "Dosya taranırken hata oluştu.",
       });
     } finally {
       setAiScanning(false);
@@ -1199,7 +1199,7 @@ export default function TeacherFlashcardsManager({
               <div className="tfc-ai-header">
                 <div className="tfc-ai-title">
                   <Camera size={18} className="tfc-ai-icon" />
-                  <strong>Fotoğraftan Otomatik Flash Kart Oluştur (AI)</strong>
+                  <strong>Fotoğraf, PDF veya Word&apos;den Otomatik Flash Kart Oluştur (AI)</strong>
                 </div>
                 <button
                   type="button"
@@ -1214,7 +1214,7 @@ export default function TeacherFlashcardsManager({
                   ) : (
                     <>
                       <Sparkles size={14} />
-                      Fotoğraftan Otomatik Oluştur
+                      Dosyadan Otomatik Oluştur
                     </>
                   )}
                 </button>
@@ -1238,9 +1238,10 @@ export default function TeacherFlashcardsManager({
                   }}
                 >
                   <p className="tfc-ai-hint">
-                    Ders kitabı, defter veya tahta fotoğrafı (JPG/PNG/WEBP) ya da PDF yükleyin
-                    (en fazla 5 dosya · Ctrl+V ile ekran görüntüsü yapıştırabilirsiniz). Yapay zeka
-                    kelimeleri çıkarıp doğrudan flash kart olarak desteye ekler.
+                    Ders kitabı, defter veya tahta fotoğrafı (JPG/PNG/WEBP), PDF ya da{" "}
+                    <strong>Word (.docx / .doc)</strong> belgesi yükleyin (en fazla 5 dosya · Ctrl+V
+                    ile ekran görüntüsü yapıştırabilirsiniz). Yapay zeka kelimeleri çıkarıp doğrudan
+                    flash kart olarak desteye ekler.
                   </p>
 
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
@@ -1248,13 +1249,13 @@ export default function TeacherFlashcardsManager({
                       <input
                         ref={photoInputRef}
                         type="file"
-                        accept="image/*,application/pdf,.txt,.csv"
+                        accept="image/*,application/pdf,.docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,.txt,.csv"
                         multiple
                         onChange={(e) => handleAiFileSelection(e.target.files)}
                       />
                       <span className="tfc-btn tfc-btn--ink">
                         <Upload size={14} />
-                        Fotoğraf / PDF Seç
+                        Fotoğraf / PDF / Word Seç
                       </span>
                     </label>
 
@@ -1277,7 +1278,7 @@ export default function TeacherFlashcardsManager({
                       ) : (
                         <Sparkles size={14} />
                       )}
-                      {aiScanning ? "Fotoğraf Taranıyor..." : "Kelimeleri Çıkar"}
+                      {aiScanning ? "Dosya Taranıyor..." : "Kelimeleri Çıkar"}
                     </button>
                   </div>
 

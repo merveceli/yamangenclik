@@ -250,7 +250,7 @@ export default function TeacherStudentImport({
       if (!res.ok) {
         setStatusMsg({
           type: "err",
-          text: data.error ?? "Liste fotoğrafı okunamadı.",
+          text: data.error ?? "Liste dosyası okunamadı.",
         });
         return;
       }
@@ -259,7 +259,7 @@ export default function TeacherStudentImport({
       if (rows.length === 0) {
         setStatusMsg({
           type: "err",
-          text: "Görselde öğrenci listesi bulunamadı. Daha net bir fotoğraf deneyin.",
+          text: "Dosyada öğrenci listesi bulunamadı. Daha net bir görsel veya tablo içeren belge deneyin.",
         });
         return;
       }
@@ -285,12 +285,12 @@ export default function TeacherStudentImport({
       );
       setStatusMsg({
         type: "ok",
-        text: `${rows.length} öğrenci fotoğraftan AI ile okundu! Önizlemeyi kontrol edip kaydedebilirsiniz.`,
+        text: `${rows.length} öğrenci "${file.name}" dosyasından AI ile okundu! Önizlemeyi kontrol edip kaydedebilirsiniz.`,
       });
     } catch {
       setStatusMsg({
         type: "err",
-        text: "Fotoğraf işlenirken bağlantı hatası oluştu.",
+        text: "Dosya işlenirken bağlantı hatası oluştu.",
       });
     } finally {
       setAiScanning(false);
@@ -418,25 +418,25 @@ export default function TeacherStudentImport({
 
           <div className="rounded-2xl border-2 border-dashed border-[#FF7139]/60 bg-[#FFF7F3] p-3.5 space-y-2">
             <div className="flex items-center gap-2 text-xs font-black text-[#202020]">
-              <Sparkles className="w-4 h-4 text-[#FF7139]" />
-              Fotoğraf / Yoklama Listesinden AI ile Oku
+              <Sparkles className="w-4 h-4 text-[#FF7139] shrink-0" />
+              Fotoğraf, PDF veya Word Listesinden AI ile Oku
             </div>
             <p className="text-[11px] text-slate-600">
-              Excel dosyanız yoksa e-Okul çıktısı veya el yazısı yoklama
-              listesinin fotoğrafını çekip yükleyin.
+              Excel dosyanız yoksa e-Okul çıktısı, Word (.docx / .doc) listesi
+              veya el yazısı yoklama fotoğrafını yükleyin.
             </p>
-            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#202020] hover:bg-black text-[#C5EF54] text-xs font-extrabold cursor-pointer">
+            <label className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#202020] hover:bg-black text-[#C5EF54] text-xs font-extrabold cursor-pointer leading-snug text-center">
               {aiScanning ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
               ) : (
-                <Camera className="w-4 h-4" />
+                <Camera className="w-4 h-4 shrink-0" />
               )}
               {aiScanning
                 ? "Liste AI ile Okunuyor..."
-                : "Fotoğraf / PDF Yükle"}
+                : "Fotoğraf / PDF / Word Yükle"}
               <input
                 type="file"
-                accept="image/*,.pdf"
+                accept="image/*,.pdf,.docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
                 disabled={aiScanning || busy}
                 onChange={handleAiRosterUpload}
                 className="hidden"

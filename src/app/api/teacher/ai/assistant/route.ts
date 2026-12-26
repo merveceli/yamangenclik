@@ -8,6 +8,11 @@ import {
   parseJsonResponse,
   withGeminiRetry,
 } from "@/lib/ai/genai";
+import {
+  WordDocumentError,
+  extractWordDocumentText,
+  isWordFile,
+} from "@/lib/files/word-document";
 
 const WORKSHEET_SCHEMA = {
   type: "object",
@@ -172,7 +177,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             error:
-              "Lütfen bir konu yazın, ünite seçin, metin yapıştırın veya ders kitabı fotoğrafı yükleyin.",
+              "Lütfen bir konu yazın, ünite seçin, metin yapıştırın veya fotoğraf/PDF/Word dosyası yükleyin.",
           },
           { status: 400 }
         );
@@ -187,21 +192,44 @@ export async function POST(request: NextRequest) {
       if (uploadedFile) {
         const mime = (uploadedFile.type || "").toLowerCase();
         const name = uploadedFile.name.toLowerCase();
+        const isWord = isWordFile(uploadedFile);
         const isPdf = mime === "application/pdf" || name.endsWith(".pdf");
-        const buf = await uploadedFile.arrayBuffer();
-        const base64Data = Buffer.from(buf).toString("base64");
-        if (isPdf) {
+        const isImage =
+          mime.startsWith("image/") ||
+          /\.(jpg|jpeg|png|webp|heic|heif)$/i.test(name);
+
+        if (!isWord && !isPdf && !isImage) {
+          return NextResponse.json(
+            {
+              error:
+                "Desteklenmeyen dosya türü. Fotoğraf (JPG, PNG, WEBP), PDF veya Word (.docx, .doc) yükleyin.",
+            },
+            { status: 400 }
+          );
+        }
+
+        if (isWord) {
+          const extractedWord = await extractWordDocumentText(uploadedFile, 16_000);
           blocks.push({
-            type: "document",
-            mime_type: "application/pdf",
-            data: base64Data,
+            type: "text",
+            text: `Word belgesi içeriği (${uploadedFile.name}):\n${extractedWord.text}`,
           });
         } else {
-          blocks.push({
-            type: "image",
-            mime_type: mime.startsWith("image/") ? mime : "image/jpeg",
-            data: base64Data,
-          });
+          const buf = await uploadedFile.arrayBuffer();
+          const base64Data = Buffer.from(buf).toString("base64");
+          if (isPdf) {
+            blocks.push({
+              type: "document",
+              mime_type: "application/pdf",
+              data: base64Data,
+            });
+          } else {
+            blocks.push({
+              type: "image",
+              mime_type: mime.startsWith("image/") ? mime : "image/jpeg",
+              data: base64Data,
+            });
+          }
         }
       }
 
@@ -215,7 +243,7 @@ ${unitWordsText ? `Ünite Kelimeleri: ${unitWordsText}` : ""}
 ${text ? `Kaynak Metin:\n${text.slice(0, 8000)}` : ""}
 ${
   uploadedFile
-    ? "Yukarıdaki ders kitabı/defter görselindeki veya PDF'deki içerikleri ve kelimeleri temel al."
+    ? "Yukarıdaki ders kitabı/defter görselindeki, PDF'deki veya Word belgesindeki içerikleri ve kelimeleri temel al."
     : ""
 }
 
@@ -260,9 +288,35 @@ Her soru için:
         unitWords = words ?? [];
       }
 
-      if (!topic && !text && unitWords.length === 0) {
+      let storyDocText = "";
+      if (uploadedFile) {
+        if (isWordFile(uploadedFile)) {
+          const extractedWord = await extractWordDocumentText(uploadedFile, 12_000);
+          storyDocText = extractedWord.text;
+        } else {
+          const name = uploadedFile.name.toLowerCase();
+          const mime = (uploadedFile.type || "").toLowerCase();
+          if (
+            mime.startsWith("text/") ||
+            name.endsWith(".txt") ||
+            name.endsWith(".csv")
+          ) {
+            storyDocText = (await uploadedFile.text()).slice(0, 12_000);
+          } else {
+            return NextResponse.json(
+              {
+                error:
+                  "Hikaye / diyalog için Word (.docx, .doc) veya TXT/CSV dosyası yükleyin.",
+              },
+              { status: 400 }
+            );
+          }
+        }
+      }
+
+      if (!topic && !text && !storyDocText && unitWords.length === 0) {
         return NextResponse.json(
-          { error: "Lütfen bir konu yazın, kelimeler girin veya bir ünite seçin." },
+          { error: "Lütfen bir konu yazın, kelimeler girin, Word dosyası yükleyin veya bir ünite seçin." },
           { status: 400 }
         );
       }
@@ -285,6 +339,7 @@ ${
     : ""
 }
 ${text ? `Öğretmenin ek kelimeleri / notları: ${text.slice(0, 3000)}` : ""}
+${storyDocText ? `Eklenen Word/metin belgesi içeriği (buradaki kelimeleri/konuyu kullan):\n${storyDocText}` : ""}
 
 Çıktı alanları:
 - "title": İlgi çekici İngilizce başlık
@@ -422,6 +477,12 @@ ${JSON.stringify(snapshot, null, 2)}`,
       { status: 400 }
     );
   } catch (err) {
+    if (err instanceof WordDocumentError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: err.status }
+      );
+    }
     const formatted = formatGeminiError(err);
     return NextResponse.json(
       { error: formatted.message },

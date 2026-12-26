@@ -12,6 +12,11 @@ import {
   normalizeEnrichedWords,
   type EnrichedWordOutput,
 } from "@/lib/ai/gemini-words";
+import {
+  WordDocumentError,
+  extractWordDocumentText,
+  isWordFile,
+} from "@/lib/files/word-document";
 
 export interface ExtractedWord {
   english: string;
@@ -41,10 +46,18 @@ function parsePlainTextLines(text: string): ExtractedWord[] {
     .filter((item) => item.english.length > 0);
 }
 
-function getAllowedMime(file: File): { kind: "text" | "image" | "document"; mime: string } | null {
+function getAllowedMime(file: File): { kind: "text" | "word" | "image" | "document"; mime: string } | null {
   const mime = (file.type || "").toLowerCase();
   const name = file.name.toLowerCase();
 
+  if (isWordFile(file)) {
+    return {
+      kind: "word",
+      mime: name.endsWith(".doc")
+        ? "application/msword"
+        : "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    };
+  }
   if (mime.startsWith("text/") || name.endsWith(".txt") || name.endsWith(".csv")) {
     return { kind: "text", mime: "text/plain" };
   }
@@ -94,7 +107,7 @@ export async function POST(request: NextRequest) {
 
   if (collected.length === 0) {
     return NextResponse.json(
-      { error: "Lütfen en az bir fotoğraf, PDF veya metin dosyası seçin." },
+      { error: "Lütfen en az bir fotoğraf, PDF, Word (.docx/.doc) veya metin dosyası seçin." },
       { status: 400 }
     );
   }
@@ -112,7 +125,7 @@ export async function POST(request: NextRequest) {
     if (!getAllowedMime(file)) {
       return NextResponse.json(
         {
-          error: `"${file.name}" desteklenmiyor. Fotoğraf (JPG, PNG, WEBP), PDF veya TXT/CSV yükleyin.`,
+          error: `"${file.name}" desteklenmiyor. Fotoğraf (JPG, PNG, WEBP), PDF, Word (.docx, .doc) veya TXT/CSV yükleyin.`,
         },
         { status: 400 }
       );
@@ -148,7 +161,13 @@ export async function POST(request: NextRequest) {
 
     for (const file of files) {
       const info = getAllowedMime(file)!;
-      if (info.kind === "text") {
+      if (info.kind === "word") {
+        const extractedWord = await extractWordDocumentText(file, 16_000);
+        contentBlocks.push({
+          type: "text",
+          text: `Word belgesi içeriği (${file.name}):\n${extractedWord.text}`,
+        });
+      } else if (info.kind === "text") {
         const text = await file.text();
         contentBlocks.push({
           type: "text",
@@ -175,7 +194,7 @@ export async function POST(request: NextRequest) {
 
     contentBlocks.push({
       type: "text",
-      text: `Verilen görsel/PDF/metin içeriklerindeki TÜM önemli İngilizce kelimeleri ve ifadeleri (el yazısı, defter, ders kitabı veya tahta fotoğrafı dahil) dikkatlice oku.
+      text: `Verilen görsel/PDF/Word/metin içeriklerindeki TÜM önemli İngilizce kelimeleri ve ifadeleri (el yazısı, defter, ders kitabı, Word belgesi veya tahta fotoğrafı dahil) dikkatlice oku.
 Tekrarlanan kelimeleri birleştir. 5. sınıf (10-11 yaş) öğrencileri için her kelimeye şu alanları üret:
 - "english": İngilizce kelime veya kısa kalıp (doğru yazımlı)
 - "turkish": En uygun Türkçe anlamı (belgede varsa onu temel al)
@@ -192,7 +211,7 @@ ${customNote ? `\nÖğretmenin ek notu: ${customNote}` : ""}`,
         model: DEFAULT_GEMINI_MODEL,
         input: contentBlocks,
         system_instruction:
-          "Sen Türkiye'deki 5. sınıf İngilizce öğretmeninin OCR ve müfredat asistanısın. Görsel ve PDF'lerden eksiksiz kelime çıkarır, yalnızca istenen JSON dizisini döndürürsün.",
+          "Sen Türkiye'deki 5. sınıf İngilizce öğretmeninin OCR ve müfredat asistanısın. Görsel, PDF ve Word belgelerinden eksiksiz kelime çıkarır, yalnızca istenen JSON dizisini döndürürsün.",
         generation_config: { thinking_level: "low" },
         response_format: {
           type: "text",
@@ -214,6 +233,12 @@ ${customNote ? `\nÖğretmenin ek notu: ${customNote}` : ""}`,
       fileCount: files.length,
     });
   } catch (err) {
+    if (err instanceof WordDocumentError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: err.status }
+      );
+    }
     const formatted = formatGeminiError(err);
     return NextResponse.json(
       { error: formatted.message },
