@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
-import { getPublishedArcadePackById } from "@/lib/games/arcade-packs";
+import {
+  getCrossUnitDistractorsForPack,
+  getPublishedArcadePackById,
+} from "@/lib/games/arcade-packs";
 import {
   getArcadeGameShareMeta,
   resolvePublicOriginFromHeaders,
@@ -144,7 +147,10 @@ export default async function SharedPublicGamePage({
     );
   }
 
-  const hdrs = await headers();
+  const [hdrs, distractors] = await Promise.all([
+    headers(),
+    getCrossUnitDistractorsForPack(pack),
+  ]);
   const origin = resolvePublicOriginFromHeaders(hdrs);
   const shareUrl = `${origin}/oyun/${encodeURIComponent(pack.id)}`;
   const meta = getArcadeGameShareMeta(pack);
@@ -173,7 +179,11 @@ export default async function SharedPublicGamePage({
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <SharedGamePlayerClient pack={pack} shareUrl={shareUrl} />
+      <SharedGamePlayerClient
+        pack={pack}
+        distractors={distractors}
+        shareUrl={shareUrl}
+      />
     </>
   );
 }

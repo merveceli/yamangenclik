@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, Gamepad2, Share2 } from "lucide-react";
-import type { Difficulty } from "@/games/types";
+import type { Difficulty, Word } from "@/games/types";
 import {
   buildWhatsAppShareUrl,
   type ArcadeGamePack,
@@ -51,9 +51,11 @@ const VOCAB_MODES: Array<{ slug: VocabSlug; label: string }> = [
 
 export default function SharedGamePlayerClient({
   pack,
+  distractors = [],
   shareUrl,
 }: {
   pack: ArcadeGamePack;
+  distractors?: Word[];
   shareUrl: string;
 }) {
   const isGrammar =
@@ -198,6 +200,7 @@ export default function SharedGamePlayerClient({
                 <BalonPatlatGame
                   key={`shared-balon-${difficulty}`}
                   words={pack.payload.words}
+                  distractors={distractors}
                   difficulty={difficulty}
                   onBack={() => window.history.back()}
                   onOtherGame={() => setActiveSlug("hafiza-kartlari")}
@@ -207,6 +210,7 @@ export default function SharedGamePlayerClient({
                 <KostebekYakalaGame
                   key={`shared-kostebek-${difficulty}`}
                   words={pack.payload.words}
+                  distractors={distractors}
                   difficulty={difficulty}
                   onBack={() => window.history.back()}
                   onOtherGame={() => setActiveSlug("balon-patlat")}
@@ -216,6 +220,7 @@ export default function SharedGamePlayerClient({
                 <LabirentAvcisiGame
                   key={`shared-labirent-${difficulty}`}
                   words={pack.payload.words}
+                  distractors={distractors}
                   difficulty={difficulty}
                   onBack={() => window.history.back()}
                   onOtherGame={() => setActiveSlug("ucak-yolculugu")}
@@ -225,6 +230,7 @@ export default function SharedGamePlayerClient({
                 <UcakYolculuguGame
                   key={`shared-ucak-${difficulty}`}
                   words={pack.payload.words}
+                  distractors={distractors}
                   difficulty={difficulty}
                   onBack={() => window.history.back()}
                   onOtherGame={() => setActiveSlug("balon-patlat")}

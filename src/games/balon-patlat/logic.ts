@@ -1,5 +1,5 @@
 import type { Difficulty, Word } from "@/games/types";
-import { makeOptions } from "@/games/utils";
+import { makeCrossUnitOptions } from "@/games/utils";
 
 export interface BalloonEntity {
   id: string;
@@ -45,10 +45,16 @@ export function buildQuestionBalloons(
   difficulty: Difficulty,
   canvasWidth: number,
   canvasHeight: number,
-  reducedMotion: boolean
+  reducedMotion: boolean,
+  distractorPool?: Word[]
 ): BalloonEntity[] {
   const cfg = DIFFICULTY_CONFIG[difficulty];
-  const options = makeOptions(target, pool, cfg.balloonCount);
+  const options = makeCrossUnitOptions(
+    target,
+    pool,
+    distractorPool,
+    cfg.balloonCount
+  );
   const speed = reducedMotion
     ? Math.max(25, cfg.speedPxPerSec * 0.55)
     : cfg.speedPxPerSec;

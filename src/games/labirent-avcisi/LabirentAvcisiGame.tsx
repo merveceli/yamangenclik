@@ -5,7 +5,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Volume2 } from "lucide-react
 import GameShell from "@/components/games/GameShell";
 import { createGameAudio } from "@/games/audio";
 import type { Difficulty, GameResult, Word } from "@/games/types";
-import { makeOptions } from "@/games/utils";
+import { makeCrossUnitOptions } from "@/games/utils";
 import {
   MAZE_DIFFICULTY,
   TOTAL_MAZE_QUESTIONS,
@@ -20,6 +20,7 @@ import { WordImageThumb } from "@/components/flashcards/FlashcardImage";
 
 interface LabirentAvcisiGameProps {
   words: Word[];
+  distractors?: Word[];
   difficulty: Difficulty;
   onBack: () => void;
   onOtherGame: () => void;
@@ -36,6 +37,7 @@ const DIR_VEC: Record<Dir, { dx: number; dy: number; wall: keyof MazeCell }> = {
 
 export default function LabirentAvcisiGame({
   words,
+  distractors = [],
   difficulty,
   onBack,
   onOtherGame,
@@ -103,7 +105,7 @@ export default function LabirentAvcisiGame({
       const target = pool[qIdx];
       if (!target) return;
       mazeRef.current = generateMaze(cfg.size);
-      const options = makeOptions(target, words, 4);
+      const options = makeCrossUnitOptions(target, words, distractors, 4);
       const corners = getCornerPositions(cfg.size);
       tokensRef.current = options.map((w, i) => ({
         word: w,
@@ -133,7 +135,7 @@ export default function LabirentAvcisiGame({
       invulnUntilRef.current = Date.now() + 1200;
       questionStartRef.current = Date.now();
     },
-    [cfg.size, cfg.enemyCount, words, centerPos]
+    [cfg.size, cfg.enemyCount, words, distractors, centerPos]
   );
 
   useEffect(() => {

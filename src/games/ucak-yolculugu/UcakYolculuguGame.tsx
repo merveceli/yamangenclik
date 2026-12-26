@@ -16,6 +16,7 @@ import { WordImageThumb } from "@/components/flashcards/FlashcardImage";
 
 interface UcakYolculuguGameProps {
   words: Word[];
+  distractors?: Word[];
   difficulty: Difficulty;
   onBack: () => void;
   onOtherGame: () => void;
@@ -23,6 +24,7 @@ interface UcakYolculuguGameProps {
 
 export default function UcakYolculuguGame({
   words,
+  distractors = [],
   difficulty,
   onBack,
   onOtherGame,
@@ -86,9 +88,16 @@ export default function UcakYolculuguGame({
       const h = canvas?.height || 380;
       const target = pool[qIdx];
       if (!target) return;
-      cloudsRef.current = buildLaneClouds(target, words, cfg.lanes, w, h);
+      cloudsRef.current = buildLaneClouds(
+        target,
+        words,
+        cfg.lanes,
+        w,
+        h,
+        distractors
+      );
     },
-    [words, cfg.lanes]
+    [words, distractors, cfg.lanes]
   );
 
   useEffect(() => {

@@ -16,6 +16,7 @@ import { WordImageThumb } from "@/components/flashcards/FlashcardImage";
 
 interface BalonPatlatGameProps {
   words: Word[];
+  distractors?: Word[];
   difficulty: Difficulty;
   onBack: () => void;
   onOtherGame: () => void;
@@ -23,6 +24,7 @@ interface BalonPatlatGameProps {
 
 export default function BalonPatlatGame({
   words,
+  distractors = [],
   difficulty,
   onBack,
   onOtherGame,
@@ -50,6 +52,7 @@ export default function BalonPatlatGame({
   const [feedbackAnim, setFeedbackAnim] = useState<"correct" | "wrong" | null>(null);
   const [feedbackKey, setFeedbackKey] = useState(0);
   const [xpBurst, setXpBurst] = useState<{ key: number; label: string } | null>(null);
+  const [wrongAlert, setWrongAlert] = useState<{ key: number; text: string } | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const balloonsRef = useRef<BalloonEntity[]>([]);
@@ -94,7 +97,8 @@ export default function BalonPatlatGame({
         difficulty,
         w,
         h,
-        reducedMotionRef.current
+        reducedMotionRef.current,
+        distractors
       );
       balloonsRef.current = spawned;
       setMobileBalloons(
@@ -105,8 +109,9 @@ export default function BalonPatlatGame({
         }))
       );
       setSelectedIdx(0);
+      setWrongAlert(null);
     },
-    [words, difficulty]
+    [words, distractors, difficulty]
   );
 
   useEffect(() => {
@@ -165,6 +170,7 @@ export default function BalonPatlatGame({
         setCorrectCount(nextCorrect);
         setFeedbackAnim("correct");
         setFeedbackKey((k) => k + 1);
+        setWrongAlert(null);
         setXpBurst({
           key: Date.now(),
           label: nextStreak >= 2 ? `+10 XP · ${nextStreak}x` : "+10 XP",
@@ -175,12 +181,21 @@ export default function BalonPatlatGame({
         const nextLives = lives - 1;
         const nextWrong = wrongCount + 1;
         const nextWrongIds = [...wrongIds, currentWord.id];
+        const sameCategory =
+          (balloon.word.category ?? "").trim().toLowerCase() ===
+          (currentWord.category ?? "").trim().toLowerCase();
         setLives(nextLives);
         setStreak(0);
         setWrongCount(nextWrong);
         setWrongIds(nextWrongIds);
         setFeedbackAnim("wrong");
         setFeedbackKey((k) => k + 1);
+        setWrongAlert({
+          key: Date.now(),
+          text: sameCategory
+            ? `Yanlış! "${balloon.word.en}" ≠ "${currentWord.tr}"`
+            : `Yanlış! "${balloon.word.en}" başka üniteden.`,
+        });
         if (nextLives <= 0) {
           finishGame(correctCount, nextWrong, nextWrongIds, score);
         }
@@ -325,6 +340,8 @@ export default function BalonPatlatGame({
         setStreak(0);
         setWrongCount(nextWrong);
         setWrongIds(nextWrongIds);
+        setFeedbackAnim("wrong");
+        setFeedbackKey((k) => k + 1);
         advanceOrFinish(correctCount, nextWrong, nextWrongIds, score, nextLives);
       }
 
@@ -382,6 +399,8 @@ export default function BalonPatlatGame({
     setElapsedSec(0);
     setPaused(false);
     setResult(null);
+    setWrongAlert(null);
+    setFeedbackAnim(null);
     startTimeRef.current = Date.now();
   };
 
@@ -440,19 +459,39 @@ export default function BalonPatlatGame({
             </div>
           </div>
 
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              audio.speak(currentWord.en);
-            }}
-            aria-label="Kelimeyi seslendir"
-            className="game-touch-target px-3 rounded-xl bg-[#FF7139] text-[#18181b] flex items-center gap-2 font-bold active:scale-95 transition shrink-0 cursor-pointer"
-          >
-            <Volume2 className="w-5 h-5" />
-            <span className="hidden sm:inline">Dinle</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {wrongAlert && (
+              <span
+                key={wrongAlert.key}
+                role="status"
+                className="game-shake hidden sm:inline-flex px-2.5 py-1 rounded-xl bg-[#FF7139] text-[#18181b] text-xs font-black"
+              >
+                {wrongAlert.text}
+              </span>
+            )}
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                audio.speak(currentWord.en);
+              }}
+              aria-label="Kelimeyi seslendir"
+              className="game-touch-target px-3 rounded-xl bg-[#FF7139] text-[#18181b] flex items-center gap-2 font-bold active:scale-95 transition shrink-0 cursor-pointer"
+            >
+              <Volume2 className="w-5 h-5" />
+              <span className="hidden sm:inline">Dinle</span>
+            </button>
+          </div>
         </div>
+        {wrongAlert && (
+          <div
+            key={`m-${wrongAlert.key}`}
+            role="status"
+            className="game-shake sm:hidden px-3 py-1.5 rounded-xl bg-[#FF7139] text-[#18181b] text-xs font-black text-center"
+          >
+            {wrongAlert.text}
+          </div>
+        )}
 
         {/* Canvas */}
         <canvas
