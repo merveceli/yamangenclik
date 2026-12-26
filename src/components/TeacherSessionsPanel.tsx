@@ -70,6 +70,55 @@ function getTodayKey(): string {
   return getIstanbulDateKey(new Date().toISOString());
 }
 
+/**
+ * Returns 0 = Pazartesi, 1 = Salı, ..., 5 = Cumartesi, 6 = Pazar (Europe/Istanbul).
+ */
+function getIstanbulWeekdayIndex(iso: string): number {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return -1;
+  const short = new Intl.DateTimeFormat("en-US", {
+    timeZone: ISTANBUL_TZ,
+    weekday: "short",
+  }).format(date);
+  const map: Record<string, number> = {
+    Mon: 0,
+    Tue: 1,
+    Wed: 2,
+    Thu: 3,
+    Fri: 4,
+    Sat: 5,
+    Sun: 6,
+  };
+  return map[short] ?? -1;
+}
+
+function getIstanbulWeekBounds(): { startKey: string; endKey: string } {
+  const todayKey = getTodayKey();
+  const [y, m, d] = todayKey.split("-").map(Number);
+  const noonUtc = new Date(Date.UTC(y, (m || 1) - 1, d || 1, 12, 0, 0));
+  const weekdayIdx = getIstanbulWeekdayIndex(noonUtc.toISOString()); // 0=Mon..6=Sun
+  const monday = new Date(noonUtc);
+  monday.setUTCDate(monday.getUTCDate() - Math.max(0, weekdayIdx));
+  const sunday = new Date(monday);
+  sunday.setUTCDate(sunday.getUTCDate() + 6); // All 7 days: Pazartesi–Pazar
+  return {
+    startKey: monday.toISOString().slice(0, 10),
+    endKey: sunday.toISOString().slice(0, 10),
+  };
+}
+
+const WEEKDAY_FILTERS = [
+  { idx: 0, label: "Pzt", full: "Pazartesi", isWeekend: false },
+  { idx: 1, label: "Sal", full: "Salı", isWeekend: false },
+  { idx: 2, label: "Çar", full: "Çarşamba", isWeekend: false },
+  { idx: 3, label: "Per", full: "Perşembe", isWeekend: false },
+  { idx: 4, label: "Cum", full: "Cuma", isWeekend: false },
+  { idx: 5, label: "Cmt", full: "Cumartesi", isWeekend: true },
+  { idx: 6, label: "Paz", full: "Pazar", isWeekend: true },
+] as const;
+
+type RangeFilter = "all" | "week" | "weekend" | "today";
+
 export default function TeacherSessionsPanel({
   sessions,
   roster,
@@ -77,18 +126,63 @@ export default function TeacherSessionsPanel({
 }: TeacherSessionsPanelProps) {
   const [classFilter, setClassFilter] = useState<"ALL" | "5A" | "5B">("ALL");
   const [dateFilter, setDateFilter] = useState<string>("");
+  const [rangeFilter, setRangeFilter] = useState<RangeFilter>("all");
+  const [weekdayFilter, setWeekdayFilter] = useState<number | null>(null);
 
-  // Sessions filtered by date (used for class summary so counts match selected date)
+  const weekBounds = useMemo(() => getIstanbulWeekBounds(), []);
+  const todayKey = useMemo(() => getTodayKey(), []);
+
+  // Sessions filtered by date, week range (all 7 days Pazartesi–Pazar), weekend, or weekday
   const dateFilteredSessions = useMemo(() => {
-    if (!dateFilter) return sessions;
-    return sessions.filter((s) => getIstanbulDateKey(s.login_at) === dateFilter);
-  }, [sessions, dateFilter]);
+    return sessions.filter((s) => {
+      const key = getIstanbulDateKey(s.login_at);
+      if (dateFilter && key !== dateFilter) return false;
+
+      if (!dateFilter) {
+        if (rangeFilter === "today" && key !== todayKey) return false;
+        if (
+          rangeFilter === "week" &&
+          (key < weekBounds.startKey || key > weekBounds.endKey)
+        ) {
+          return false;
+        }
+        if (rangeFilter === "weekend") {
+          const dayIdx = getIstanbulWeekdayIndex(s.login_at);
+          if (dayIdx !== 5 && dayIdx !== 6) return false;
+        }
+      }
+
+      if (weekdayFilter !== null) {
+        if (getIstanbulWeekdayIndex(s.login_at) !== weekdayFilter) return false;
+      }
+
+      return true;
+    });
+  }, [sessions, dateFilter, rangeFilter, weekdayFilter, weekBounds, todayKey]);
 
   // Sessions filtered by both class and date (used for the logs table)
   const filteredSessions = useMemo(() => {
     if (classFilter === "ALL") return dateFilteredSessions;
     return dateFilteredSessions.filter((s) => s.class_name === classFilter);
   }, [dateFilteredSessions, classFilter]);
+
+  // Count sessions per weekday (all 7 days, including Cumartesi & Pazar)
+  const weekdayCounts = useMemo(() => {
+    const counts = [0, 0, 0, 0, 0, 0, 0];
+    for (const s of sessions) {
+      if (classFilter !== "ALL" && s.class_name !== classFilter) continue;
+      if (
+        rangeFilter === "week" &&
+        !dateFilter
+      ) {
+        const key = getIstanbulDateKey(s.login_at);
+        if (key < weekBounds.startKey || key > weekBounds.endKey) continue;
+      }
+      const idx = getIstanbulWeekdayIndex(s.login_at);
+      if (idx >= 0 && idx <= 6) counts[idx] += 1;
+    }
+    return counts;
+  }, [sessions, classFilter, rangeFilter, dateFilter, weekBounds]);
 
   // Compute summary metrics
   const summary = useMemo(() => {
@@ -137,9 +231,18 @@ export default function TeacherSessionsPanel({
     };
   }, [dateFilteredSessions, roster]);
 
-  const dateScopeLabel = dateFilter
-    ? `${formatTurkishDateAndDay(`${dateFilter}T12:00:00Z`)} için`
-    : "Tüm tarihler için";
+  const dateScopeLabel = useMemo(() => {
+    if (dateFilter) return `${formatTurkishDateAndDay(`${dateFilter}T12:00:00Z`)} için`;
+    if (weekdayFilter !== null) {
+      const day = WEEKDAY_FILTERS.find((d) => d.idx === weekdayFilter);
+      const prefix = rangeFilter === "week" ? "Bu hafta " : "";
+      return `${prefix}${day?.full ?? ""} günleri için`;
+    }
+    if (rangeFilter === "today") return "Bugün için";
+    if (rangeFilter === "weekend") return "Hafta sonu (Cumartesi–Pazar) için";
+    if (rangeFilter === "week") return "Bu hafta (Pazartesi–Pazar, 7 gün) için";
+    return "Tüm tarihler (haftanın 7 günü dahil) için";
+  }, [dateFilter, weekdayFilter, rangeFilter]);
 
   return (
     <div className="tsp-root">
@@ -288,29 +391,88 @@ export default function TeacherSessionsPanel({
 
           <div className="tsp-filter-group" role="group" aria-label="Tarih filtresi">
             <span className="tsp-filter-label">Tarih:</span>
+            <button
+              type="button"
+              className={`tsp-filter-btn ${!dateFilter && rangeFilter === "all" && weekdayFilter === null ? "tsp-filter-btn--active" : ""}`}
+              onClick={() => {
+                setDateFilter("");
+                setRangeFilter("all");
+                setWeekdayFilter(null);
+              }}
+            >
+              Tümü (7 Gün)
+            </button>
+            <button
+              type="button"
+              className={`tsp-filter-btn ${!dateFilter && rangeFilter === "week" ? "tsp-filter-btn--active" : ""}`}
+              onClick={() => {
+                setDateFilter("");
+                setRangeFilter("week");
+                setWeekdayFilter(null);
+              }}
+            >
+              Bu Hafta (Pzt–Paz)
+            </button>
+            <button
+              type="button"
+              className={`tsp-filter-btn tsp-filter-btn--weekend ${!dateFilter && rangeFilter === "weekend" ? "tsp-filter-btn--active" : ""}`}
+              onClick={() => {
+                setDateFilter("");
+                setRangeFilter("weekend");
+                setWeekdayFilter(null);
+              }}
+            >
+              Hafta Sonu (Cmt–Paz)
+            </button>
+            <button
+              type="button"
+              className={`tsp-filter-btn ${dateFilter === todayKey || (!dateFilter && rangeFilter === "today") ? "tsp-filter-btn--active" : ""}`}
+              onClick={() => {
+                setDateFilter(todayKey);
+                setRangeFilter("today");
+                setWeekdayFilter(null);
+              }}
+            >
+              Bugün
+            </button>
             <input
               type="date"
               className="tsp-date-input"
               value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
+              onChange={(e) => {
+                setDateFilter(e.target.value);
+                setWeekdayFilter(null);
+                if (!e.target.value) setRangeFilter("all");
+              }}
               aria-label="Tarih seçin"
             />
-            <button
-              type="button"
-              className={`tsp-filter-btn ${dateFilter === getTodayKey() ? "tsp-filter-btn--active" : ""}`}
-              onClick={() => setDateFilter(getTodayKey())}
-            >
-              Bugün
-            </button>
-            {dateFilter && (
-              <button
-                type="button"
-                className="tsp-filter-btn"
-                onClick={() => setDateFilter("")}
-              >
-                Tüm Tarihler
-              </button>
-            )}
+          </div>
+
+          <div className="tsp-weekday-bar" role="group" aria-label="Gün seçimi (Pazartesi–Pazar)">
+            <span className="tsp-filter-label">Günler:</span>
+            {WEEKDAY_FILTERS.map((day) => {
+              const isSelected = weekdayFilter === day.idx;
+              return (
+                <button
+                  key={day.idx}
+                  type="button"
+                  title={day.full}
+                  className={`tsp-day-btn ${day.isWeekend ? "tsp-day-btn--weekend" : ""} ${
+                    isSelected ? "tsp-day-btn--active" : ""
+                  }`}
+                  onClick={() => {
+                    setDateFilter("");
+                    if (rangeFilter === "today" || rangeFilter === "weekend") {
+                      setRangeFilter("all");
+                    }
+                    setWeekdayFilter((prev) => (prev === day.idx ? null : day.idx));
+                  }}
+                >
+                  <span>{day.label}</span>
+                  <span className="tsp-day-count">{weekdayCounts[day.idx]}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -335,8 +497,10 @@ export default function TeacherSessionsPanel({
               <tbody>
                 {filteredSessions.map((session) => {
                   const is5A = session.class_name === "5A";
+                  const dayIdx = getIstanbulWeekdayIndex(session.login_at);
+                  const isWeekend = dayIdx === 5 || dayIdx === 6;
                   return (
-                    <tr key={session.id}>
+                    <tr key={session.id} className={isWeekend ? "tsp-row--weekend" : undefined}>
                       <td className="tsp-student-no">{session.student_no}</td>
                       <td className="tsp-student-name">{session.full_name}</td>
                       <td>
@@ -350,6 +514,9 @@ export default function TeacherSessionsPanel({
                       </td>
                       <td className="tsp-date-cell">
                         {formatTurkishDateAndDay(session.login_at)}
+                        {isWeekend && (
+                          <span className="tsp-weekend-pill">Hafta Sonu</span>
+                        )}
                       </td>
                       <td className="tsp-time">{formatTurkishTime(session.login_at)}</td>
                       <td>
