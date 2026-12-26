@@ -315,7 +315,13 @@ export default function FlashcardsClient() {
                 category={THEME_LABELS_TR[currentCard.theme]}
                 exampleSentence={currentCard.contextSentence}
               />
-              <div className="text-3xl font-black text-[#202020] sm:text-4xl">
+              <div
+                className={`max-w-full break-words leading-tight font-black text-[#202020] ${
+                  currentCard.word.length > 13
+                    ? "text-2xl sm:text-3xl"
+                    : "text-3xl sm:text-4xl"
+                }`}
+              >
                 {currentCard.word}
               </div>
               {currentCard.phonetic && (
@@ -362,7 +368,13 @@ export default function FlashcardsClient() {
             </div>
 
             <div className="flex flex-1 flex-col items-center justify-center gap-3 overflow-y-auto py-3 text-center">
-              <div className="text-3xl font-black text-[#202020]">
+              <div
+                className={`max-w-full break-words leading-tight font-black text-[#202020] ${
+                  currentCard.turkishMeaning.length > 18
+                    ? "text-xl sm:text-2xl"
+                    : "text-2xl sm:text-3xl"
+                }`}
+              >
                 {currentCard.turkishMeaning}
               </div>
               <button

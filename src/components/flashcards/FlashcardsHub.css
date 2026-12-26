@@ -634,12 +634,19 @@
 
 .fcp-word {
   font-family: var(--font-display);
-  font-size: clamp(30px, 6.5vw, 44px);
+  font-size: clamp(26px, 6vw, 42px);
   font-weight: 800;
   color: var(--yg-ink);
-  line-height: 1.1;
-  word-break: break-word;
+  line-height: 1.12;
+  overflow-wrap: break-word;
+  word-break: normal;
+  max-width: 100%;
   margin: 0;
+}
+
+.fcp-word.is-long {
+  font-size: clamp(21px, 4.8vw, 31px);
+  line-height: 1.18;
 }
 
 .fcp-phonetic {
@@ -654,11 +661,19 @@
 
 .fcp-meaning {
   font-family: var(--font-display);
-  font-size: clamp(24px, 5vw, 32px);
+  font-size: clamp(22px, 4.8vw, 31px);
   font-weight: 800;
   color: var(--yg-ink);
+  overflow-wrap: break-word;
+  word-break: normal;
+  max-width: 100%;
   margin: 0;
   line-height: 1.2;
+}
+
+.fcp-meaning.is-long {
+  font-size: clamp(19px, 4vw, 25px);
+  line-height: 1.24;
 }
 
 .fcp-example-box {

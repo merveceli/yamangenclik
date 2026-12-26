@@ -698,7 +698,13 @@ export default function FlashcardPlayer({
                 wordId={currentCard.wordId}
                 imageUrl={currentCard.imageUrl}
               />
-              <h3 className="fcp-word">{currentCard.english}</h3>
+              <h3
+                className={`fcp-word ${
+                  currentCard.english.trim().length > 13 ? "is-long" : ""
+                }`}
+              >
+                {currentCard.english}
+              </h3>
               {currentCard.phonetic && (
                 <span className="fcp-phonetic">{currentCard.phonetic}</span>
               )}
@@ -732,7 +738,13 @@ export default function FlashcardPlayer({
             </div>
 
             <div className="fcp-face-body">
-              <h3 className="fcp-meaning">{currentCard.turkish}</h3>
+              <h3
+                className={`fcp-meaning ${
+                  currentCard.turkish.trim().length > 18 ? "is-long" : ""
+                }`}
+              >
+                {currentCard.turkish}
+              </h3>
               <button
                 type="button"
                 className={`fcp-audio-btn fcp-audio-btn--sm min-h-[48px] touch-manipulation ${

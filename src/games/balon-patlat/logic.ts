@@ -65,7 +65,7 @@ export function buildQuestionBalloons(
   const step = usableWidth / Math.max(1, options.length);
 
   return options.map((word, idx) => {
-    const radius = Math.max(30, Math.min(44, Math.floor(usableWidth / (options.length * 2.4))));
+    const radius = Math.max(32, Math.min(52, Math.floor(usableWidth / (options.length * 2.25))));
     const baseX = padding + step * idx + step / 2;
     const yOffset = (idx % 2) * 34;
 

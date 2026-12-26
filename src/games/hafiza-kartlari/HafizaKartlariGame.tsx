@@ -342,7 +342,13 @@ export default function HafizaKartlariGame({
                         imageUrl={card.imageUrl}
                         size="fill"
                         fallback={
-                          <span className="game-text-safe px-1">
+                          <span
+                            className={`px-1 leading-tight break-words [overflow-wrap:break-word] ${
+                              card.tr.length > 14
+                                ? "text-[10.5px] sm:text-xs"
+                                : "text-xs sm:text-sm"
+                            }`}
+                          >
                             {card.tr}
                           </span>
                         }
@@ -360,7 +366,15 @@ export default function HafizaKartlariGame({
                           className="border-black/10"
                         />
                       )}
-                      <span className="game-text-safe">
+                      <span
+                        className={`w-full px-0.5 leading-tight break-words [overflow-wrap:break-word] ${
+                          card.label.length > 15
+                            ? "text-[10.5px] sm:text-xs"
+                            : card.label.length > 10 || card.label.includes(" ")
+                              ? "text-[11.5px] sm:text-[13px]"
+                              : "text-xs sm:text-sm"
+                        }`}
+                      >
                         {card.label}
                       </span>
                     </>
