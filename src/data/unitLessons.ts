@@ -245,6 +245,18 @@ export const UNIT_LESSONS: UnitLesson[] = [
       { id: "u1_v40", en: "sports club", tr: "spor kulübü", topic: "School Clubs", example: "Let's join the sports club.", exampleTr: "Haydi spor kulübüne katılalım." },
       { id: "u1_v41", en: "science club", tr: "fen / bilim kulübü", topic: "School Clubs", example: "They build robots in the science club.", exampleTr: "Bilim kulübünde robot yaparlar." },
       { id: "u1_v42", en: "art club", tr: "resim kulübü", topic: "School Clubs", example: "I draw animals in the art club.", exampleTr: "Resim kulübünde hayvan çizerim." },
+      // Exam Set
+      { id: "u1_v43", en: "Smartboard", tr: "akıllı tahta", topic: "Exam Set", phonetic: "/ˈsmɑːrt.bɔːrd/", example: "Our teacher writes examples on the smartboard.", exampleTr: "Öğretmenimiz örnekleri akıllı tahtaya yazar." },
+      { id: "u1_v44", en: "Globe", tr: "küre, dünya küresi", topic: "Exam Set", phonetic: "/ɡloʊb/", example: "We look at the globe in Geography class.", exampleTr: "Coğrafya dersinde dünya küresine bakarız." },
+      { id: "u1_v45", en: "Calculator", tr: "hesap makinesi", topic: "Exam Set", phonetic: "/ˈkæl.kjʊ.leɪ.tər/", example: "Use a calculator to check the maths answer.", exampleTr: "Matematik cevabını kontrol etmek için hesap makinesi kullan." },
+      { id: "u1_v46", en: "Important", tr: "önemli", topic: "Exam Set", phonetic: "/ɪmˈpɔːr.tənt/", example: "Breakfast is very important for students.", exampleTr: "Kahvaltı öğrenciler için çok önemlidir." },
+      { id: "u1_v47", en: "Difficult", tr: "zor", topic: "Exam Set", phonetic: "/ˈdɪf.ɪ.kəlt/", example: "This maths question is a bit difficult.", exampleTr: "Bu matematik sorusu biraz zor." },
+      { id: "u1_v48", en: "Simple", tr: "basit", topic: "Exam Set", phonetic: "/ˈsɪm.pəl/", example: "The teacher explained it in a simple way.", exampleTr: "Öğretmen bunu basit bir şekilde açıkladı." },
+      { id: "u1_v49", en: "Complete", tr: "tamamlamak", topic: "Exam Set", phonetic: "/kəmˈpliːt/", example: "Please complete the sentences with the words.", exampleTr: "Lütfen cümleleri kelimelerle tamamlayın." },
+      { id: "u1_v50", en: "Plural", tr: "çoğul", topic: "Exam Set", phonetic: "/ˈplʊr.əl/", example: "Books is the plural form of book.", exampleTr: "Books, book kelimesinin çoğul halidir." },
+      { id: "u1_v51", en: "Bright", tr: "parlak, zeki", topic: "Exam Set", phonetic: "/braɪt/", example: "She is a bright student and learns fast.", exampleTr: "O zeki bir öğrencidir ve hızlı öğrenir." },
+      { id: "u1_v52", en: "Brave", tr: "cesur", topic: "Exam Set", phonetic: "/breɪv/", example: "The brave firefighter saved the kitten.", exampleTr: "Cesur itfaiyeci yavru kediyi kurtardı." },
+      { id: "u1_v53", en: "Honest", tr: "dürüst", topic: "Exam Set", phonetic: "/ˈɑː.nɪst/", example: "An honest student always tells the truth.", exampleTr: "Dürüst bir öğrenci her zaman doğruyu söyler." },
     ],
     quiz: [
       {
@@ -453,6 +465,23 @@ export const UNIT_LESSONS: UnitLesson[] = [
       { id: "u2_v35", en: "horror", tr: "korku filmi", topic: "Film Types", example: "I don't like horror movies.", exampleTr: "Korku filmlerini sevmem." },
       { id: "u2_v36", en: "drama", tr: "dram filmi", topic: "Film Types", example: "My mum watches drama films.", exampleTr: "Annem dram filmleri izler." },
       { id: "u2_v37", en: "adventure", tr: "macera filmi", topic: "Film Types", example: "We watched an adventure movie.", exampleTr: "Bir macera filmi izledik." },
+      // Exam Set
+      { id: "u2_v38", en: "Meaningful", tr: "anlamlı", topic: "Exam Set", phonetic: "/ˈmiː.nɪŋ.fəl/", example: "She wrote a meaningful poem for her teacher.", exampleTr: "Öğretmeni için anlamlı bir şiir yazdı." },
+      { id: "u2_v39", en: "Express", tr: "ifade etmek", topic: "Exam Set", phonetic: "/ɪkˈspres/", example: "Music helps us express our feelings.", exampleTr: "Müzik duygularımızı ifade etmemize yardımcı olur." },
+      { id: "u2_v40", en: "Especially", tr: "özellikle", topic: "Exam Set", phonetic: "/ɪˈspeʃ.əl.i/", example: "I love fruits, especially strawberries.", exampleTr: "Meyveleri, özellikle çileği çok severim." },
+      { id: "u2_v41", en: "Edit", tr: "düzenlemek", topic: "Exam Set", phonetic: "/ˈed.ɪt/", example: "Can you edit your story before printing?", exampleTr: "Yazdırmadan önce hikâyeni düzenleyebilir misin?" },
+      { id: "u2_v42", en: "Device", tr: "cihaz", topic: "Exam Set", phonetic: "/dɪˈvaɪs/", example: "A tablet is a useful learning device.", exampleTr: "Tablet faydalı bir öğrenme cihazıdır." },
+      { id: "u2_v43", en: "Trick", tr: "hile, numara", topic: "Exam Set", phonetic: "/trɪk/", example: "He showed us a cool magic trick.", exampleTr: "Bize havalı bir sihir numarası gösterdi." },
+      { id: "u2_v44", en: "Amusing", tr: "eğlenceli, komik", topic: "Exam Set", phonetic: "/əˈmjuː.zɪŋ/", example: "The puppet show was very amusing.", exampleTr: "Kukla gösterisi çok eğlenceliydi." },
+      { id: "u2_v45", en: "Improve", tr: "geliştirmek", topic: "Exam Set", phonetic: "/ɪmˈpruːv/", example: "Reading every day helps improve your English.", exampleTr: "Her gün okumak İngilizceni geliştirmeye yardımcı olur." },
+      { id: "u2_v46", en: "Access", tr: "erişim, ulaşmak", topic: "Exam Set", phonetic: "/ˈæk.ses/", example: "Students can access the library online.", exampleTr: "Öğrenciler kütüphaneye çevrimiçi erişebilir." },
+      { id: "u2_v47", en: "Poor", tr: "fakir, zayıf", topic: "Exam Set", phonetic: "/pʊr/", example: "He got a poor mark because he did not study.", exampleTr: "Çalışmadığı için zayıf bir not aldı." },
+      { id: "u2_v48", en: "Frightening", tr: "korkutucu", topic: "Exam Set", phonetic: "/ˈfraɪ.tən.ɪŋ/", example: "I do not watch frightening films at night.", exampleTr: "Gece korkutucu filmler izlemem." },
+      { id: "u2_v49", en: "Boring", tr: "sıkıcı", topic: "Exam Set", phonetic: "/ˈbɔːr.ɪŋ/", example: "The long movie was a bit boring.", exampleTr: "Uzun film biraz sıkıcıydı." },
+      { id: "u2_v50", en: "Exciting", tr: "heyecan verici", topic: "Exam Set", phonetic: "/ɪkˈsaɪ.tɪŋ/", example: "The school trip will be very exciting.", exampleTr: "Okul gezisi çok heyecan verici olacak." },
+      { id: "u2_v51", en: "Character", tr: "karakter", topic: "Exam Set", phonetic: "/ˈkær.ək.tər/", example: "Who is your favourite cartoon character?", exampleTr: "En sevdiğin çizgi film karakteri kim?" },
+      { id: "u2_v52", en: "Ticket", tr: "bilet", topic: "Exam Set", phonetic: "/ˈtɪk.ɪt/", example: "Buy a ticket before entering the cinema.", exampleTr: "Sinemaya girmeden önce bir bilet al." },
+      { id: "u2_v53", en: "Cinema", tr: "sinema", topic: "Exam Set", phonetic: "/ˈsɪn.ə.mə/", example: "Let us go to the cinema this Saturday.", exampleTr: "Bu cumartesi sinemaya gidelim." },
     ],
     quiz: [
       {
@@ -635,6 +664,18 @@ export const UNIT_LESSONS: UnitLesson[] = [
       { id: "u3_v43", en: "ride a bike", tr: "bisiklet sürmek", topic: "Free Time Activities" },
       { id: "u3_v44", en: "read a book", tr: "kitap okumak", topic: "Free Time Activities" },
       { id: "u3_v45", en: "meet friends", tr: "arkadaşlarla buluşmak", topic: "Free Time Activities" },
+      // Exam Set
+      { id: "u3_v46", en: "Skateboard", tr: "kaykay", topic: "Exam Set", phonetic: "/ˈskeɪt.bɔːrd/", example: "My brother rides his skateboard in the park.", exampleTr: "Erkek kardeşim parkta kaykayına biner." },
+      { id: "u3_v47", en: "Jump", tr: "zıplamak", topic: "Exam Set", phonetic: "/dʒʌmp/", example: "The frog can jump very high.", exampleTr: "Kurbağa çok yükseğe zıplayabilir." },
+      { id: "u3_v48", en: "Jogging", tr: "hafif tempolu koşu", topic: "Exam Set", phonetic: "/ˈdʒɑː.ɡɪŋ/", example: "We go jogging every Sunday morning.", exampleTr: "Her pazar sabahı hafif tempolu koşuya gideriz." },
+      { id: "u3_v49", en: "Make smile", tr: "gülümsetmek", topic: "Exam Set", phonetic: "/meɪk smaɪl/", example: "Kind words always make people smile.", exampleTr: "Nazik sözler insanları her zaman gülümsetir." },
+      { id: "u3_v50", en: "Make sb laugh", tr: "birini güldürmek", topic: "Exam Set", phonetic: "/meɪk ˈsʌm.bə.di læf/", example: "My best friend can always make me laugh.", exampleTr: "En iyi arkadaşım beni her zaman güldürebilir." },
+      { id: "u3_v51", en: "Superpower", tr: "süper güç", topic: "Exam Set", phonetic: "/ˈsuː.pər.paʊ.ər/", example: "Flying is my favourite superpower.", exampleTr: "Uçmak en sevdiğim süper güçtür." },
+      { id: "u3_v52", en: "Keep secret", tr: "sır tutmak", topic: "Exam Set", phonetic: "/kiːp ˈsiː.krət/", example: "A true friend knows how to keep a secret.", exampleTr: "Gerçek bir arkadaş sır tutmayı bilir." },
+      { id: "u3_v53", en: "Be afraid of", tr: "...den korkmak", topic: "Exam Set", phonetic: "/biː əˈfreɪd əv/", example: "Do not be afraid of making mistakes.", exampleTr: "Hata yapmaktan korkma." },
+      { id: "u3_v54", en: "Spin", tr: "döndürmek, dönmek", topic: "Exam Set", phonetic: "/spɪn/", example: "Spin the wheel to choose a new word.", exampleTr: "Yeni bir kelime seçmek için çarkı döndür." },
+      { id: "u3_v55", en: "Take a nap", tr: "şekerleme yapmak", topic: "Exam Set", phonetic: "/teɪk ə næp/", example: "I sometimes take a nap after school.", exampleTr: "Okuldan sonra bazen şekerleme yaparım." },
+      { id: "u3_v56", en: "Arrive at school", tr: "okula varmak", topic: "Exam Set", phonetic: "/əˈraɪv æt skuːl/", example: "I arrive at school at half past eight.", exampleTr: "Saat sekiz buçukta okula varırım." },
     ],
     quiz: [
       {
@@ -802,6 +843,19 @@ export const UNIT_LESSONS: UnitLesson[] = [
       { id: "u4_v34", en: "badminton", tr: "badminton", topic: "Sports" },
       { id: "u4_v35", en: "gymnastics", tr: "jimnastik", topic: "Sports" },
       { id: "u4_v36", en: "hiking", tr: "doğa yürüyüşü", topic: "Sports" },
+      // Exam Set (Health & Family Care)
+      { id: "u4_v37", en: "Life jacket", tr: "can yeleği", topic: "Exam Set", phonetic: "/laɪf ˈdʒæk.ɪt/", example: "Wear a life jacket on the boat.", exampleTr: "Teknede can yeleği giy." },
+      { id: "u4_v38", en: "Appointment", tr: "randevu", topic: "Health", phonetic: "/əˈpɔɪnt.mənt/", example: "I have a dentist appointment tomorrow.", exampleTr: "Yarın diş hekimi randevum var." },
+      { id: "u4_v39", en: "Medicine", tr: "ilaç", topic: "Health", phonetic: "/ˈmed.ɪ.sən/", example: "Take your medicine after breakfast.", exampleTr: "İlacını kahvaltıdan sonra al." },
+      { id: "u4_v40", en: "Temperature", tr: "ateş, sıcaklık", topic: "Health", phonetic: "/ˈtem.prə.tʃər/", example: "He has a high temperature and needs rest.", exampleTr: "Yüksek ateşi var ve dinlenmeye ihtiyacı var." },
+      { id: "u4_v41", en: "Have a rest", tr: "dinlenmek", topic: "Health", phonetic: "/hæv ə rest/", example: "You look tired; please have a rest.", exampleTr: "Yorgun görünüyorsun; lütfen dinlen." },
+      { id: "u4_v42", en: "Stay in bed", tr: "yatakta kalmak", topic: "Health", phonetic: "/steɪ ɪn bed/", example: "She should stay in bed for two days.", exampleTr: "İki gün yatakta kalmalı." },
+      { id: "u4_v43", en: "Headache", tr: "baş ağrısı", topic: "Health", phonetic: "/ˈhed.eɪk/", example: "I have a headache, so I turned off the TV.", exampleTr: "Baş ağrım var, bu yüzden TV'yi kapattım." },
+      { id: "u4_v44", en: "Toothache", tr: "diş ağrısı", topic: "Health", phonetic: "/ˈtuːθ.eɪk/", example: "He has a toothache after eating sweets.", exampleTr: "Tatlı yedikten sonra diş ağrısı var." },
+      { id: "u4_v45", en: "Sore throat", tr: "boğaz ağrısı", topic: "Health", phonetic: "/sɔːr θroʊt/", example: "Drink warm tea for a sore throat.", exampleTr: "Boğaz ağrısı için ılık çay iç." },
+      { id: "u4_v46", en: "Blanket", tr: "battaniye", topic: "Health", phonetic: "/ˈblæŋ.kɪt/", example: "Put a warm blanket over the baby.", exampleTr: "Bebeğin üstüne sıcak bir battaniye ört." },
+      { id: "u4_v47", en: "Tissue", tr: "kağıt mendil", topic: "Health", phonetic: "/ˈtɪʃ.uː/", example: "Can you pass me a tissue, please?", exampleTr: "Bana bir kağıt mendil uzatabilir misin?" },
+      { id: "u4_v48", en: "Healthy", tr: "sağlıklı", topic: "Health", phonetic: "/ˈhel.θi/", example: "Eat vegetables to stay healthy.", exampleTr: "Sağlıklı kalmak için sebze ye." },
     ],
     quiz: [
       {
@@ -1014,6 +1068,19 @@ export const UNIT_LESSONS: UnitLesson[] = [
       { id: "u5_v39", en: "cozy", tr: "sıcak / rahat", topic: "Adjectives" },
       { id: "u5_v40", en: "clean", tr: "temiz", topic: "Adjectives" },
       { id: "u5_v41", en: "noisy", tr: "gürültülü", topic: "Adjectives" },
+      // Exam Set (Food & Celebrations)
+      { id: "u5_v42", en: "Delicious", tr: "lezzetli", topic: "Exam Set", phonetic: "/dɪˈlɪʃ.əs/", example: "This homemade soup is delicious!", exampleTr: "Bu ev yapımı çorba çok lezzetli!" },
+      { id: "u5_v43", en: "Recipe", tr: "tarif", topic: "Exam Set", phonetic: "/ˈres.ə.pi/", example: "My grandma shared her cake recipe with us.", exampleTr: "Büyükannem kek tarifini bizimle paylaştı." },
+      { id: "u5_v44", en: "Cook", tr: "aşçı, pişirmek", topic: "Exam Set", phonetic: "/kʊk/", example: "My uncle is a cook and makes tasty pasta.", exampleTr: "Amcam bir aşçıdır ve lezzetli makarna yapar." },
+      { id: "u5_v45", en: "Cosy", tr: "rahat, sıcak, konforlu", topic: "Exam Set", phonetic: "/ˈkoʊ.zi/", example: "Our living room feels very cosy in winter.", exampleTr: "Oturma odamız kışın çok sıcak ve rahat hissettirir." },
+      { id: "u5_v46", en: "Location", tr: "konum, lokasyon", topic: "Exam Set", phonetic: "/loʊˈkeɪ.ʃən/", example: "Tell me the location of the new library.", exampleTr: "Bana yeni kütüphanenin konumunu söyle." },
+      { id: "u5_v47", en: "Celebrate", tr: "kutlamak", topic: "Celebrations", phonetic: "/ˈsel.ə.breɪt/", example: "We celebrate my sister's birthday on Friday.", exampleTr: "Cuma günü kız kardeşimin doğum gününü kutlarız." },
+      { id: "u5_v48", en: "Invitation card", tr: "davetiye", topic: "Celebrations", phonetic: "/ˌɪn.vɪˈteɪ.ʃən kɑːrd/", example: "I made an invitation card for the party.", exampleTr: "Parti için bir davetiye hazırladım." },
+      { id: "u5_v49", en: "Decorate", tr: "süslemek", topic: "Celebrations", phonetic: "/ˈdek.ə.reɪt/", example: "Let us decorate the room with ribbons.", exampleTr: "Odayı kurdelelerle süsleyelim." },
+      { id: "u5_v50", en: "Balloon", tr: "balon", topic: "Celebrations", phonetic: "/bəˈluːn/", example: "We blew up twenty colourful balloons.", exampleTr: "Yirmi tane renkli balon şişirdik." },
+      { id: "u5_v51", en: "Beverage", tr: "içecek", topic: "Celebrations", phonetic: "/ˈbev.ər.ɪdʒ/", example: "Orange juice is a healthy beverage.", exampleTr: "Portakal suyu sağlıklı bir içecektir." },
+      { id: "u5_v52", en: "Gift", tr: "hediye", topic: "Celebrations", phonetic: "/ɡɪft/", example: "Thank you for the wonderful birthday gift!", exampleTr: "Harika doğum günü hediyesi için teşekkür ederim!" },
+      { id: "u5_v53", en: "Guest", tr: "misafir", topic: "Celebrations", phonetic: "/ɡest/", example: "Every guest received a small thank-you note.", exampleTr: "Her misafir küçük bir teşekkür notu aldı." },
     ],
     quiz: [
       {

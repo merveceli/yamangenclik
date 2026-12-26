@@ -600,7 +600,18 @@ export default function KostebekYakalaGame({
                                 }}
                               />
                             )}
-                            <span className="ky-sign-word">{mole.word.en}</span>
+                            <span
+                              className={`ky-sign-word ${
+                                mole.word.en.trim().length > 14
+                                  ? "ky-sign-word--xlong"
+                                  : mole.word.en.trim().length > 9 ||
+                                      mole.word.en.trim().includes(" ")
+                                    ? "ky-sign-word--long"
+                                    : ""
+                              }`}
+                            >
+                              {mole.word.en}
+                            </span>
                           </div>
                           <span className="ky-sign-pole" aria-hidden="true" />
                         </div>

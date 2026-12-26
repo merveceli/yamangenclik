@@ -24,7 +24,7 @@ export default async function PronunciationPage() {
       .select("id, english, turkish, phonetic, example_sentence, image_url")
       .eq("school_id", session.schoolId)
       .eq("status", "approved")
-      .limit(60),
+      .limit(300),
   ]);
 
   const schoolImageByKey = new Map<string, string>();

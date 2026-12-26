@@ -518,7 +518,7 @@ export async function resolveWordsForArcadeGame(params: {
         .eq("school_id", params.schoolId)
         .eq("status", "approved")
         .order("created_at", { ascending: false })
-        .limit(120),
+        .limit(300),
       admin
         .from("units")
         .select("id, title")

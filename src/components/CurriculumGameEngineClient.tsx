@@ -926,10 +926,11 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
               : `${currentWord.word.replace(/[^A-Z]/gi, "").length} harfli kelime`}
           </div>
 
+          <div className="w-full overflow-x-auto pb-1">
           <div
             role="group"
             aria-label="Kelime harf tablosu"
-            className="mx-auto grid w-full max-w-[540px] select-none touch-none gap-1 sm:gap-1.5"
+            className="mx-auto grid w-full min-w-[290px] max-w-[540px] select-none touch-none gap-1 sm:gap-1.5"
             style={{
               gridTemplateColumns: `repeat(${wordHuntGrid.cols}, minmax(0, 1fr))`,
             }}
@@ -978,6 +979,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                 </button>
               );
             })}
+          </div>
           </div>
           {selectedCells.length > 0 && (
             <button
@@ -1135,8 +1137,17 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
               </button>
             </div>
           </div>
-          <div className="flex min-h-16 items-center justify-center rounded-2xl border-2 border-[#DDD7C8] bg-[#FFFDF7] px-4 py-3 font-mono text-2xl font-black tracking-widest text-[#202020] sm:text-3xl">
-            {selectedSpelling || "..."}
+          <div className="flex min-h-16 flex-wrap items-center justify-center gap-x-2 gap-y-1.5 rounded-2xl border-2 border-[#DDD7C8] bg-[#FFFDF7] px-3 py-3 font-mono text-xl font-black tracking-wider text-[#202020] break-words sm:px-4 sm:text-2xl">
+            {selectedSpelling
+              ? selectedSpelling.split(" ").map((wordChunk, wIdx) => (
+                  <span
+                    key={wIdx}
+                    className="inline-block whitespace-nowrap rounded-lg bg-white/80 px-2 py-0.5"
+                  >
+                    {wordChunk}
+                  </span>
+                ))
+              : "..."}
           </div>
           <div className="flex flex-wrap justify-center gap-2">
             {letterTiles.map((tile, tileIndex) => {

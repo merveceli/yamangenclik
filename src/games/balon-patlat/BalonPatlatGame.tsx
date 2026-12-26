@@ -321,14 +321,46 @@ export default function BalonPatlatGame({
             : "#202020";
         ctx.stroke();
 
-        // Word label
+        // Word label (supports multi-word phrases cleanly inside circle)
         const label = b.word.en.trim();
-        const fontPx = label.length > 12 ? 11 : label.length > 9 ? 12 : 14;
+        const maxLineWidth = b.radius * 1.66;
+        const hasSpaces = label.includes(" ");
+        const fontPx =
+          label.length > 15
+            ? 10.5
+            : label.length > 11 || hasSpaces
+              ? 12
+              : label.length > 8
+                ? 13
+                : 14.5;
         ctx.fillStyle = "#FFFFFF";
         ctx.font = `bold ${fontPx}px sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(label, drawX, drawY, b.radius * 1.82);
+
+        const rawWords = label.split(/\s+/);
+        const lines: string[] = [];
+        if (hasSpaces && ctx.measureText(label).width > maxLineWidth) {
+          let currentLine = "";
+          for (const wPart of rawWords) {
+            const candidate = currentLine ? `${currentLine} ${wPart}` : wPart;
+            if (currentLine && ctx.measureText(candidate).width > maxLineWidth) {
+              lines.push(currentLine);
+              currentLine = wPart;
+            } else {
+              currentLine = candidate;
+            }
+          }
+          if (currentLine) lines.push(currentLine);
+        } else {
+          lines.push(label);
+        }
+
+        const lineHeight = fontPx * 1.18;
+        const startY = drawY - ((lines.length - 1) * lineHeight) / 2;
+        for (let li = 0; li < lines.length; li++) {
+          ctx.fillText(lines[li], drawX, startY + li * lineHeight, maxLineWidth);
+        }
       }
 
       if (missedCorrect && !paused && !result) {
