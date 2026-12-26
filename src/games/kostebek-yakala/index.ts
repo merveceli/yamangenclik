@@ -6,9 +6,9 @@ const kostebekYakalaGame: GameDefinition = {
   needs: "words",
   minItems: 10,
   steps: [
-    "Üstte yazan hedef kategoriyi oku.",
-    "Deliklerden çıkan köstebeklerin elindeki kelimelerden sadece hedef kategoriye ait olanlara dokun (veya 1-9 tuşlarını kullan).",
-    "Her 20 saniyede kural değişir, dikkatli ol!",
+    "Üstteki ahşap tabelada yazan hedef üniteyi oku.",
+    "Deliklerden çıkan köstebeklerin tuttuğu kelimelerden sadece hedef üniteye ait olanlara dokun.",
+    "Diğer ünitelerden gelen çeldirici kelimelere dokunursan 1 can kaybedersin!",
   ],
   start: () => {
     // Rendered via KostebekYakalaGame component

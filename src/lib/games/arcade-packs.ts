@@ -345,10 +345,16 @@ export async function resolveWordsForArcadeGame(params: {
   if (params.packId) {
     const matched = packs.find((p) => p.id === params.packId);
     if (matched && matched.payload.words.length >= 2) {
-      const targetCategory =
+      const rawPackCat =
         matched.payload.words.length > 0 &&
         new Set(matched.payload.words.map((w) => normalizeText(w.category))).size === 1
           ? matched.payload.words[0].category
+          : matched.payload.unitSlug
+            ? getUnitLessonBySlug(matched.payload.unitSlug)?.titleTr ?? null
+            : null;
+      const targetCategory =
+        rawPackCat && normalizeText(rawPackCat) !== "ortak havuz"
+          ? rawPackCat
           : matched.payload.unitSlug
             ? getUnitLessonBySlug(matched.payload.unitSlug)?.titleTr ?? null
             : null;
@@ -467,10 +473,16 @@ export async function resolveWordsForArcadeGame(params: {
     null;
 
   if (defaultPack && defaultPack.payload.words.length >= 2) {
-    const targetCategory =
+    const rawDefaultCat =
       defaultPack.payload.words.length > 0 &&
       new Set(defaultPack.payload.words.map((w) => normalizeText(w.category))).size === 1
         ? defaultPack.payload.words[0].category
+        : defaultPack.payload.unitSlug
+          ? getUnitLessonBySlug(defaultPack.payload.unitSlug)?.titleTr ?? null
+          : null;
+    const targetCategory =
+      rawDefaultCat && normalizeText(rawDefaultCat) !== "ortak havuz"
+        ? rawDefaultCat
         : defaultPack.payload.unitSlug
           ? getUnitLessonBySlug(defaultPack.payload.unitSlug)?.titleTr ?? null
           : null;
@@ -526,6 +538,11 @@ export async function resolveWordsForArcadeGame(params: {
 
     if (formatted.length >= 6) {
       const uniqueCats = new Set(formatted.map((w) => normalizeText(w.category)));
+      const soleCategory = uniqueCats.size === 1 ? formatted[0].category : null;
+      const safeTargetCategory =
+        soleCategory && normalizeText(soleCategory) !== "ortak havuz"
+          ? soleCategory
+          : null;
       const distractors =
         uniqueCats.size >= 2
           ? formatted
@@ -533,7 +550,7 @@ export async function resolveWordsForArcadeGame(params: {
       return {
         words: formatted,
         distractors,
-        targetCategory: uniqueCats.size === 1 ? formatted[0].category : null,
+        targetCategory: safeTargetCategory,
         sourceLabel: "Okul Kelime Havuzu",
         sourceType: "school_words",
       };

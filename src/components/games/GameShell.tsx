@@ -54,6 +54,7 @@ export interface GameShellProps {
   xpBurst?: { key: number; label: string } | null;
   feedbackAnim?: "correct" | "wrong" | null;
   feedbackKey?: number;
+  variant?: "dark" | "meadow";
   children: React.ReactNode;
 }
 
@@ -82,6 +83,7 @@ export default function GameShell({
   xpBurst = null,
   feedbackAnim = null,
   feedbackKey = 0,
+  variant = "dark",
   children,
 }: GameShellProps) {
   const audio = useMemo(() => createGameAudio(), []);
@@ -130,20 +132,39 @@ export default function GameShell({
 
   const livesPct = Math.max(0, Math.min(100, Math.round((lives / Math.max(1, maxLives)) * 100)));
   const barPct = typeof progressPct === "number" ? Math.max(0, Math.min(100, progressPct)) : livesPct;
+  const isMeadow = variant === "meadow";
 
   return (
     <div
-      className={`${sora.variable} ${dmSans.variable} game-stage-viewport bg-[#18181b] text-white font-[family-name:var(--font-dm-sans)] text-[14px] flex flex-col game-touch-stage`}
+      className={`${sora.variable} ${dmSans.variable} game-stage-viewport font-[family-name:var(--font-dm-sans)] text-[14px] flex flex-col game-touch-stage ${
+        isMeadow
+          ? "bg-gradient-to-b from-[#F7F1E2] via-[#E8F0DA] to-[#D4E3BD] text-[#3A2112]"
+          : "bg-[#18181b] text-white"
+      }`}
     >
       {/* Shared Top Bar */}
-      <header className="sticky top-0 z-30 bg-[#18181b]/95 backdrop-blur-md border-b border-white/15">
-        <div className="px-2.5 sm:px-3 py-2 max-w-4xl mx-auto flex items-center justify-between gap-2">
+      <header
+        className={`sticky top-0 z-30 backdrop-blur-md border-b ${
+          isMeadow
+            ? "bg-[#FFF8E8]/95 border-[#D8C19A] text-[#3A2112]"
+            : "bg-[#18181b]/95 border-white/15"
+        }`}
+      >
+        <div
+          className={`max-w-4xl mx-auto flex items-center justify-between gap-2 ${
+            isMeadow ? "px-2 py-1.5 sm:px-3 sm:py-2" : "px-2.5 sm:px-3 py-2"
+          }`}
+        >
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onPointerDown={onBack}
               aria-label="Geri dön"
-              className="game-touch-target flex items-center justify-center rounded-xl bg-white/10 border border-white/20 hover:bg-[#FF7139] active:scale-95 transition shrink-0 cursor-pointer"
+              className={`game-touch-target flex items-center justify-center rounded-xl border active:scale-95 transition shrink-0 cursor-pointer ${
+                isMeadow
+                  ? "bg-[#F3E2C1] border-[#C9A070] text-[#4E2B17] hover:bg-[#E9CE9E]"
+                  : "bg-white/10 border-white/20 hover:bg-[#FF7139]"
+              }`}
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
@@ -157,9 +178,13 @@ export default function GameShell({
             {combo >= 2 && (
               <div
                 aria-label={`Seri: ${combo}`}
-                className="flex items-center gap-1 bg-[#FF7139]/20 border border-[#FF7139]/50 px-2 py-1.5 rounded-xl text-xs font-black text-[#FFAE88] tabular-nums"
+                className={`flex items-center gap-1 border px-2 py-1 rounded-xl text-xs font-black tabular-nums ${
+                  isMeadow
+                    ? "bg-[#FFE5D6] border-[#D76F3E] text-[#9A3A18]"
+                    : "bg-[#FF7139]/20 border-[#FF7139]/50 text-[#FFAE88]"
+                }`}
               >
-                <Flame className="w-3.5 h-3.5 fill-current text-[#FF7139]" />
+                <Flame className="w-3.5 h-3.5 fill-current text-[#E85D2F]" />
                 {combo}x
               </div>
             )}
@@ -167,27 +192,45 @@ export default function GameShell({
             {/* Lives */}
             <div
               aria-label={`Can: ${lives}`}
-              className="flex items-center gap-1 bg-white/10 border border-white/15 px-2 sm:px-2.5 py-1.5 rounded-xl"
+              className={`flex items-center gap-1 border px-2 sm:px-2.5 py-1.5 rounded-xl ${
+                isMeadow
+                  ? "bg-[#FFF3DA] border-[#D4B584]"
+                  : "bg-white/10 border-white/15"
+              }`}
             >
               {Array.from({ length: maxLives }).map((_, i) => (
                 <Heart
                   key={i}
-                  className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
+                  className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform ${
                     i < lives
-                      ? "text-[#FF7139] fill-[#FF7139]"
-                      : "text-white/25"
+                      ? "text-[#E25435] fill-[#E25435]"
+                      : isMeadow
+                        ? "text-[#C9B390]"
+                        : "text-white/25"
                   }`}
                 />
               ))}
             </div>
 
             {/* Score */}
-            <div className="bg-white/10 border border-white/15 px-2.5 sm:px-3 py-1.5 rounded-xl font-[family-name:var(--font-sora)] text-xs sm:text-sm font-bold text-[#C5EF54] tabular-nums">
+            <div
+              className={`border px-2.5 sm:px-3 py-1.5 rounded-xl font-[family-name:var(--font-sora)] text-xs sm:text-sm font-bold tabular-nums ${
+                isMeadow
+                  ? "bg-[#E6F4C8] border-[#7FA33D] text-[#2F4F12]"
+                  : "bg-white/10 border-white/15 text-[#C5EF54]"
+              }`}
+            >
               {score}
             </div>
 
             {/* Timer */}
-            <div className="hidden sm:block bg-white/10 border border-white/15 px-3 py-1.5 rounded-xl font-mono text-slate-200 tabular-nums">
+            <div
+              className={`hidden sm:block border px-3 py-1.5 rounded-xl font-mono tabular-nums ${
+                isMeadow
+                  ? "bg-[#FFF3DA] border-[#D4B584] text-[#4E2B17]"
+                  : "bg-white/10 border-white/15 text-slate-200"
+              }`}
+            >
               {formatTime(elapsedSec)}
             </div>
 
@@ -196,12 +239,16 @@ export default function GameShell({
               type="button"
               onPointerDown={toggleMute}
               aria-label={muted ? "Sesi aç" : "Sesi kapat"}
-              className="game-touch-target flex items-center justify-center rounded-xl bg-white/10 border border-white/20 hover:bg-white/20 active:scale-95 transition cursor-pointer"
+              className={`game-touch-target flex items-center justify-center rounded-xl border active:scale-95 transition cursor-pointer ${
+                isMeadow
+                  ? "bg-[#F3E2C1] border-[#C9A070] hover:bg-[#E9CE9E]"
+                  : "bg-white/10 border-white/20 hover:bg-white/20"
+              }`}
             >
               {muted ? (
-                <VolumeX className="w-5 h-5 text-slate-400" />
+                <VolumeX className={`w-5 h-5 ${isMeadow ? "text-[#8C6D4F]" : "text-slate-400"}`} />
               ) : (
-                <Volume2 className="w-5 h-5 text-[#C5EF54]" />
+                <Volume2 className={`w-5 h-5 ${isMeadow ? "text-[#4D7B19]" : "text-[#C5EF54]"}`} />
               )}
             </button>
 
@@ -210,7 +257,11 @@ export default function GameShell({
               type="button"
               onPointerDown={() => setShowHowTo(true)}
               aria-label="Nasıl oynanır"
-              className="hidden sm:flex game-touch-target items-center justify-center rounded-xl bg-white/10 border border-white/20 hover:bg-white/20 active:scale-95 transition cursor-pointer"
+              className={`hidden sm:flex game-touch-target items-center justify-center rounded-xl border active:scale-95 transition cursor-pointer ${
+                isMeadow
+                  ? "bg-[#F3E2C1] border-[#C9A070] text-[#4E2B17] hover:bg-[#E9CE9E]"
+                  : "bg-white/10 border-white/20 hover:bg-white/20"
+              }`}
             >
               <HelpCircle className="w-5 h-5" />
             </button>
@@ -221,7 +272,11 @@ export default function GameShell({
                 type="button"
                 onPointerDown={onTogglePause}
                 aria-label={paused ? "Devam et" : "Duraklat"}
-                className="game-touch-target flex items-center justify-center rounded-xl bg-[#FF7139] border border-[#FF7139]/60 hover:bg-[#e55f2a] active:scale-95 transition text-[#18181b] cursor-pointer"
+                className={`game-touch-target flex items-center justify-center rounded-xl border active:scale-95 transition cursor-pointer ${
+                  isMeadow
+                    ? "bg-[#D96F3C] border-[#A34B22] hover:bg-[#c86131] text-white"
+                    : "bg-[#FF7139] border-[#FF7139]/60 hover:bg-[#e55f2a] text-[#18181b]"
+                }`}
               >
                 {paused ? (
                   <Play className="w-5 h-5 fill-current" />
@@ -234,22 +289,33 @@ export default function GameShell({
         </div>
 
         {/* Thin Progress / Lives Bar */}
-        <div className="h-1 w-full bg-white/10 overflow-hidden" aria-hidden="true">
+        <div
+          className={`h-1 w-full overflow-hidden ${isMeadow ? "bg-[#DECAA4]" : "bg-white/10"}`}
+          aria-hidden="true"
+        >
           <div
-            className="h-full bg-gradient-to-r from-[#FF7139] via-[#F2A73B] to-[#C5EF54] transition-[width] duration-300 ease-out"
+            className="h-full bg-gradient-to-r from-[#D96F3C] via-[#F2B84B] to-[#7AA33E] transition-[width] duration-300 ease-out"
             style={{ width: `${barPct}%` }}
           />
         </div>
       </header>
 
       {/* Main Stage */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-3 py-3 sm:p-4 pb-6 flex flex-col">
+      <main
+        className={`flex-1 max-w-4xl w-full mx-auto flex flex-col ${
+          isMeadow ? "px-1.5 py-2 sm:p-3.5 pb-3" : "px-3 py-3 sm:p-4 pb-6"
+        }`}
+      >
         <div
           key={feedbackAnim ? `${feedbackAnim}-${feedbackKey}` : "stage"}
-          className={`flex-1 rounded-3xl bg-[#202024] border border-white/15 p-3 sm:p-6 relative ${
-            feedbackAnim === "correct"
+          className={`flex-1 flex flex-col relative ${
+            isMeadow
+              ? "bg-transparent border-0 p-0"
+              : "rounded-3xl bg-[#202024] border border-white/15 p-3 sm:p-6"
+          } ${
+            feedbackAnim === "correct" && !isMeadow
               ? "game-pop-glow"
-              : feedbackAnim === "wrong"
+              : feedbackAnim === "wrong" && !isMeadow
                 ? "game-shake"
                 : ""
           }`}
@@ -268,7 +334,14 @@ export default function GameShell({
 
           {/* Pause Overlay */}
           {paused && !result && (
-            <div className="absolute inset-0 z-20 rounded-3xl bg-[#18181b]/92 backdrop-blur-sm flex flex-col items-center justify-center gap-4 p-6 text-center">
+            <div
+              className={`absolute inset-0 z-20 rounded-3xl backdrop-blur-sm flex flex-col items-center justify-center gap-4 p-6 text-center ${
+                isMeadow
+                  ? "bg-[#F8F1E0]/92 text-[#3A2112]"
+                  : "bg-[#18181b]/92 text-white"
+              }`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={GAME_MASCOT_ASSETS.thinkingSrc}
                 alt="Düşünen baykuş"
@@ -281,7 +354,11 @@ export default function GameShell({
               <button
                 type="button"
                 onClick={onTogglePause}
-                className="min-h-[48px] px-7 py-3 rounded-2xl bg-[#FF7139] font-bold text-[#18181b] hover:bg-[#ff8555] active:scale-95 transition touch-manipulation"
+                className={`min-h-[48px] px-7 py-3 rounded-2xl font-bold active:scale-95 transition touch-manipulation cursor-pointer ${
+                  isMeadow
+                    ? "bg-[#D96F3C] text-white hover:bg-[#c86131]"
+                    : "bg-[#FF7139] text-[#18181b] hover:bg-[#ff8555]"
+                }`}
               >
                 Devam et
               </button>
@@ -407,8 +484,14 @@ export default function GameShell({
 
       {/* How To Play 3-Step Modal */}
       {showHowTo && (
-        <div className="fixed inset-0 z-50 bg-[#202020]/85 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#202020] border-4 border-[#202020] p-6 space-y-4">
+        <div className="fixed inset-0 z-50 bg-[#202020]/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div
+            className={`w-full max-w-md rounded-3xl border-4 p-6 space-y-4 ${
+              isMeadow
+                ? "bg-[#FFF8E8] border-[#C96F41] text-[#3A2112]"
+                : "bg-[#202020] border-[#202020] text-white"
+            }`}
+          >
             <h2 className="font-[family-name:var(--font-sora)] text-xl font-bold">
               Nasıl oynanır?
             </h2>
@@ -416,19 +499,33 @@ export default function GameShell({
               {howToPlaySteps.map((step, idx) => (
                 <li
                   key={idx}
-                  className="flex items-start gap-3 bg-[#202020] border-2 border-[#202020] rounded-2xl p-3"
+                  className={`flex items-start gap-3 border-2 rounded-2xl p-3 ${
+                    isMeadow
+                      ? "bg-[#F6E8C8] border-[#D8BC8E]"
+                      : "bg-[#202020] border-[#202020]"
+                  }`}
                 >
-                  <span className="w-7 h-7 rounded-full bg-[#FF7139] text-white font-bold flex items-center justify-center shrink-0">
+                  <span
+                    className={`w-7 h-7 rounded-full font-bold flex items-center justify-center shrink-0 ${
+                      isMeadow ? "bg-[#C96F41] text-white" : "bg-[#FF7139] text-white"
+                    }`}
+                  >
                     {idx + 1}
                   </span>
-                  <span className="text-slate-100 leading-snug">{step}</span>
+                  <span className={isMeadow ? "text-[#4E2B17] leading-snug" : "text-slate-100 leading-snug"}>
+                    {step}
+                  </span>
                 </li>
               ))}
             </ol>
             <button
               type="button"
               onClick={() => setShowHowTo(false)}
-              className="w-full min-h-[44px] py-3 rounded-2xl bg-[#C5EF54] border-2 border-[#202020] text-[#202020] font-bold"
+              className={`w-full min-h-[44px] py-3 rounded-2xl border-2 font-bold cursor-pointer ${
+                isMeadow
+                  ? "bg-[#7AA33E] border-[#4D701F] text-white hover:bg-[#6d9435]"
+                  : "bg-[#C5EF54] border-[#202020] text-[#202020]"
+              }`}
             >
               Anladım
             </button>

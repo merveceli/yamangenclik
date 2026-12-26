@@ -1,0 +1,1226 @@
+/* ==========================================================================
+   Köstebek Yakala — Sıcak Çayır & Bahçe Teması (Vanilla CSS)
+   Kapak görselindeki el yapımı kil/ahşap atmosferine uyumlu tasarım.
+   ========================================================================== */
+
+.ky-root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* --- Ana Çayır Sahnesi ve Ahşap/Kil Çerçeve --- */
+.ky-scene {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 8px 12px;
+  border-radius: 26px;
+  border: 4px solid #c96f41;
+  background:
+    radial-gradient(circle at 86% 7%, rgba(255, 224, 130, 0.52) 0%, rgba(255, 224, 130, 0) 26%),
+    radial-gradient(ellipse 85% 42% at 50% 62%, #b9d591 0%, rgba(185, 213, 145, 0) 70%),
+    radial-gradient(ellipse 65% 28% at 15% 96%, rgba(92, 130, 62, 0.48) 0%, rgba(92, 130, 62, 0) 75%),
+    radial-gradient(ellipse 65% 28% at 88% 96%, rgba(84, 121, 56, 0.45) 0%, rgba(84, 121, 56, 0) 75%),
+    linear-gradient(
+      180deg,
+      #f8f1df 0%,
+      #eef3df 15%,
+      #c9dca9 24%,
+      #9ec27d 46%,
+      #84ae64 78%,
+      #6f9951 100%
+    );
+  box-shadow:
+    inset 0 0 0 3px #f6ead0,
+    inset 0 -8px 18px rgba(68, 98, 44, 0.28),
+    0 12px 28px rgba(58, 40, 22, 0.22);
+  overflow: hidden;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Sıcak güneş & bulut detayları (arka plan süsü) */
+.ky-sky-decor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.ky-sun {
+  position: absolute;
+  top: 10px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 36%, #ffe799 0%, #f2bd4e 68%, #de9c31 100%);
+  box-shadow: 0 0 0 6px rgba(247, 211, 108, 0.28);
+  opacity: 0.92;
+}
+
+.ky-cloud {
+  position: absolute;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255, 252, 242, 0.88);
+  box-shadow: 0 2px 6px rgba(107, 134, 82, 0.14);
+}
+
+.ky-cloud::before,
+.ky-cloud::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 252, 242, 0.92);
+}
+
+.ky-cloud--left {
+  top: 16px;
+  left: 14px;
+  width: 44px;
+}
+
+.ky-cloud--left::before {
+  width: 20px;
+  height: 20px;
+  left: 7px;
+  top: -10px;
+}
+
+.ky-cloud--left::after {
+  width: 15px;
+  height: 15px;
+  right: 7px;
+  top: -7px;
+}
+
+.ky-cloud--mid {
+  top: 24px;
+  left: 34%;
+  width: 34px;
+  opacity: 0.72;
+}
+
+.ky-cloud--mid::before {
+  width: 15px;
+  height: 15px;
+  left: 6px;
+  top: -7px;
+}
+
+/* Uzaktaki yumuşak çayır tepeleri */
+.ky-hill {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.ky-hill--back-left {
+  width: 72%;
+  height: 110px;
+  left: -18%;
+  top: 52px;
+  background: linear-gradient(180deg, #b8cf9c 0%, #9ab87c 100%);
+  opacity: 0.65;
+}
+
+.ky-hill--back-right {
+  width: 68%;
+  height: 116px;
+  right: -16%;
+  top: 48px;
+  background: linear-gradient(180deg, #adc78f 0%, #8fae70 100%);
+  opacity: 0.65;
+}
+
+/* Çayırda küçük dekoratif papatyalar ve çim yaprakları */
+.ky-flower {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #f6c445 0%, #f6c445 35%, #fff7e6 38%, #fff7e6 100%);
+  box-shadow: 0 1px 2px rgba(56, 82, 34, 0.25);
+  opacity: 0.85;
+}
+
+.ky-flower--1 {
+  bottom: 14px;
+  left: 10px;
+}
+
+.ky-flower--2 {
+  bottom: 10px;
+  right: 14px;
+  background: radial-gradient(circle, #e57a55 0%, #e57a55 36%, #fce3cf 40%, #fce3cf 100%);
+}
+
+.ky-flower--3 {
+  top: 44%;
+  left: 6px;
+  width: 8px;
+  height: 8px;
+}
+
+.ky-flower--4 {
+  top: 40%;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  background: radial-gradient(circle, #f6c445 0%, #f6c445 35%, #ffefe0 38%, #ffefe0 100%);
+}
+
+/* --- Üst Hedef Tabelası (Kapaktaki Krem/Ahşap Plaka) --- */
+.ky-target-banner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  border-radius: 18px;
+  border: 3px solid #c56b3e;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(160, 114, 62, 0.04) 0px,
+      rgba(160, 114, 62, 0.04) 2px,
+      transparent 2px,
+      transparent 7px
+    ),
+    linear-gradient(180deg, #fff8e8 0%, #f4e4c2 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -2px 0 rgba(160, 108, 56, 0.2),
+    0 4px 0 rgba(138, 69, 34, 0.26),
+    0 6px 12px rgba(61, 44, 24, 0.14);
+}
+
+.ky-target-copy {
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.ky-target-kicker {
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #8c5630;
+  letter-spacing: 0.01em;
+}
+
+.ky-target-title {
+  margin: 1px 0 0;
+  font-family: var(--font-sora), var(--font-display), sans-serif;
+  font-size: clamp(0.86rem, 3.6vw, 1.12rem);
+  font-weight: 800;
+  line-height: 1.2;
+  color: #3a2112;
+  text-wrap: balance;
+}
+
+.ky-banner-alerts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ky-rule-alert {
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: #d8f28d;
+  border: 2px solid #5d7e2b;
+  color: #263a10;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.ky-wrong-alert {
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: #fde0d7;
+  border: 2px solid #c9472c;
+  color: #7d1f11;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  max-width: 100%;
+  animation: ky-wrong-shake 0.34s ease-in-out;
+}
+
+/* --- 3x3 Bahçe Izgarası --- */
+.ky-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(126px, 1fr));
+  gap: 6px 8px;
+  padding: 6px 2px 4px;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: stretch;
+}
+
+/* --- Tek Köstebek Yuvası Hücresi (Siyah kutu YOK, rakam YOK) --- */
+.ky-hole-cell {
+  position: relative;
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  min-height: 126px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overflow: visible;
+  outline: none;
+  transition: transform 0.12s ease;
+}
+
+.ky-hole-cell:focus-visible {
+  outline: 3px solid #f2bd4e;
+  outline-offset: 2px;
+  border-radius: 18px;
+}
+
+.ky-hole-cell:active {
+  transform: scale(0.97);
+}
+
+.ky-hole-cell--shake {
+  animation: ky-wrong-shake 0.36s ease-in-out;
+}
+
+/* --- Köstebek + Ahşap Tabela Sahne Alanı --- */
+.ky-mole-slot {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+/* Tepe/Toprak Yuvasının Arkası (karanlık delik iç kısmı) */
+.ky-burrow-back {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 78%;
+  max-width: 112px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 62%, #2b1409 0%, #4d2614 68%, #6d3a20 100%);
+  box-shadow:
+    inset 0 6px 10px rgba(0, 0, 0, 0.55),
+    0 2px 0 rgba(255, 212, 168, 0.15);
+  z-index: 1;
+}
+
+/* Köstebek Gövdesi ve Tabela (delikten yukarı yaylanarak çıkar) */
+.ky-mole-pop-wrap {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 16px;
+  transform-origin: center bottom;
+  animation: ky-mole-pop 0.34s cubic-bezier(0.22, 1.32, 0.36, 1) forwards;
+}
+
+.ky-mole-pop-wrap--correct {
+  animation: ky-mole-hit-good 0.32s ease-out forwards;
+}
+
+.ky-mole-pop-wrap--wrong {
+  animation: ky-mole-hit-wrong 0.42s ease-in-out forwards;
+}
+
+/* --- Ahşap Tabela (Krem-ahşap dokulu, koyu çerçeveli kart) --- */
+.ky-sign-holder {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  max-width: 156px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 2px;
+  margin-bottom: -3px;
+}
+
+.ky-signboard {
+  position: relative;
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 5px;
+  border-radius: 9px;
+  border: 2.5px solid #6e4223;
+  background:
+    repeating-linear-gradient(
+      2deg,
+      rgba(130, 82, 41, 0.08) 0px,
+      rgba(130, 82, 41, 0.08) 1.5px,
+      transparent 1.5px,
+      transparent 5px
+    ),
+    linear-gradient(180deg, #fbf0d6 0%, #efd5a7 58%, #e2be84 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -2px 0 rgba(138, 86, 40, 0.24),
+    0 3px 0 #5b3419,
+    0 6px 10px rgba(46, 30, 14, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  text-align: center;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.ky-signboard::before,
+.ky-signboard::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  width: 3.5px;
+  height: 3.5px;
+  border-radius: 50%;
+  background: #8a5632;
+  opacity: 0.55;
+}
+
+.ky-signboard::before {
+  left: 4px;
+}
+
+.ky-signboard::after {
+  right: 4px;
+}
+
+.ky-signboard--correct {
+  border-color: #4f7d24;
+  background: linear-gradient(180deg, #f2ffd4 0%, #d9f59e 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    0 3px 0 #3f661a,
+    0 0 0 4px rgba(197, 239, 84, 0.5);
+}
+
+.ky-signboard--wrong {
+  border-color: #c23e24;
+  background: linear-gradient(180deg, #ffe9e2 0%, #ffc8b8 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    0 3px 0 #8d2614,
+    0 0 0 4px rgba(235, 92, 62, 0.35);
+}
+
+.ky-sign-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  object-fit: cover;
+  border: 1px solid rgba(74, 42, 18, 0.25);
+  flex-shrink: 0;
+}
+
+.ky-sign-word {
+  display: block;
+  width: 100%;
+  font-family: var(--font-sora), var(--font-display), sans-serif;
+  font-size: clamp(0.68rem, 2.75vw, 0.92rem);
+  font-weight: 800;
+  line-height: 1.12;
+  color: #2e1a0e;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.ky-sign-pole {
+  width: 8px;
+  height: 11px;
+  background: linear-gradient(90deg, #8b5530 0%, #b77847 45%, #734220 100%);
+  border-left: 1.5px solid #532d14;
+  border-right: 1.5px solid #532d14;
+  margin-top: 1px;
+  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.2);
+}
+
+/* --- Şirin CSS Köstebek (Kapaktaki peluş/kil köstebek) --- */
+.ky-mole {
+  position: relative;
+  width: 58px;
+  height: 46px;
+  margin-top: -5px;
+  z-index: 3;
+}
+
+/* Tepe saç tutamı */
+.ky-mole-tuft {
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 10px;
+  height: 8px;
+  z-index: 1;
+}
+
+.ky-mole-tuft::before,
+.ky-mole-tuft::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 4px;
+  height: 8px;
+  border-radius: 999px;
+  background: #5b331d;
+}
+
+.ky-mole-tuft::before {
+  left: 1px;
+  transform: rotate(-22deg);
+}
+
+.ky-mole-tuft::after {
+  right: 1px;
+  transform: rotate(24deg);
+}
+
+/* Yuvarlak kulaklar */
+.ky-mole-ear {
+  position: absolute;
+  top: 6px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #9a6544 0%, #6d4025 100%);
+  border: 2px solid #4e2b17;
+  z-index: 1;
+}
+
+.ky-mole-ear::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: #e6b8a0;
+}
+
+.ky-mole-ear--left {
+  left: 1px;
+}
+
+.ky-mole-ear--right {
+  right: 1px;
+}
+
+/* Baş ve gövde */
+.ky-mole-body {
+  position: relative;
+  z-index: 2;
+  width: 48px;
+  height: 44px;
+  margin: 0 auto;
+  border-radius: 26px 26px 14px 14px;
+  border: 2px solid #4e2b17;
+  background:
+    radial-gradient(circle at 32% 24%, #b57c57 0%, #8c5838 42%, #683d23 100%);
+  box-shadow:
+    inset 0 3px 5px rgba(255, 224, 196, 0.28),
+    0 2px 5px rgba(42, 22, 10, 0.3);
+  overflow: hidden;
+}
+
+/* Kapaktaki sevimli dikiş çizgisi */
+.ky-mole-stitch {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 11px;
+  border-left: 1.5px dashed rgba(247, 224, 196, 0.48);
+}
+
+/* Gözler */
+.ky-mole-eyes {
+  position: absolute;
+  top: 13px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ky-mole-eye {
+  position: relative;
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  background: #23140c;
+}
+
+.ky-mole-eye::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 1.5px;
+  width: 2.2px;
+  height: 2.2px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+/* Doğru vurulunca mutlu göz kırpma */
+.ky-mole--happy .ky-mole-eye {
+  width: 7px;
+  height: 4px;
+  border-radius: 7px 7px 0 0;
+  background: transparent;
+  border-top: 2.5px solid #23140c;
+}
+
+.ky-mole--happy .ky-mole-eye::after {
+  display: none;
+}
+
+/* Pembe yanaklar */
+.ky-mole-cheek {
+  position: absolute;
+  top: 20px;
+  width: 7.5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(242, 132, 114, 0.88);
+}
+
+.ky-mole-cheek--left {
+  left: 4px;
+}
+
+.ky-mole-cheek--right {
+  right: 4px;
+}
+
+/* Krem burun yastığı & pembe burun & gülümseme */
+.ky-mole-muzzle {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 22px;
+  height: 15px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #f3dec1 0%, #dfc099 100%);
+  border: 1px solid rgba(90, 52, 28, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ky-mole-nose {
+  width: 8px;
+  height: 5.5px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #f49b94 0%, #cb5d57 52%, #7d332f 100%);
+}
+
+.ky-mole-smile {
+  width: 10px;
+  height: 4.5px;
+  margin-top: 0.5px;
+  border-bottom: 1.8px solid #5a321d;
+  border-radius: 0 0 10px 10px;
+}
+
+.ky-mole--sad .ky-mole-smile {
+  border-bottom: none;
+  border-top: 1.8px solid #7d261a;
+  border-radius: 10px 10px 0 0;
+  margin-top: 2px;
+}
+
+/* Açık kahverengi göbek yaması */
+.ky-mole-belly {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 28px;
+  height: 14px;
+  border-radius: 50% 50% 0 0;
+  background: #e4c69e;
+  border-top: 1.5px dashed rgba(94, 54, 30, 0.38);
+}
+
+/* Küçük patiler */
+.ky-mole-paw {
+  position: absolute;
+  bottom: 4px;
+  width: 11px;
+  height: 8px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #9c6745 0%, #704125 100%);
+  border: 1.5px solid #4e2b17;
+  z-index: 4;
+}
+
+.ky-mole-paw--left {
+  left: 2px;
+}
+
+.ky-mole-paw--right {
+  right: 2px;
+}
+
+/* --- Ön Toprak Tepe & Yosunlu Çim Çerçevesi (Köstebeğin altını gizler) --- */
+.ky-mound {
+  position: relative;
+  z-index: 5;
+  width: 92%;
+  max-width: 132px;
+  height: 26px;
+  margin-top: -12px;
+  flex-shrink: 0;
+}
+
+/* Alt gölge */
+.ky-mound-shadow {
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 106%;
+  height: 13px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(45, 70, 26, 0.42) 0%, rgba(45, 70, 26, 0) 74%);
+  z-index: 0;
+}
+
+/* Terracotta toprak tepe */
+.ky-mound-earth {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 24px;
+  border-radius: 50% 50% 42% 42% / 64% 64% 38% 38%;
+  background:
+    radial-gradient(circle at 24% 68%, rgba(88, 39, 17, 0.35) 0 2px, transparent 2.5px),
+    radial-gradient(circle at 74% 62%, rgba(88, 39, 17, 0.3) 0 2.2px, transparent 2.7px),
+    radial-gradient(circle at 52% 82%, rgba(88, 39, 17, 0.25) 0 1.8px, transparent 2.2px),
+    linear-gradient(180deg, #d78152 0%, #bd6237 52%, #8e4121 100%);
+  border: 2px solid #6e3117;
+  box-shadow:
+    inset 0 3px 5px rgba(255, 214, 174, 0.32),
+    inset 0 -3px 6px rgba(62, 26, 12, 0.35);
+}
+
+/* Yosunlu yeşil çim rim */
+.ky-mound-moss {
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 96%;
+  height: 11px;
+  border-radius: 50%;
+  border-top: 4px solid #7aa33e;
+  background:
+    radial-gradient(circle at 12% 70%, #8eb34c 0 4px, transparent 4.5px),
+    radial-gradient(circle at 28% 85%, #668c32 0 4.5px, transparent 5px),
+    radial-gradient(circle at 72% 84%, #769d3c 0 4.5px, transparent 5px),
+    radial-gradient(circle at 88% 68%, #90b54d 0 4px, transparent 4.5px),
+    transparent;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Boş yuvada hafif çakıl/papatya süsleri */
+.ky-mound-pebble {
+  position: absolute;
+  bottom: 1px;
+  width: 8px;
+  height: 5px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #b89b7e 0%, #7d624a 100%);
+  border: 1px solid rgba(56, 36, 22, 0.35);
+  z-index: 3;
+}
+
+.ky-hole-cell:nth-child(odd) .ky-mound-pebble {
+  left: -2px;
+}
+
+.ky-hole-cell:nth-child(even) .ky-mound-pebble {
+  right: -2px;
+  background: radial-gradient(circle, #f6c445 0 36%, #fff8e8 40% 100%);
+  width: 9px;
+  height: 9px;
+  border: 1px solid rgba(98, 128, 52, 0.35);
+}
+
+/* --- Vuruş Efektleri: Yıldız/Parıltı + "+10" ve "-1" Uçan Yazısı --- */
+.ky-hit-fx {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ky-float-score {
+  font-family: var(--font-sora), var(--font-display), sans-serif;
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #36590f;
+  background: #e2f999;
+  border: 2px solid #4d7b19;
+  border-radius: 999px;
+  padding: 2px 8px;
+  box-shadow: 0 3px 8px rgba(42, 68, 14, 0.28);
+  white-space: nowrap;
+  animation: ky-float-up 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ky-float-score--wrong {
+  color: #7d1f11;
+  background: #ffe1d8;
+  border-color: #c84228;
+}
+
+.ky-sparkles {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  width: 64px;
+  height: 44px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 9;
+}
+
+.ky-spark {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: #ffe164;
+  clip-path: polygon(
+    50% 0%,
+    63% 35%,
+    100% 50%,
+    63% 65%,
+    50% 100%,
+    37% 65%,
+    0% 50%,
+    37% 35%
+  );
+  animation: ky-spark-pop 0.56s ease-out forwards;
+}
+
+.ky-spark--1 {
+  left: 0;
+  top: 10px;
+  --tx: -16px;
+  --ty: -16px;
+}
+
+.ky-spark--2 {
+  right: 0;
+  top: 6px;
+  width: 12px;
+  height: 12px;
+  background: #fff2a6;
+  --tx: 16px;
+  --ty: -18px;
+}
+
+.ky-spark--3 {
+  left: 50%;
+  top: -4px;
+  width: 9px;
+  height: 9px;
+  background: #c5ef54;
+  --tx: 0px;
+  --ty: -20px;
+}
+
+.ky-spark--4 {
+  left: 10px;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
+  background: #ffd166;
+  --tx: -18px;
+  --ty: 8px;
+}
+
+.ky-spark--5 {
+  right: 10px;
+  bottom: 2px;
+  width: 8px;
+  height: 8px;
+  background: #ffd166;
+  --tx: 18px;
+  --ty: 6px;
+}
+
+/* --- Keyframe Animasyonları --- */
+@keyframes ky-mole-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(58%) scale(0.84);
+  }
+  58% {
+    opacity: 1;
+    transform: translateY(-6%) scale(1.04);
+  }
+  80% {
+    transform: translateY(2%) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ky-mole-hit-good {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(-8%) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(42%) scale(0.82);
+  }
+}
+
+@keyframes ky-mole-hit-wrong {
+  0%,
+  100% {
+    transform: translateX(0) translateY(0);
+  }
+  20% {
+    transform: translateX(-7px) translateY(0);
+  }
+  40% {
+    transform: translateX(7px) translateY(0);
+  }
+  60% {
+    transform: translateX(-5px) translateY(4%);
+  }
+  80% {
+    transform: translateX(5px) translateY(8%);
+  }
+}
+
+@keyframes ky-wrong-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  18% {
+    transform: translateX(-6px);
+  }
+  36% {
+    transform: translateX(6px);
+  }
+  56% {
+    transform: translateX(-4px);
+  }
+  76% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes ky-float-up {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.8);
+  }
+  22% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-34px) scale(0.96);
+  }
+}
+
+@keyframes ky-spark-pop {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.3) rotate(0deg);
+  }
+  28% {
+    opacity: 1;
+    transform: translate(calc(var(--tx) * 0.6), calc(var(--ty) * 0.6)) scale(1.15) rotate(25deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx), var(--ty)) scale(0.2) rotate(75deg);
+  }
+}
+
+/* --- Mobil ve Küçük Ekran Uyumu (100dvh içinde eksiksiz 3x3 sığma) --- */
+@media (max-width: 639px) {
+  .ky-scene {
+    padding: 8px 6px 10px;
+    border-radius: 20px;
+    border-width: 3px;
+    gap: 6px;
+  }
+
+  .ky-target-banner {
+    padding: 6px 10px;
+    border-radius: 14px;
+    border-width: 2.5px;
+  }
+
+  .ky-grid {
+    gap: 4px 5px;
+    padding: 4px 0 2px;
+    grid-template-rows: repeat(3, minmax(118px, 1fr));
+  }
+
+  .ky-hole-cell {
+    min-height: 118px;
+  }
+
+  .ky-signboard {
+    min-height: 28px;
+    padding: 3px 4px;
+    border-width: 2px;
+    border-radius: 8px;
+  }
+
+  .ky-sign-word {
+    font-size: clamp(0.64rem, 2.95vw, 0.82rem);
+    line-height: 1.1;
+  }
+
+  .ky-mole {
+    width: 50px;
+    height: 40px;
+  }
+
+  .ky-mole-body {
+    width: 42px;
+    height: 38px;
+  }
+
+  .ky-mole-ear {
+    width: 12px;
+    height: 12px;
+  }
+
+  .ky-mole-eyes {
+    top: 11px;
+    width: 24px;
+  }
+
+  .ky-mole-eye {
+    width: 5.5px;
+    height: 5.5px;
+  }
+
+  .ky-mole-cheek {
+    top: 17px;
+    width: 6.5px;
+    height: 4.5px;
+  }
+
+  .ky-mole-muzzle {
+    top: 15px;
+    width: 20px;
+    height: 14px;
+  }
+
+  .ky-mound {
+    height: 22px;
+    margin-top: -10px;
+  }
+
+  .ky-mound-earth {
+    height: 20px;
+  }
+
+  .ky-burrow-back {
+    bottom: 10px;
+    height: 22px;
+  }
+
+  .ky-sun {
+    width: 26px;
+    height: 26px;
+    top: 7px;
+    right: 10px;
+  }
+}
+
+/* Çok kısa mobil ekranlar (örn. 360x640 / yatay veya tarayıcı çubuklu) */
+@media (max-height: 680px) and (max-width: 639px) {
+  .ky-grid {
+    grid-template-rows: repeat(3, minmax(108px, 1fr));
+  }
+
+  .ky-hole-cell {
+    min-height: 108px;
+  }
+
+  .ky-mole-pop-wrap {
+    padding-bottom: 13px;
+  }
+
+  .ky-sign-pole {
+    height: 8px;
+  }
+
+  .ky-mole {
+    width: 46px;
+    height: 36px;
+  }
+
+  .ky-mole-body {
+    width: 38px;
+    height: 34px;
+  }
+}
+
+/* Geniş ekranlarda daha ferah bahçe hissi */
+@media (min-width: 640px) {
+  .ky-scene {
+    padding: 14px 18px 18px;
+    gap: 12px;
+  }
+
+  .ky-target-banner {
+    padding: 10px 16px;
+  }
+
+  .ky-grid {
+    gap: 10px 18px;
+    grid-template-rows: repeat(3, minmax(146px, 1fr));
+    padding: 8px 6px 6px;
+  }
+
+  .ky-hole-cell {
+    min-height: 146px;
+  }
+
+  .ky-signboard {
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: 12px;
+  }
+
+  .ky-sign-word {
+    font-size: clamp(0.84rem, 1.3vw, 1rem);
+  }
+
+  .ky-sign-thumb {
+    width: 22px;
+    height: 22px;
+  }
+
+  .ky-mole {
+    width: 68px;
+    height: 52px;
+  }
+
+  .ky-mole-body {
+    width: 56px;
+    height: 50px;
+  }
+
+  .ky-mole-ear {
+    width: 16px;
+    height: 16px;
+  }
+
+  .ky-mole-eyes {
+    top: 15px;
+    width: 32px;
+  }
+
+  .ky-mole-cheek {
+    top: 23px;
+    width: 8.5px;
+    height: 5.5px;
+  }
+
+  .ky-mole-muzzle {
+    top: 21px;
+    width: 26px;
+    height: 17px;
+  }
+
+  .ky-mound {
+    max-width: 152px;
+    height: 30px;
+  }
+
+  .ky-mound-earth {
+    height: 27px;
+  }
+
+  .ky-burrow-back {
+    max-width: 132px;
+    height: 30px;
+    bottom: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ky-mole-pop-wrap,
+  .ky-mole-pop-wrap--correct,
+  .ky-mole-pop-wrap--wrong,
+  .ky-hole-cell--shake,
+  .ky-wrong-alert,
+  .ky-float-score,
+  .ky-spark {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
