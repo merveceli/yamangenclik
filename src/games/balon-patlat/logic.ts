@@ -29,12 +29,12 @@ export const DIFFICULTY_CONFIG: Record<Difficulty, DifficultyConfig> = {
 };
 
 const BALLOON_COLORS = [
-  "#6C5CE7",
-  "#2EC4A0",
-  "#FFB84D",
-  "#4E7BFF",
-  "#FF7675",
-  "#A29BFE",
+  "#FF6F91",
+  "#FFB347",
+  "#38C194",
+  "#7B6EF6",
+  "#4BB4F5",
+  "#FF8B5E",
 ];
 
 export const TOTAL_QUESTIONS = 10;

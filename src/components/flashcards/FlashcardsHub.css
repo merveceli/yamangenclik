@@ -392,26 +392,41 @@
 }
 
 .fc-btn--know {
-  background: #2f7d4c;
+  background: linear-gradient(180deg, #56C17F 0%, #389E5F 100%);
+  border: 2.5px solid #267846;
+  border-bottom: 5px solid #1C5C34;
   color: #ffffff;
-  min-height: 54px;
+  min-height: 52px;
   font-size: 15px;
+  border-radius: 18px;
 }
 
 .fc-btn--know:hover:not(:disabled) {
-  background: #25683e;
+  background: linear-gradient(180deg, #64CB8B 0%, #329257 100%);
+}
+
+.fc-btn--know:active:not(:disabled) {
+  transform: translateY(3px);
+  border-bottom-width: 2px;
 }
 
 .fc-btn--review {
-  background: var(--yg-peach);
-  color: var(--yg-ink);
-  border-color: rgba(242, 110, 53, 0.35);
-  min-height: 54px;
+  background: linear-gradient(180deg, #FF995C 0%, #F26E35 100%);
+  border: 2.5px solid #C84D19;
+  border-bottom: 5px solid #A43B0F;
+  color: #ffffff;
+  min-height: 52px;
   font-size: 15px;
+  border-radius: 18px;
 }
 
 .fc-btn--review:hover:not(:disabled) {
-  background: #fbd6ba;
+  background: linear-gradient(180deg, #FFA56E 0%, #EB642B 100%);
+}
+
+.fc-btn--review:active:not(:disabled) {
+  transform: translateY(3px);
+  border-bottom-width: 2px;
 }
 
 .fc-btn--block {
@@ -547,22 +562,39 @@
   color: var(--text-secondary);
 }
 
-/* 3D Flip Scene */
+/* 3D Flip Scene on Warm Wood Table */
 .fcp-scene {
   perspective: 1200px;
   width: 100%;
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
+  padding: 14px;
+  border-radius: 28px;
+  background:
+    repeating-linear-gradient(
+      176deg,
+      rgba(140, 88, 38, 0.08) 0px,
+      rgba(140, 88, 38, 0.08) 2px,
+      transparent 2px,
+      transparent 16px
+    ),
+    linear-gradient(155deg, #E8C597 0%, #D9A972 52%, #C88F56 100%);
+  border: 3px solid #9F6D3B;
+  border-bottom: 7px solid #7E5128;
+  box-shadow:
+    inset 0 2px 12px rgba(255, 244, 224, 0.4),
+    0 12px 26px rgba(92, 56, 22, 0.16);
+  box-sizing: border-box;
 }
 
 .fcp-card-inner {
   position: relative;
   width: 100%;
-  min-height: 440px;
+  min-height: 410px;
   transform-style: preserve-3d;
   -webkit-transform-style: preserve-3d;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.42s cubic-bezier(0.34, 1.32, 0.64, 1);
 }
 
 .fcp-card-inner.is-flipped {
@@ -574,24 +606,26 @@
   inset: 0;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  border-radius: 26px;
-  padding: 22px;
+  border-radius: 24px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 14px;
-  box-shadow: 0 14px 36px rgba(35, 33, 32, 0.08);
+  gap: 12px;
+  box-shadow: 0 12px 28px rgba(64, 40, 16, 0.22);
 }
 
 .fcp-face--front {
-  background: var(--bg-surface);
-  border: 1.5px solid var(--border-crisp);
+  background: linear-gradient(180deg, #FFFDF7 0%, #FBF1DF 100%);
+  border: 3px solid #E2C592;
+  border-bottom: 7px solid #C5A068;
   transform: rotateY(0deg);
 }
 
 .fcp-face--back {
-  background: linear-gradient(160deg, #fffaf4 0%, #fde8d6 100%);
-  border: 1.5px solid rgba(242, 110, 53, 0.32);
+  background: linear-gradient(160deg, #FFFAF2 0%, #FDE5CC 100%);
+  border: 3px solid #E7A26F;
+  border-bottom: 7px solid #C77942;
   transform: rotateY(180deg);
 }
 
@@ -951,28 +985,33 @@
     padding: 12px;
   }
   .fcp-wrap {
-    padding: 12px 12px 104px;
-    gap: 14px;
+    padding: 8px 10px 84px;
+    gap: 10px;
+  }
+  .fcp-scene {
+    padding: 10px;
+    border-radius: 22px;
   }
   .fcp-card-inner {
-    min-height: 400px;
+    min-height: 335px;
   }
   .fci-frame {
-    max-width: 210px;
-    height: 142px;
+    max-width: 196px;
+    height: 132px;
   }
   .fcp-face {
-    padding: 18px 16px;
+    padding: 14px 14px;
   }
   .fcp-summary-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .fcp-actions {
     position: sticky;
-    bottom: 72px;
+    bottom: 8px;
     z-index: 10;
-    background: rgba(250, 245, 238, 0.92);
+    background: rgba(255, 248, 236, 0.92);
     backdrop-filter: blur(8px);
-    padding: 8px 0;
+    padding: 6px 0;
+    border-radius: 16px;
   }
 }
