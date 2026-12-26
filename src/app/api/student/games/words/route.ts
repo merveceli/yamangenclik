@@ -30,13 +30,15 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       sourceLabel: resolved.sourceLabel,
       sourceType: resolved.sourceType,
+      targetCategory: resolved.targetCategory ?? null,
       difficulty: resolved.difficulty ?? null,
       words: sliced.map((w) => ({
         ...w,
         english: w.en,
         turkish: w.tr,
       })),
-      distractors: resolved.words.map((w) => ({
+      distractors: resolved.distractors.map((w) => ({
+        ...w,
         id: w.id,
         english: w.en,
         turkish: w.tr,
@@ -48,20 +50,25 @@ export async function GET(request: NextRequest) {
 
   const admin = createSupabaseAdminClient();
 
-  const [{ data: words }, { data: progress }] = await Promise.all([
+  const [{ data: words }, { data: units }, { data: progress }] = await Promise.all([
     admin
       .from("words")
       .select(
-        "id, english, turkish, phonetic, example_sentence, memory_tip, audio_url, image_url, difficulty"
+        "id, english, turkish, unit_id, phonetic, example_sentence, memory_tip, audio_url, image_url, difficulty"
       )
       .eq("school_id", session.schoolId)
       .eq("status", "approved"),
+    admin
+      .from("units")
+      .select("id, title")
+      .eq("school_id", session.schoolId),
     admin
       .from("student_word_progress")
       .select("word_id, next_review_at, mastery_level, needs_review")
       .eq("student_id", session.studentId),
   ]);
 
+  const unitMap = new Map((units ?? []).map((u) => [u.id, u.title]));
   const allWords = words ?? [];
   if (allWords.length === 0) {
     const resolved = await resolveWordsForArcadeGame({
@@ -71,12 +78,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       sourceLabel: resolved.sourceLabel,
       sourceType: resolved.sourceType,
+      targetCategory: resolved.targetCategory ?? null,
       words: resolved.words.slice(0, limit).map((w) => ({
         ...w,
         english: w.en,
         turkish: w.tr,
       })),
-      distractors: resolved.words.map((w) => ({
+      distractors: resolved.distractors.map((w) => ({
+        ...w,
         id: w.id,
         english: w.en,
         turkish: w.tr,
@@ -106,15 +115,44 @@ export async function GET(request: NextRequest) {
     return Math.random() - 0.5;
   });
 
+  const selected = sorted.slice(0, limit);
+  const selectedIds = new Set(selected.map((w) => w.id));
+  const selectedTrs = new Set(
+    selected.map((w) => (w.turkish ?? "").trim().toLowerCase()).filter(Boolean)
+  );
+  const selectedUnitIds = new Set(
+    selected.map((w) => w.unit_id).filter((id): id is string => Boolean(id))
+  );
+
+  // Prefer words from OTHER units; fallback to distinct-meaning words if DB has 1 unit.
+  const otherUnitWords = allWords.filter(
+    (w) => !selectedIds.has(w.id) && (!w.unit_id || !selectedUnitIds.has(w.unit_id))
+  );
+  const distractorSource =
+    otherUnitWords.length >= 4
+      ? otherUnitWords
+      : allWords.filter(
+          (w) =>
+            !selectedIds.has(w.id) &&
+            !selectedTrs.has((w.turkish ?? "").trim().toLowerCase())
+        );
+
   return NextResponse.json({
-    words: sorted.slice(0, limit).map((w) => ({
+    words: selected.map((w) => ({
       ...w,
+      en: w.english,
+      tr: w.turkish,
+      category: (w.unit_id && unitMap.get(w.unit_id)) || "Ortak Havuz",
       imageUrl: w.image_url ?? null,
     })),
-    distractors: allWords.map((w) => ({
+    distractors: (distractorSource.length > 0 ? distractorSource : allWords).map((w) => ({
       id: w.id,
       english: w.english,
       turkish: w.turkish,
+      en: w.english,
+      tr: w.turkish,
+      category: (w.unit_id && unitMap.get(w.unit_id)) || "Ortak Havuz",
+      imageUrl: w.image_url ?? null,
     })),
   });
 }

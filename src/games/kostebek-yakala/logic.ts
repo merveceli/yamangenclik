@@ -36,8 +36,10 @@ export function getCategoryPrompt(category: string): string {
 export interface ActiveMole {
   holeIndex: number;
   word: Word;
+  isTarget: boolean;
   expiresAt: number;
   caught: boolean;
+  tapResult?: "correct" | "wrong";
 }
 
 export function pickNextHole(
@@ -55,6 +57,34 @@ export function pickNextHole(
   return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
+/**
+ * Picks the next mole word with an approximate 50% target / 50% distractor split.
+ * Returns both the word and its authoritative `isTarget` classification.
+ */
+export function pickNextMoleCandidate(
+  targetPool: Word[],
+  distractorPool: Word[],
+  lastWordId: string | null,
+  targetRatio = 0.5
+): { word: Word; isTarget: boolean } | null {
+  const hasTargets = targetPool.length > 0;
+  const hasDistractors = distractorPool.length > 0;
+  if (!hasTargets && !hasDistractors) return null;
+
+  let wantTarget: boolean;
+  if (hasTargets && hasDistractors) {
+    wantTarget = Math.random() < targetRatio;
+  } else {
+    wantTarget = hasTargets;
+  }
+
+  const chosenPool = wantTarget ? targetPool : distractorPool;
+  const filtered = chosenPool.filter((w) => w.id !== lastWordId);
+  const finalPool = filtered.length > 0 ? filtered : chosenPool;
+  const word = finalPool[Math.floor(Math.random() * finalPool.length)];
+  return word ? { word, isTarget: wantTarget } : null;
+}
+
 export function pickNextWord(
   words: Word[],
   targetCategory: string,
@@ -62,18 +92,15 @@ export function pickNextWord(
 ): Word | null {
   if (words.length === 0) return null;
   const normalizedTarget = targetCategory.trim().toLowerCase();
-  const wantTarget = Math.random() < 0.55;
-  const primary = words.filter((w) => {
-    const wordCat = (w.category ?? "").trim().toLowerCase();
-    return (
-      w.id !== lastWordId &&
-      (wantTarget ? wordCat === normalizedTarget : wordCat !== normalizedTarget)
-    );
-  });
-  const pool =
-    primary.length > 0
-      ? primary
-      : words.filter((w) => w.id !== lastWordId);
-  if (pool.length === 0) return words[0];
-  return pool[Math.floor(Math.random() * pool.length)];
+  const targetPool = words.filter(
+    (w) => (w.category ?? "").trim().toLowerCase() === normalizedTarget
+  );
+  const distractorPool = words.filter(
+    (w) => (w.category ?? "").trim().toLowerCase() !== normalizedTarget
+  );
+  const candidate = pickNextMoleCandidate(targetPool, distractorPool, lastWordId, 0.5);
+  if (candidate) return candidate.word;
+  const fallback = words.filter((w) => w.id !== lastWordId);
+  if (fallback.length === 0) return words[0];
+  return fallback[Math.floor(Math.random() * fallback.length)];
 }

@@ -51,6 +51,8 @@ export type ArcadeGameSlug =
 export interface ArcadeGameLauncherProps {
   slug: ArcadeGameSlug;
   initialWords: Word[];
+  initialDistractors?: Word[];
+  initialTargetCategory?: string | null;
   sourceLabel: string;
   initialDifficulty?: Difficulty;
   initialUnitSlug?: string | null;
@@ -60,6 +62,8 @@ export interface ArcadeGameLauncherProps {
 export default function ArcadeGameLauncher({
   slug,
   initialWords,
+  initialDistractors = [],
+  initialTargetCategory = null,
   sourceLabel,
   initialDifficulty = "easy",
   initialUnitSlug = null,
@@ -68,6 +72,10 @@ export default function ArcadeGameLauncher({
   const router = useRouter();
   const [difficulty, setDifficulty] = useState<Difficulty>(initialDifficulty);
   const [words, setWords] = useState<Word[]>(initialWords);
+  const [distractors, setDistractors] = useState<Word[]>(initialDistractors);
+  const [targetCategory, setTargetCategory] = useState<string | null>(
+    initialTargetCategory
+  );
   const [activeSourceLabel, setActiveSourceLabel] = useState(sourceLabel);
   const [selectedUnit, setSelectedUnit] = useState<string>(
     packId ? "pack" : initialUnitSlug ?? "default"
@@ -121,10 +129,14 @@ export default function ArcadeGameLauncher({
       if (res.ok) {
         const data = (await res.json()) as {
           words?: Word[];
+          distractors?: Word[];
+          targetCategory?: string | null;
           sourceLabel?: string;
         };
         if (Array.isArray(data.words) && data.words.length >= 2) {
           setWords(data.words);
+          setDistractors(Array.isArray(data.distractors) ? data.distractors : []);
+          setTargetCategory(data.targetCategory ?? null);
           if (data.sourceLabel) setActiveSourceLabel(data.sourceLabel);
         }
       }
@@ -133,7 +145,7 @@ export default function ArcadeGameLauncher({
     }
   };
 
-  const gameKeySuffix = `${selectedUnit}-${difficulty}-${words[0]?.id ?? "w"}`;
+  const gameKeySuffix = `${selectedUnit}-${difficulty}-${words[0]?.id ?? "w"}-${distractors.length}`;
 
   return (
     <ArcadeGameWordsProvider words={words}>
@@ -216,6 +228,7 @@ export default function ArcadeGameLauncher({
           <BalonPatlatGame
             key={`balon-${gameKeySuffix}`}
             words={words}
+            distractors={distractors}
             difficulty={difficulty}
             onBack={onBack}
             onOtherGame={onOtherGame}
@@ -227,6 +240,8 @@ export default function ArcadeGameLauncher({
           <KostebekYakalaGame
             key={`kostebek-${gameKeySuffix}`}
             words={words}
+            distractors={distractors}
+            targetLabel={targetCategory ?? undefined}
             difficulty={difficulty}
             onBack={onBack}
             onOtherGame={onOtherGame}
@@ -238,6 +253,7 @@ export default function ArcadeGameLauncher({
           <LabirentAvcisiGame
             key={`labirent-${gameKeySuffix}`}
             words={words}
+            distractors={distractors}
             difficulty={difficulty}
             onBack={onBack}
             onOtherGame={onOtherGame}
@@ -249,6 +265,7 @@ export default function ArcadeGameLauncher({
           <UcakYolculuguGame
             key={`ucak-${gameKeySuffix}`}
             words={words}
+            distractors={distractors}
             difficulty={difficulty}
             onBack={onBack}
             onOtherGame={onOtherGame}

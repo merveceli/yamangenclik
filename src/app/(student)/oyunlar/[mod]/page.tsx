@@ -8,9 +8,10 @@ import GrammarFillGame from "@/components/games/GrammarFillGame";
 import { getStudentSession } from "@/lib/auth/student-session";
 import {
   getPublishedArcadePackById,
+  getOtherUnitLessonDistractors,
   resolveWordsForArcadeGame,
 } from "@/lib/games/arcade-packs";
-import { getUnitLessonBySlug, getUnitWordsAsArcadeWords } from "@/data/unitLessons";
+import { UNIT_LESSONS, getUnitLessonBySlug } from "@/data/unitLessons";
 import { getGrammarQuestionsByUnit } from "@/data/grammarQuestions";
 import type { Difficulty } from "@/games/types";
 
@@ -107,6 +108,26 @@ export default async function GameModePage({
     const queryDifficulty = parseDifficultyParam(sp.difficulty);
 
     const session = await getStudentSession();
+    const guestLesson = unitSlug ? getUnitLessonBySlug(unitSlug) : null;
+    const guestWords = guestLesson
+      ? guestLesson.vocabulary.map((item) => ({
+          id: item.id,
+          en: item.en,
+          tr: item.tr,
+          category: guestLesson.titleTr,
+        }))
+      : UNIT_LESSONS.flatMap((unit) =>
+          unit.vocabulary.map((item) => ({
+            id: item.id,
+            en: item.en,
+            tr: item.tr,
+            category: unit.titleTr,
+          }))
+        );
+    const guestDistractors = guestLesson
+      ? getOtherUnitLessonDistractors(guestWords, guestLesson.slug, 40)
+      : guestWords;
+
     const resolved = session
       ? await resolveWordsForArcadeGame({
           schoolId: session.schoolId,
@@ -116,8 +137,12 @@ export default async function GameModePage({
           unitSlug,
         })
       : {
-          words: getUnitWordsAsArcadeWords(unitSlug ?? undefined),
-          sourceLabel: "5. Sınıf Müfredat Kelimeleri",
+          words: guestWords,
+          distractors: guestDistractors,
+          targetCategory: guestLesson?.titleTr ?? null,
+          sourceLabel: guestLesson
+            ? `${guestLesson.number}. Ünite: ${guestLesson.titleTr}`
+            : "5. Sınıf Müfredat Kelimeleri",
           sourceType: "sample" as const,
           unitSlug,
           packId: null,
@@ -128,6 +153,8 @@ export default async function GameModePage({
       <ArcadeGameLauncher
         slug={mod as ArcadeGameSlug}
         initialWords={resolved.words}
+        initialDistractors={resolved.distractors}
+        initialTargetCategory={resolved.targetCategory ?? null}
         sourceLabel={resolved.sourceLabel}
         initialDifficulty={queryDifficulty ?? resolved.difficulty ?? "easy"}
         initialUnitSlug={resolved.unitSlug ?? unitSlug}

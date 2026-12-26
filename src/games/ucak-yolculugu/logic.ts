@@ -1,5 +1,5 @@
 import type { Difficulty, Word } from "@/games/types";
-import { makeOptions } from "@/games/utils";
+import { makeCrossUnitOptions } from "@/games/utils";
 
 export interface PlaneDifficultyConfig {
   speedPxPerSec: number;
@@ -31,9 +31,10 @@ export function buildLaneClouds(
   pool: Word[],
   lanes: number,
   canvasWidth: number,
-  canvasHeight: number
+  canvasHeight: number,
+  distractorPool?: Word[]
 ): CloudOption[] {
-  const options = makeOptions(target, pool, lanes);
+  const options = makeCrossUnitOptions(target, pool, distractorPool, lanes);
   const laneHeight = canvasHeight / lanes;
 
   return options.map((word, lane) => ({
