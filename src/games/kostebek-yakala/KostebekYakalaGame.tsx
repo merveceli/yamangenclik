@@ -10,10 +10,9 @@ import {
   GAME_DURATION_SEC,
   MAX_LIVES,
   MOLE_DIFFICULTY,
+  buildSemanticCategoryDeck,
   getCategoryPrompt,
   getFriendlyShortCategory,
-  inferUnitCategoryForWord,
-  isTechnicalCategory,
   pickNextHole,
   pickNextMoleCandidate,
   type ActiveMole,
@@ -45,7 +44,6 @@ function isValidImgUrl(url?: string | null): url is string {
 export default function KostebekYakalaGame({
   words,
   distractors = [],
-  targetLabel,
   difficulty,
   onBack,
   onOtherGame,
@@ -55,46 +53,15 @@ export default function KostebekYakalaGame({
   const totalHoles = cfg.cols * cfg.rows;
 
   const [activeWords, setActiveWords] = useState<Word[]>(words);
+  const [runSeed, setRunSeed] = useState(0);
   const [brokenImgUrls, setBrokenImgUrls] = useState<Set<string>>(() => new Set());
 
-  // Enrich any word missing a unit (or tagged with technical "Ortak Havuz") from curriculum map
-  const enrichedWords = useMemo(
-    () =>
-      activeWords.map((w) => {
-        const inferred = inferUnitCategoryForWord(w);
-        return inferred && inferred !== w.category ? { ...w, category: inferred } : w;
-      }),
-    [activeWords]
+  // Build semantic-category deck (e.g. Okul Eşyaları → Günlük Rutinler → Ülkeler)
+  // regardless of broad unit names or technical pool tags.
+  const { pool: semanticPool, categories: semanticCategories } = useMemo(
+    () => buildSemanticCategoryDeck(activeWords, distractors, runSeed),
+    [activeWords, distractors, runSeed]
   );
-
-  const enrichedDistractors = useMemo(
-    () =>
-      distractors.map((w) => {
-        const inferred = inferUnitCategoryForWord(w);
-        return inferred && inferred !== w.category ? { ...w, category: inferred } : w;
-      }),
-    [distractors]
-  );
-
-  // Only treat real, student-friendly unit names as selectable target categories
-  const realCategories = useMemo(() => {
-    const labels = new Map<string, { label: string; count: number }>();
-    for (const w of enrichedWords) {
-      const raw = (w.category ?? "").trim();
-      if (!raw || isTechnicalCategory(raw)) continue;
-      const key = raw.toLocaleLowerCase("tr-TR");
-      const prev = labels.get(key);
-      labels.set(key, { label: prev?.label ?? raw, count: (prev?.count ?? 0) + 1 });
-    }
-    return Array.from(labels.values())
-      .filter((entry) => entry.count >= 2)
-      .map((entry) => entry.label);
-  }, [enrichedWords]);
-
-  const safeTargetLabel =
-    targetLabel && !isTechnicalCategory(targetLabel) ? targetLabel.trim() : null;
-
-  const isLockedUnitMode = Boolean(safeTargetLabel) || realCategories.length <= 1;
 
   const [catIdx, setCatIdx] = useState(0);
   const [ruleAlert, setRuleAlert] = useState(false);
@@ -114,6 +81,7 @@ export default function KostebekYakalaGame({
 
   const lastHoleRef = useRef<number | null>(null);
   const lastWordRef = useRef<string | null>(null);
+  const elapsedSecRef = useRef<number>(0);
   const spawnCountsRef = useRef<{ target: number; distractor: number }>({
     target: 0,
     distractor: 0,
@@ -122,6 +90,7 @@ export default function KostebekYakalaGame({
   const finishedRef = useRef(false);
   const gameOverTimerRef = useRef<number | null>(null);
   const wrongAlertTimerRef = useRef<number | null>(null);
+  const ruleAlertTimerRef = useRef<number | null>(null);
   const statsRef = useRef({
     correct: 0,
     wrong: 0,
@@ -130,26 +99,20 @@ export default function KostebekYakalaGame({
     lives: MAX_LIVES,
   });
 
-  const targetCategory = isLockedUnitMode
-    ? safeTargetLabel ?? realCategories[0] ?? ""
-    : realCategories[catIdx % Math.max(1, realCategories.length)] ?? "";
+  const targetCategory =
+    semanticCategories[catIdx % Math.max(1, semanticCategories.length)] ?? "";
 
-  // Split pool strictly into Target (selected unit) vs Distractor (other units)
+  // Split pool strictly into Target (active semantic category) vs Distractor (other categories)
   const {
     targets: targetPool,
     distractors: distractorPool,
     usedFallbackMeaning,
   } = useMemo(
-    () =>
-      splitTargetAndDistractors(
-        enrichedWords,
-        enrichedDistractors,
-        targetCategory || null
-      ),
-    [enrichedWords, enrichedDistractors, targetCategory]
+    () => splitTargetAndDistractors(semanticPool, [], targetCategory || null),
+    [semanticPool, targetCategory]
   );
 
-  // Keep spawn counter balanced when switching rotating unit category
+  // Keep spawn counter balanced when switching rotating semantic category
   useEffect(() => {
     spawnCountsRef.current = { target: 0, distractor: 0 };
   }, [targetCategory]);
@@ -163,6 +126,9 @@ export default function KostebekYakalaGame({
       }
       if (wrongAlertTimerRef.current !== null) {
         window.clearTimeout(wrongAlertTimerRef.current);
+      }
+      if (ruleAlertTimerRef.current !== null) {
+        window.clearTimeout(ruleAlertTimerRef.current);
       }
     };
   }, []);
@@ -183,32 +149,40 @@ export default function KostebekYakalaGame({
     [audio]
   );
 
-  // 1-second timer + 20-second category rotation (only when multiple real units exist)
+  // 1-second timer + 20-second semantic category rotation
   useEffect(() => {
     if (paused || result) return;
     const id = window.setInterval(() => {
-      setElapsedSec((prev) => {
-        const next = prev + 1;
-        if (next >= GAME_DURATION_SEC) {
-          const st = statsRef.current;
-          finishGame(st.correct, st.wrong, st.wrongIds, st.score);
-          return GAME_DURATION_SEC;
+      const next = elapsedSecRef.current + 1;
+      elapsedSecRef.current = next;
+      setElapsedSec(next);
+
+      if (next >= GAME_DURATION_SEC) {
+        const st = statsRef.current;
+        finishGame(st.correct, st.wrong, st.wrongIds, st.score);
+        return;
+      }
+
+      if (
+        next > 0 &&
+        next % CATEGORY_SWITCH_SEC === 0 &&
+        semanticCategories.length > 1
+      ) {
+        setCatIdx((c) => c + 1);
+        // Clear uncaught moles from the previous round so taps are never judged against the old category
+        setMoles((cur) => cur.filter((m) => m.caught));
+        setWrongAlert(null);
+        setRuleAlert(true);
+        if (ruleAlertTimerRef.current !== null) {
+          window.clearTimeout(ruleAlertTimerRef.current);
         }
-        if (
-          !isLockedUnitMode &&
-          next > 0 &&
-          next % CATEGORY_SWITCH_SEC === 0 &&
-          realCategories.length > 1
-        ) {
-          setCatIdx((c) => c + 1);
-          setRuleAlert(true);
-          window.setTimeout(() => setRuleAlert(false), 2200);
-        }
-        return next;
-      });
+        ruleAlertTimerRef.current = window.setTimeout(() => {
+          setRuleAlert(false);
+        }, 2200);
+      }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [paused, result, isLockedUnitMode, realCategories.length, finishGame]);
+  }, [paused, result, semanticCategories.length, finishGame]);
 
   // Mole spawner & expiry loop (~50% target, ~50% distractor, balanced)
   useEffect(() => {
@@ -341,12 +315,12 @@ export default function KostebekYakalaGame({
         setFeedbackKey((k) => k + 1);
         setShakingHole({ idx: holeIndex, key: now });
 
-        const shortUnit = getFriendlyShortCategory(mole.word.category);
+        const shortCat = getFriendlyShortCategory(mole.word.category);
         const alertText = usedFallbackMeaning
-          ? `"${mole.word.en}" hedef grupta değil.`
-          : shortUnit && shortUnit !== getFriendlyShortCategory(targetCategory)
-            ? `"${mole.word.en}" ${shortUnit} ünitesinden.`
-            : `"${mole.word.en}" başka üniteden.`;
+          ? `"${mole.word.en}" hedef kategoride değil.`
+          : shortCat && shortCat !== getFriendlyShortCategory(targetCategory)
+            ? `"${mole.word.en}" ${shortCat} kategorisinden.`
+            : `"${mole.word.en}" başka kategoriden.`;
 
         setWrongAlert({ key: now, text: `Yanlış! ${alertText}` });
         if (wrongAlertTimerRef.current !== null) {
@@ -403,6 +377,10 @@ export default function KostebekYakalaGame({
       window.clearTimeout(wrongAlertTimerRef.current);
       wrongAlertTimerRef.current = null;
     }
+    if (ruleAlertTimerRef.current !== null) {
+      window.clearTimeout(ruleAlertTimerRef.current);
+      ruleAlertTimerRef.current = null;
+    }
     finishedRef.current = false;
     statsRef.current = {
       correct: 0,
@@ -412,11 +390,13 @@ export default function KostebekYakalaGame({
       lives: MAX_LIVES,
     };
     spawnCountsRef.current = { target: 0, distractor: 0 };
+    elapsedSecRef.current = 0;
     lastHoleRef.current = null;
     lastWordRef.current = null;
     startTimeRef.current = Date.now();
 
     setActiveWords(customWords.length >= 2 ? customWords : words);
+    setRunSeed((s) => s + 1);
     setCatIdx(0);
     setRuleAlert(false);
     setWrongAlert(null);
@@ -434,7 +414,7 @@ export default function KostebekYakalaGame({
   };
 
   const targetKicker = targetCategory
-    ? "Sadece bu üniteye ait kelimelere dokun"
+    ? "Sadece bu kategorideki kelimelere dokun"
     : "Doğru kelimelere dokun, yanlışlardan kaçın";
 
   return (
@@ -456,9 +436,9 @@ export default function KostebekYakalaGame({
       onTogglePause={() => setPaused((p) => !p)}
       onBack={onBack}
       howToPlaySteps={[
-        "Üstteki ahşap tabelada yazan hedef üniteyi oku.",
-        "Deliklerden çıkan köstebeklerin tuttuğu kelimelerden sadece hedef üniteye ait olanlara dokun.",
-        "Diğer ünitelerden gelen çeldirici kelimelere dokunursan 1 can kaybedersin!",
+        "Üstteki ahşap tabelada yazan hedef kategoriyi oku (ör. okul eşyaları, günlük rutinler, ülkeler).",
+        "Sadece o kategoriye ait kelimeleri tutan köstebeklere dokun; her 20 saniyede kategori değişir!",
+        "Başka kategoriden gelen kelimelere dokunursan 1 can kaybedersin.",
       ]}
       result={result}
       onReplay={() => resetGame(words)}
@@ -496,7 +476,7 @@ export default function KostebekYakalaGame({
               <div className="ky-banner-alerts">
                 {ruleAlert && (
                   <span className="ky-rule-alert" role="status">
-                    Ünite değişti!
+                    Kategori değişti!
                   </span>
                 )}
                 {wrongAlert && (
