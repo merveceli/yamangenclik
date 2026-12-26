@@ -938,7 +938,7 @@ export default function TeacherFlashcardsManager({
               sınıflara ata ve performansı takip et.
             </p>
           </div>
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <div className="tfc-topbar-actions">
             <button
               type="button"
               className="tfc-btn tfc-btn--ink"
@@ -1106,7 +1106,6 @@ export default function TeacherFlashcardsManager({
                               <button
                                 type="button"
                                 className="tfc-btn"
-                                style={{ minHeight: "28px", padding: "2px 8px" }}
                                 onClick={() =>
                                   handleToggleAssignmentActive(a.id, !a.isActive)
                                 }
@@ -1437,22 +1436,14 @@ export default function TeacherFlashcardsManager({
 
             {/* Pool & Active Unit word selector */}
             <div className="tfc-pool-box">
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "10px",
-                }}
-              >
+              <div className="tfc-pool-toolbar">
                 <strong style={{ fontSize: "13px" }}>
                   Ünite / Ortak Kelime Havuzundan Seç ({filteredPoolWords.length} / {poolWords.length} kelime)
                 </strong>
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                <div className="tfc-pool-controls">
                   <select
                     className="tfc-select"
-                    style={{ width: "auto", padding: "6px 10px", fontSize: "12px" }}
+                    style={{ flex: "1 1 200px", maxWidth: "100%", padding: "10px 12px", fontSize: "13px", minHeight: "44px" }}
                     value={poolUnitFilter}
                     onChange={(e) => setPoolUnitFilter(e.target.value)}
                   >
@@ -1469,7 +1460,6 @@ export default function TeacherFlashcardsManager({
                   <button
                     type="button"
                     className="tfc-btn"
-                    style={{ minHeight: "34px", padding: "4px 10px" }}
                     disabled={syncingUnits}
                     onClick={handleSyncCurriculumWords}
                     title="5 aktif ünite ve müfredat kelimelerini veritabanına eşitle"
@@ -1477,12 +1467,12 @@ export default function TeacherFlashcardsManager({
                     <RefreshCw size={13} className={syncingUnits ? "tfc-spin" : ""} />
                     {syncingUnits ? "Eşitleniyor..." : "Üniteleri Yenile"}
                   </button>
-                  <div style={{ position: "relative" }}>
+                  <div className="tfc-pool-search-wrap">
                     <Search
                       size={14}
                       style={{
                         position: "absolute",
-                        left: "9px",
+                        left: "10px",
                         top: "50%",
                         transform: "translateY(-50%)",
                         color: "#7c756d",
@@ -1491,9 +1481,10 @@ export default function TeacherFlashcardsManager({
                     <input
                       className="tfc-input"
                       style={{
-                        width: "200px",
-                        padding: "6px 10px 6px 28px",
-                        fontSize: "12px",
+                        width: "100%",
+                        minHeight: "44px",
+                        padding: "10px 12px 10px 30px",
+                        fontSize: "13px",
                       }}
                       placeholder="Kelime ara..."
                       value={poolSearch}
@@ -1658,7 +1649,6 @@ export default function TeacherFlashcardsManager({
                     <button
                       type="button"
                       className="tfc-btn tfc-btn--danger"
-                      style={{ minHeight: "30px", padding: "3px 9px" }}
                       onClick={() => removeCard(idx)}
                     >
                       <Trash2 size={13} />
@@ -1747,7 +1737,6 @@ export default function TeacherFlashcardsManager({
                         <button
                           type="button"
                           className="tfc-btn tfc-btn--primary"
-                          style={{ whiteSpace: "nowrap" }}
                           disabled={
                             findingImageIdx === idx ||
                             findingAllImages ||
@@ -1795,7 +1784,7 @@ export default function TeacherFlashcardsManager({
               </label>
             )}
 
-            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+            <div className="tfc-save-row">
               <button
                 type="button"
                 className="tfc-btn tfc-btn--primary"
@@ -1918,11 +1907,11 @@ export default function TeacherFlashcardsManager({
                       ) : (
                         perfData.studentRows.map((row) => (
                           <tr key={row.studentId}>
-                            <td>
+                            <td data-label="Öğrenci">
                               <strong>{row.fullName}</strong> ({row.schoolNumber})
                             </td>
-                            <td>{row.className}</td>
-                            <td>
+                            <td data-label="Sınıf">{row.className}</td>
+                            <td data-label="Durum">
                               <span
                                 className={`tfc-badge ${
                                   row.status === "completed"
@@ -1939,16 +1928,15 @@ export default function TeacherFlashcardsManager({
                                   : "Başlamadı"}
                               </span>
                             </td>
-                            <td>
+                            <td data-label="Bildim / Tekrar">
                               {row.knownCount} / {row.reviewCount}
                             </td>
-                            <td>%{row.accuracyPct}</td>
-                            <td>{formatDate(row.lastStudiedAt)}</td>
-                            <td>
+                            <td data-label="Başarı">%{row.accuracyPct}</td>
+                            <td data-label="Son Çalışma">{formatDate(row.lastStudiedAt)}</td>
+                            <td data-label="Detay">
                               <button
                                 type="button"
                                 className="tfc-btn"
-                                style={{ minHeight: "30px", padding: "3px 9px" }}
                                 onClick={() => setSelectedStudentDetail(row)}
                               >
                                 İncele
@@ -1973,162 +1961,165 @@ export default function TeacherFlashcardsManager({
           onClick={() => setAssignDeck(null)}
         >
           <div className="tfc-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="tfc-deck-head">
+            <div className="tfc-modal-header">
               <h2 className="tfc-deck-title">
                 Desteyi Ata: {assignDeck.title}
               </h2>
               <button
                 type="button"
                 className="tfc-btn"
+                aria-label="Kapat"
                 onClick={() => setAssignDeck(null)}
               >
                 <X size={15} />
               </button>
             </div>
 
-            <div className="tfc-field">
-              <label className="tfc-label">Hedef Seçimi</label>
-              <select
-                className="tfc-select"
-                value={targetType}
-                onChange={(e) =>
-                  setTargetType(
-                    e.target.value as "both_classes" | "class" | "student"
-                  )
-                }
-              >
-                <option value="both_classes">Her İki Sınıf (5A ve 5B)</option>
-                <option value="class">Belirli Sınıf(lar) (5A / 5B)</option>
-                <option value="student">Belirli Öğrenciler</option>
-              </select>
-            </div>
-
-            {targetType === "class" && (
+            <div className="tfc-modal-body">
               <div className="tfc-field">
-                <label className="tfc-label">Sınıfları Seçin</label>
-                <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-                  {classes.map((cls) => {
-                    const checked = selectedClassIds.includes(cls.id);
-                    return (
-                      <label
-                        key={cls.id}
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "6px",
-                          fontSize: "13px",
-                          fontWeight: 700,
-                        }}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            setSelectedClassIds((prev) =>
-                              checked
-                                ? prev.filter((id) => id !== cls.id)
-                                : [...prev, cls.id]
-                            )
-                          }
-                        />
-                        {cls.name} {cls.label ? `(${cls.label})` : ""}
-                      </label>
-                    );
-                  })}
+                <label className="tfc-label">Hedef Seçimi</label>
+                <select
+                  className="tfc-select"
+                  value={targetType}
+                  onChange={(e) =>
+                    setTargetType(
+                      e.target.value as "both_classes" | "class" | "student"
+                    )
+                  }
+                >
+                  <option value="both_classes">Her İki Sınıf (5A ve 5B)</option>
+                  <option value="class">Belirli Sınıf(lar) (5A / 5B)</option>
+                  <option value="student">Belirli Öğrenciler</option>
+                </select>
+              </div>
+
+              {targetType === "class" && (
+                <div className="tfc-field">
+                  <label className="tfc-label">Sınıfları Seçin</label>
+                  <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
+                    {classes.map((cls) => {
+                      const checked = selectedClassIds.includes(cls.id);
+                      return (
+                        <label
+                          key={cls.id}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            fontSize: "13px",
+                            fontWeight: 700,
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setSelectedClassIds((prev) =>
+                                checked
+                                  ? prev.filter((id) => id !== cls.id)
+                                  : [...prev, cls.id]
+                              )
+                            }
+                          />
+                          {cls.name} {cls.label ? `(${cls.label})` : ""}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {targetType === "student" && (
+                <div className="tfc-field">
+                  <label className="tfc-label">
+                    Öğrencileri Seçin ({selectedStudentIds.length})
+                  </label>
+                  <div className="tfc-student-picker">
+                    {students.map((st) => {
+                      const checked = selectedStudentIds.includes(st.id);
+                      return (
+                        <label
+                          key={st.id}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            fontSize: "12px",
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setSelectedStudentIds((prev) =>
+                                checked
+                                  ? prev.filter((id) => id !== st.id)
+                                  : [...prev, st.id]
+                              )
+                            }
+                          />
+                          <span>
+                            {st.fullName} ({st.className})
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="tfc-form-grid">
+                <div className="tfc-field">
+                  <label className="tfc-label">Başlangıç Tarihi</label>
+                  <input
+                    type="date"
+                    className="tfc-input"
+                    value={assignStartsAt}
+                    onChange={(e) => setAssignStartsAt(e.target.value)}
+                  />
+                </div>
+                <div className="tfc-field">
+                  <label className="tfc-label">Son Çalışma Tarihi (Ops.)</label>
+                  <input
+                    type="date"
+                    className="tfc-input"
+                    value={assignDueDate}
+                    onChange={(e) => setAssignDueDate(e.target.value)}
+                  />
                 </div>
               </div>
-            )}
 
-            {targetType === "student" && (
               <div className="tfc-field">
                 <label className="tfc-label">
-                  Öğrencileri Seçin ({selectedStudentIds.length})
+                  Öğrenciye Gösterilecek Açıklama
                 </label>
-                <div className="tfc-student-picker">
-                  {students.map((st) => {
-                    const checked = selectedStudentIds.includes(st.id);
-                    return (
-                      <label
-                        key={st.id}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "6px",
-                          fontSize: "12px",
-                        }}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            setSelectedStudentIds((prev) =>
-                              checked
-                                ? prev.filter((id) => id !== st.id)
-                                : [...prev, st.id]
-                            )
-                          }
-                        />
-                        <span>
-                          {st.fullName} ({st.className})
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            <div className="tfc-form-grid">
-              <div className="tfc-field">
-                <label className="tfc-label">Başlangıç Tarihi</label>
-                <input
-                  type="date"
-                  className="tfc-input"
-                  value={assignStartsAt}
-                  onChange={(e) => setAssignStartsAt(e.target.value)}
+                <textarea
+                  className="tfc-textarea"
+                  value={assignInstructions}
+                  onChange={(e) => setAssignInstructions(e.target.value)}
+                  placeholder="Örn: Cuma dersine kadar tüm kartları en az bir kez tekrar edin."
                 />
               </div>
-              <div className="tfc-field">
-                <label className="tfc-label">Son Çalışma Tarihi (Ops.)</label>
-                <input
-                  type="date"
-                  className="tfc-input"
-                  value={assignDueDate}
-                  onChange={(e) => setAssignDueDate(e.target.value)}
-                />
-              </div>
-            </div>
 
-            <div className="tfc-field">
-              <label className="tfc-label">
-                Öğrenciye Gösterilecek Açıklama
+              <label
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  fontSize: "13px",
+                  fontWeight: 700,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={assignActive}
+                  onChange={(e) => setAssignActive(e.target.checked)}
+                />
+                Atama hemen aktif olsun
               </label>
-              <textarea
-                className="tfc-textarea"
-                value={assignInstructions}
-                onChange={(e) => setAssignInstructions(e.target.value)}
-                placeholder="Örn: Cuma dersine kadar tüm kartları en az bir kez tekrar edin."
-              />
             </div>
 
-            <label
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "8px",
-                fontSize: "13px",
-                fontWeight: 700,
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={assignActive}
-                onChange={(e) => setAssignActive(e.target.checked)}
-              />
-              Atama hemen aktif olsun
-            </label>
-
-            <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+            <div className="tfc-modal-footer">
               <button
                 type="button"
                 className="tfc-btn"
@@ -2156,7 +2147,7 @@ export default function TeacherFlashcardsManager({
           onClick={() => setSelectedStudentDetail(null)}
         >
           <div className="tfc-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="tfc-deck-head">
+            <div className="tfc-modal-header">
               <div>
                 <h2 className="tfc-deck-title">
                   {selectedStudentDetail.fullName}
@@ -2169,56 +2160,69 @@ export default function TeacherFlashcardsManager({
               <button
                 type="button"
                 className="tfc-btn"
+                aria-label="Kapat"
                 onClick={() => setSelectedStudentDetail(null)}
               >
                 <X size={15} />
               </button>
             </div>
 
-            <div className="tfc-kpi-grid" style={{ gridTemplateColumns: "repeat(2, 1fr)" }}>
-              <div className="tfc-kpi">
-                <strong>{selectedStudentDetail.knownCount}</strong>
-                <span>Bildiği Kelime</span>
+            <div className="tfc-modal-body">
+              <div className="tfc-kpi-grid" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
+                <div className="tfc-kpi">
+                  <strong>{selectedStudentDetail.knownCount}</strong>
+                  <span>Bildiği Kelime</span>
+                </div>
+                <div className="tfc-kpi">
+                  <strong>{selectedStudentDetail.reviewCount}</strong>
+                  <span>Tekrar Etmesi Gereken</span>
+                </div>
+                <div className="tfc-kpi">
+                  <strong>{selectedStudentDetail.sessionsCount}</strong>
+                  <span>Çalışma Sayısı</span>
+                </div>
+                <div className="tfc-kpi">
+                  <strong style={{ fontSize: "16px" }}>
+                    {formatDate(selectedStudentDetail.lastStudiedAt)}
+                  </strong>
+                  <span>Son Çalışma Tarihi</span>
+                </div>
               </div>
-              <div className="tfc-kpi">
-                <strong>{selectedStudentDetail.reviewCount}</strong>
-                <span>Tekrar Etmesi Gereken</span>
-              </div>
-              <div className="tfc-kpi">
-                <strong>{selectedStudentDetail.sessionsCount}</strong>
-                <span>Çalışma Sayısı</span>
-              </div>
-              <div className="tfc-kpi">
-                <strong style={{ fontSize: "16px" }}>
-                  {formatDate(selectedStudentDetail.lastStudiedAt)}
+
+              <div>
+                <strong
+                  style={{
+                    display: "block",
+                    fontSize: "13px",
+                    marginBottom: "8px",
+                  }}
+                >
+                  Zorlandığı Kelimeler
                 </strong>
-                <span>Son Çalışma Tarihi</span>
+                {selectedStudentDetail.hardWords.length === 0 ? (
+                  <p style={{ fontSize: "13px", color: "#686159", margin: 0 }}>
+                    Tekrar gerektiren kelime kaydı bulunmuyor.
+                  </p>
+                ) : (
+                  <div className="tfc-hard-words">
+                    {selectedStudentDetail.hardWords.map((hw) => (
+                      <span key={hw.english} className="tfc-hard-chip">
+                        {hw.english} ({hw.turkish}) · {hw.reviewCount} tekrar
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
-            <div>
-              <strong
-                style={{
-                  display: "block",
-                  fontSize: "13px",
-                  marginBottom: "8px",
-                }}
+            <div className="tfc-modal-footer">
+              <button
+                type="button"
+                className="tfc-btn tfc-btn--ink"
+                onClick={() => setSelectedStudentDetail(null)}
               >
-                Zorlandığı Kelimeler
-              </strong>
-              {selectedStudentDetail.hardWords.length === 0 ? (
-                <p style={{ fontSize: "13px", color: "#686159", margin: 0 }}>
-                  Tekrar gerektiren kelime kaydı bulunmuyor.
-                </p>
-              ) : (
-                <div className="tfc-hard-words">
-                  {selectedStudentDetail.hardWords.map((hw) => (
-                    <span key={hw.english} className="tfc-hard-chip">
-                      {hw.english} ({hw.turkish}) · {hw.reviewCount} tekrar
-                    </span>
-                  ))}
-                </div>
-              )}
+                Kapat
+              </button>
             </div>
           </div>
         </div>

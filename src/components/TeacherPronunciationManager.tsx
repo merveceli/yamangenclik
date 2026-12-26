@@ -369,7 +369,7 @@ export default function TeacherPronunciationManager({
               5 aktif üniteden dilediğiniz kelimeleri &ldquo;Telaffuza Ekle&rdquo; butonuyla listeye dahil edin.
             </p>
           </div>
-          <div style={{ position: "relative", minWidth: 210 }}>
+          <div style={{ position: "relative", width: "100%", maxWidth: 260, flex: "1 1 200px" }}>
             <Search
               size={15}
               style={{
@@ -383,7 +383,7 @@ export default function TeacherPronunciationManager({
             <input
               type="text"
               className="tpm-input"
-              style={{ paddingLeft: 34, minHeight: 40 }}
+              style={{ paddingLeft: 34, minHeight: 44 }}
               placeholder="Kelime ara..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -433,11 +433,10 @@ export default function TeacherPronunciationManager({
                     <button
                       type="button"
                       className="tpm-icon-btn"
-                      style={{ width: 32, height: 32 }}
                       onClick={() => speakPreview(item.en)}
                       aria-label={`${item.en} dinle`}
                     >
-                      <Volume2 size={14} />
+                      <Volume2 size={16} />
                     </button>
                   </div>
                   <span className="tpm-word-meta">{item.tr}</span>

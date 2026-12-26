@@ -165,14 +165,20 @@
   appearance: none;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
-  padding: 10px 15px;
+  min-height: 44px;
+  padding: 10px 14px;
   border-radius: 11px;
   border: 1.5px solid #cfc8b6;
   background-color: #ffffff;
   color: #202020;
   font-size: 13px;
   font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  word-break: break-word;
   cursor: pointer;
   transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
@@ -195,7 +201,8 @@
 }
 
 .tam-chip--sm {
-  padding: 7px 12px;
+  min-height: 44px;
+  padding: 10px 14px;
   font-size: 12px;
   border-radius: 9px;
 }
@@ -311,13 +318,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
   border-radius: 9px;
   border: 1px solid #cfc8b6;
   background-color: #ffffff;
   color: #202020;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .tam-btn-icon:hover {
@@ -442,14 +452,19 @@
   appearance: none;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
-  padding: 8px 13px;
+  min-height: 44px;
+  padding: 10px 14px;
   border-radius: 10px;
   border: 1.5px solid #202020;
   background-color: #f6f3ea;
   color: #202020;
   font-size: 12.5px;
   font-weight: 900;
+  line-height: 1.25;
+  white-space: normal;
+  word-break: break-word;
   cursor: pointer;
 }
 
@@ -634,5 +649,35 @@
 
   .tam-date-wrap .tam-input {
     width: 100%;
+  }
+
+  .tam-actions,
+  .tam-chips {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .tam-actions .tam-btn-primary,
+  .tam-actions .tam-btn-secondary,
+  .tam-chips .tam-chip,
+  .tam-track-btn {
+    width: 100%;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  .tam-btn-primary,
+  .tam-btn-secondary {
+    min-height: 44px;
+    padding: 10px 14px;
+    line-height: 1.25;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  .tam-student-row {
+    flex-wrap: wrap;
   }
 }

@@ -10,18 +10,101 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-html,
-body {
-  background-color: var(--bg-canvas);
-  color: var(--text-primary);
-  font-family: var(--font-sans);
-  font-size: 16px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background: var(--bg-canvas, #F6F3EA);
+  }
 }
 
-body {
-  background: var(--bg-canvas, #F6F3EA);
+/* ==========================================================================
+   Global Responsive Button & Toolbar Safety Rules (Vanilla CSS)
+   ========================================================================== */
+.yg-btn-group,
+.yg-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.yg-btn-safe {
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  min-height: 44px;
+  padding: 10px 14px;
+  line-height: 1.25;
+  box-sizing: border-box;
+}
+
+.yg-modal-footer-sticky {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(32, 32, 32, 0.12);
+  background: inherit;
+}
+
+@media (max-width: 768px) {
+  .yg-btn-grid-mobile {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 8px;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .yg-btn-grid-mobile > button,
+  .yg-btn-grid-mobile > a,
+  .yg-btn-grid-mobile > label {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+    white-space: normal;
+    word-break: break-word;
+    min-height: 44px;
+    padding: 10px 14px;
+    line-height: 1.25;
+  }
+
+  .yg-modal-footer-sticky {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  }
+
+  .yg-modal-footer-sticky > button,
+  .yg-modal-footer-sticky > a {
+    width: 100%;
+    justify-content: center;
+    min-height: 44px;
+  }
 }
 
 /* ==========================================================================

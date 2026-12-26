@@ -132,12 +132,12 @@ export default function ArcadeGameLauncher({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full md:w-auto">
             <select
               value={selectedUnit}
               onChange={(e) => handleUnitSwitch(e.target.value)}
               aria-label="Kelime kaynağı veya ünite seç"
-              className="px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-[#FF7139]"
+              className="w-full sm:w-auto min-h-[44px] px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-[#FF7139]"
             >
               {packId && (
                 <option value="pack" className="text-[#202020]">
@@ -154,7 +154,7 @@ export default function ArcadeGameLauncher({
               ))}
             </select>
 
-            <div className="flex items-center gap-1.5">
+            <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
               {(
                 [
                   { id: "easy", label: "Kolay" },
@@ -166,7 +166,7 @@ export default function ArcadeGameLauncher({
                   key={d.id}
                   type="button"
                   onClick={() => setDifficulty(d.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                  className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold leading-tight border transition-colors whitespace-normal break-words ${
                     difficulty === d.id
                       ? "bg-[#FF7139] text-white border-[#FF7139]"
                       : "bg-white/5 text-slate-200 border-white/10 hover:text-white"
