@@ -382,6 +382,8 @@ export default function StudentShell({
   }
 
   const isMoreActive = MOBILE_MORE_ITEMS.some((item) => isActive(item));
+  const isActiveGameRoute =
+    Boolean(pathname) && pathname.startsWith("/oyunlar/") && pathname !== "/oyunlar/";
 
   async function handleLogout() {
     await fetch("/api/auth/student-logout", { method: "POST" });
@@ -393,7 +395,7 @@ export default function StudentShell({
   }
 
   return (
-    <div className="ys-root">
+    <div className={`ys-root${isActiveGameRoute ? " ys-game-mode" : ""}`}>
       <PreferencesHydrator />
 
       {/* LEFT SIDEBAR (#232120) */}
