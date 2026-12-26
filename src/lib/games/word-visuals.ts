@@ -70,23 +70,53 @@ const EXACT_EMOJI_MAP: Array<[RegExp, WordVisualMeta]> = [
   [/\b(head|eye|eyes|ear|ears|nose|mouth|arm|arms|leg|legs|foot|feet|hand|hands|finger|hair|face|stomach|back|heart|body)\b/i, { emoji: "🧍", bg: "#FCE7F3", border: "#EC4899", label: "Vücut" }],
 ];
 
+const CATEGORY_VISUAL_MAP: Array<[RegExp, WordVisualMeta]> = [
+  [/\b(animal|animals|pet|pets|hayvan|hayvanlar)\b/i, { emoji: "🐾", bg: "#DCFCE7", border: "#16A34A", label: "Hayvan" }],
+  [/\b(food|foods|drink|drinks|fruit|vegetable|yiyecek|yiyecekler|içecek|yemek|meyve)\b/i, { emoji: "🍎", bg: "#FFEDD5", border: "#F97316", label: "Yiyecek" }],
+  [/\b(classroom|sınıf)\b/i, { emoji: "✏️", bg: "#FFF1EA", border: "#FF7139", label: "Sınıf" }],
+  [/\b(school|okul)\b/i, { emoji: "🏫", bg: "#FEF3C7", border: "#F59E0B", label: "Okul" }],
+  [/\b(family|aile)\b/i, { emoji: "👨‍👩‍👧‍👦", bg: "#FFF1EA", border: "#FF7139", label: "Aile" }],
+  [/\b(personal|kişisel|routine|rutin|appearance|personality)\b/i, { emoji: "😊", bg: "#FEF9C3", border: "#EAB308", label: "Kişisel" }],
+  [/\b(neighbourhood|neighborhood|city|places?|town|mahalle|şehir|yer|yerler|directions?|yön)\b/i, { emoji: "🗺️", bg: "#ECFCCB", border: "#65A30D", label: "Yerler" }],
+  [/\b(weather|seasons?|hava|mevsim)\b/i, { emoji: "☀️", bg: "#E0F2FE", border: "#0EA5E9", label: "Hava" }],
+  [/\b(hobb(?:y|ies)|sports?|games?|free\s?time|hobi|hobiler|spor)\b/i, { emoji: "⚽", bg: "#ECFCCB", border: "#65A30D", label: "Hobi" }],
+  [/\b(health|illness|sağlık|hastalık)\b/i, { emoji: "🏥", bg: "#FEE2E2", border: "#EF4444", label: "Sağlık" }],
+  [/\b(jobs?|professions?|meslek|meslekler)\b/i, { emoji: "👷", bg: "#FEF3C7", border: "#CA8A04", label: "Meslek" }],
+  [/\b(clothes|clothing|giyim|kıyafet)\b/i, { emoji: "👕", bg: "#FCE7F3", border: "#EC4899", label: "Giyim" }],
+  [/\b(time|clock|calendar|daily|zaman|günlük)\b/i, { emoji: "⏰", bg: "#FFF1EA", border: "#FF7139", label: "Zaman" }],
+  [/\b(nature|doğa)\b/i, { emoji: "🌿", bg: "#DCFCE7", border: "#16A34A", label: "Doğa" }],
+  [/\b(body|vücut)\b/i, { emoji: "🧍", bg: "#FCE7F3", border: "#EC4899", label: "Vücut" }],
+  [/\b(transport|travel|ulaşım)\b/i, { emoji: "🚌", bg: "#FFEDD5", border: "#F97316", label: "Ulaşım" }],
+  [/\b(house|home|chores?|ev|oda)\b/i, { emoji: "🏠", bg: "#FEF3C7", border: "#D97706", label: "Ev" }],
+];
+
 const FALLBACK_PALETTES: WordVisualMeta[] = [
-  { emoji: "✨", bg: "#FFF1EA", border: "#FF7139", label: "Kelime" },
-  { emoji: "💡", bg: "#FEF3C7", border: "#F59E0B", label: "Kelime" },
   { emoji: "📘", bg: "#ECFCCB", border: "#65A30D", label: "Kelime" },
+  { emoji: "💡", bg: "#FEF3C7", border: "#F59E0B", label: "Kelime" },
   { emoji: "🎯", bg: "#FFEDD5", border: "#F97316", label: "Kelime" },
   { emoji: "⭐", bg: "#FEF9C3", border: "#EAB308", label: "Kelime" },
   { emoji: "🧩", bg: "#DCFCE7", border: "#16A34A", label: "Kelime" },
+  { emoji: "✨", bg: "#FFF1EA", border: "#FF7139", label: "Kelime" },
 ];
 
 export function getWordVisual(
   english: string,
-  turkish?: string | null
+  turkish?: string | null,
+  category?: string | null
 ): WordVisualMeta {
   const haystack = `${english ?? ""} ${turkish ?? ""}`.trim();
   for (const [pattern, meta] of EXACT_EMOJI_MAP) {
     if (pattern.test(haystack)) {
       return meta;
+    }
+  }
+
+  if (category?.trim()) {
+    const cat = category.trim();
+    for (const [pattern, meta] of CATEGORY_VISUAL_MAP) {
+      if (pattern.test(cat)) {
+        return meta;
+      }
     }
   }
 

@@ -107,6 +107,13 @@ export async function PATCH(
     reviewKeys?: string[];
     cardKeys?: string[];
     roundNumber?: number;
+    pendingAnswers?: Array<{
+      result: "known" | "review";
+      flashcardId?: string | null;
+      wordId?: string | null;
+      english: string;
+      turkish?: string;
+    }>;
   };
   try {
     body = await request.json();
@@ -132,85 +139,179 @@ export async function PATCH(
   const nextReviewKeys = body.reviewKeys ?? extractStringArray(existing.review_keys_json);
   const totalCards = existing.total_cards || existingCardKeys.length;
 
-  // Record per-word progress in flashcard_progress + daily_progress
-  if (
+  // Record per-word progress in flashcard_progress + daily_progress (single or batched at round end/exit)
+  const batchAnswers: Array<{
+    result: "known" | "review";
+    flashcardId?: string | null;
+    wordId?: string | null;
+    english: string;
+    turkish?: string;
+  }> = [];
+
+  if (Array.isArray(body.pendingAnswers) && body.pendingAnswers.length > 0) {
+    for (const entry of body.pendingAnswers) {
+      if (
+        entry &&
+        entry.english?.trim() &&
+        (entry.result === "known" || entry.result === "review")
+      ) {
+        batchAnswers.push(entry);
+      }
+    }
+  } else if (
     body.action === "answer" &&
     body.english &&
     (body.result === "known" || body.result === "review")
   ) {
-    const wordKey = normalizeWordKey(body.english);
+    batchAnswers.push({
+      result: body.result,
+      flashcardId: body.flashcardId ?? null,
+      wordId: body.wordId ?? null,
+      english: body.english,
+      turkish: body.turkish,
+    });
+  }
 
-    const { data: prevProgress } = await admin
-      .from("flashcard_progress")
-      .select("id, known_count, review_count, attempts_count")
-      .eq("student_id", session.studentId)
-      .eq("word_key", wordKey)
-      .maybeSingle();
+  if (batchAnswers.length > 0) {
+    // Aggregate by normalized word_key so a single round writes at most 1 row per word
+    const aggMap = new Map<
+      string,
+      {
+        wordKey: string;
+        english: string;
+        turkish: string;
+        flashcardId: string | null;
+        wordId: string | null;
+        knownInc: number;
+        reviewInc: number;
+        attemptsInc: number;
+        lastResult: "known" | "review";
+      }
+    >();
 
-    const knownInc = body.result === "known" ? 1 : 0;
-    const reviewInc = body.result === "review" ? 1 : 0;
-
-    if (prevProgress) {
-      await admin
-        .from("flashcard_progress")
-        .update({
-          deck_id: existing.deck_id,
-          flashcard_id: body.flashcardId ?? null,
-          word_id: body.wordId ?? null,
-          english: body.english.trim(),
-          turkish: body.turkish?.trim() ?? "",
-          status: body.result,
-          known_count: prevProgress.known_count + knownInc,
-          review_count: prevProgress.review_count + reviewInc,
-          attempts_count: prevProgress.attempts_count + 1,
-          last_result: body.result,
-          last_studied_at: nowIso,
-        })
-        .eq("id", prevProgress.id);
-    } else {
-      await admin.from("flashcard_progress").insert({
-        school_id: session.schoolId,
-        student_id: session.studentId,
-        deck_id: existing.deck_id,
-        flashcard_id: body.flashcardId ?? null,
-        word_id: body.wordId ?? null,
-        word_key: wordKey,
-        english: body.english.trim(),
-        turkish: body.turkish?.trim() ?? "",
-        status: body.result,
-        known_count: knownInc,
-        review_count: reviewInc,
-        attempts_count: 1,
-        last_result: body.result,
-        last_studied_at: nowIso,
-      });
+    for (const entry of batchAnswers) {
+      const wordKey = normalizeWordKey(entry.english);
+      if (!wordKey) continue;
+      const prev = aggMap.get(wordKey);
+      const knownInc = entry.result === "known" ? 1 : 0;
+      const reviewInc = entry.result === "review" ? 1 : 0;
+      if (prev) {
+        prev.knownInc += knownInc;
+        prev.reviewInc += reviewInc;
+        prev.attemptsInc += 1;
+        prev.lastResult = entry.result;
+        if (!prev.turkish && entry.turkish?.trim()) prev.turkish = entry.turkish.trim();
+        if (!prev.flashcardId && entry.flashcardId) prev.flashcardId = entry.flashcardId;
+        if (!prev.wordId && entry.wordId) prev.wordId = entry.wordId;
+      } else {
+        aggMap.set(wordKey, {
+          wordKey,
+          english: entry.english.trim(),
+          turkish: entry.turkish?.trim() ?? "",
+          flashcardId: entry.flashcardId ?? null,
+          wordId: entry.wordId ?? null,
+          knownInc,
+          reviewInc,
+          attemptsInc: 1,
+          lastResult: entry.result,
+        });
+      }
     }
 
-    // Also update daily_progress table so Student Home daily goal reflects study activity
-    const today = nowIso.slice(0, 10);
-    const { data: daily } = await admin
-      .from("daily_progress")
-      .select("id, words_practiced")
-      .eq("student_id", session.studentId)
-      .eq("progress_date", today)
-      .maybeSingle();
+    const wordKeys = Array.from(aggMap.keys());
+    if (wordKeys.length > 0) {
+      const { data: existingProgRows } = await admin
+        .from("flashcard_progress")
+        .select("id, word_key, known_count, review_count, attempts_count")
+        .eq("student_id", session.studentId)
+        .in("word_key", wordKeys);
 
-    if (daily) {
-      const nextCount = Number(daily.words_practiced ?? 0) + 1;
-      await admin
+      const existingByKey = new Map(
+        (existingProgRows ?? []).map((p) => [p.word_key, p])
+      );
+
+      const toInsert: Array<Record<string, unknown>> = [];
+      const toUpdate: Array<{ id: string; payload: Record<string, unknown> }> = [];
+
+      for (const agg of aggMap.values()) {
+        const prev = existingByKey.get(agg.wordKey);
+        if (prev) {
+          toUpdate.push({
+            id: prev.id,
+            payload: {
+              deck_id: existing.deck_id,
+              flashcard_id: agg.flashcardId,
+              word_id: agg.wordId,
+              english: agg.english,
+              turkish: agg.turkish,
+              status: agg.lastResult,
+              known_count: prev.known_count + agg.knownInc,
+              review_count: prev.review_count + agg.reviewInc,
+              attempts_count: prev.attempts_count + agg.attemptsInc,
+              last_result: agg.lastResult,
+              last_studied_at: nowIso,
+            },
+          });
+        } else {
+          toInsert.push({
+            school_id: session.schoolId,
+            student_id: session.studentId,
+            deck_id: existing.deck_id,
+            flashcard_id: agg.flashcardId,
+            word_id: agg.wordId,
+            word_key: agg.wordKey,
+            english: agg.english,
+            turkish: agg.turkish,
+            status: agg.lastResult,
+            known_count: agg.knownInc,
+            review_count: agg.reviewInc,
+            attempts_count: agg.attemptsInc,
+            last_result: agg.lastResult,
+            last_studied_at: nowIso,
+          });
+        }
+      }
+
+      if (toInsert.length > 0) {
+        await admin.from("flashcard_progress").insert(toInsert);
+      }
+      if (toUpdate.length > 0) {
+        await Promise.all(
+          toUpdate.map((item) =>
+            admin
+              .from("flashcard_progress")
+              .update(item.payload)
+              .eq("id", item.id)
+          )
+        );
+      }
+
+      // Update daily_progress once with total studied count
+      const today = nowIso.slice(0, 10);
+      const { data: daily } = await admin
         .from("daily_progress")
-        .update({
-          words_practiced: nextCount,
-          goal_completed: nextCount >= 5,
-        })
-        .eq("id", daily.id);
-    } else {
-      await admin.from("daily_progress").insert({
-        student_id: session.studentId,
-        progress_date: today,
-        words_practiced: 1,
-        goal_completed: false,
-      });
+        .select("id, words_practiced")
+        .eq("student_id", session.studentId)
+        .eq("progress_date", today)
+        .maybeSingle();
+
+      if (daily) {
+        const nextCount = Number(daily.words_practiced ?? 0) + batchAnswers.length;
+        await admin
+          .from("daily_progress")
+          .update({
+            words_practiced: nextCount,
+            goal_completed: nextCount >= 5,
+          })
+          .eq("id", daily.id);
+      } else {
+        await admin.from("daily_progress").insert({
+          student_id: session.studentId,
+          progress_date: today,
+          words_practiced: batchAnswers.length,
+          goal_completed: batchAnswers.length >= 5,
+        });
+      }
     }
   }
 

@@ -87,6 +87,10 @@ export function parseArcadePackRow(row: {
               typeof w.category === "string" && w.category.trim()
                 ? w.category.trim()
                 : "Genel",
+            imageUrl:
+              typeof w.imageUrl === "string" && w.imageUrl.trim()
+                ? w.imageUrl.trim()
+                : null,
           }))
           .filter((w) => w.en.length > 0 && w.tr.length > 0)
       : [];

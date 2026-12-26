@@ -10,6 +10,31 @@ interface AnswerInput {
 
 const REVIEW_INTERVAL_HOURS = [1, 6, 24, 72, 168, 336];
 
+const ALLOWED_DB_GAME_MODES = new Set([
+  "listen_find",
+  "word_hunt",
+  "quick_fill",
+  "matching",
+  "letter_order",
+  "quiz_marathon",
+  "word_test",
+]);
+
+const ARCADE_TO_DB_GAME_MODE: Record<string, string> = {
+  "balon-patlat": "quick_fill",
+  "kostebek-yakala": "quick_fill",
+  "labirent-avcisi": "word_hunt",
+  "ucak-yolculugu": "listen_find",
+  "hafiza-kartlari": "matching",
+  "bosluk-doldurma": "quiz_marathon",
+};
+
+function normalizeDbGameMode(raw?: string): string {
+  const mode = (raw ?? "word_hunt").trim();
+  if (ALLOWED_DB_GAME_MODES.has(mode)) return mode;
+  return ARCADE_TO_DB_GAME_MODE[mode] ?? "quick_fill";
+}
+
 export async function POST(request: NextRequest) {
   const session = await getStudentSession();
   if (!session) {
@@ -27,7 +52,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Geçersiz veri." }, { status: 400 });
   }
 
-  const gameMode = body.gameMode ?? "word_hunt";
+  const gameMode = normalizeDbGameMode(body.gameMode);
   const answers = Array.isArray(body.answers) ? body.answers : [];
   if (answers.length === 0) {
     return NextResponse.json(

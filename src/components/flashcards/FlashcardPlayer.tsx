@@ -81,6 +81,23 @@ export default function FlashcardPlayer({
   const [feedbackKey, setFeedbackKey] = useState(0);
   const [xpBurst, setXpBurst] = useState<{ key: number; label: string } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingAnswersRef = useRef<
+    Array<{
+      result: "known" | "review";
+      flashcardId: string | null;
+      wordId: string | null;
+      english: string;
+      turkish: string;
+    }>
+  >([]);
+  const latestProgressRef = useRef({
+    currentIndex: Math.min(
+      initialSession.currentIndex,
+      Math.max(initialCards.length - 1, 0)
+    ),
+    knownKeys: initialSession.knownKeys,
+    reviewKeys: initialSession.reviewKeys,
+  });
 
   const currentCard = roundCards[currentIndex] ?? null;
 
@@ -136,12 +153,17 @@ export default function FlashcardPlayer({
   );
 
   const persistPatch = useCallback(
-    async (payload: Record<string, unknown>) => {
+    async (payload: Record<string, unknown>, includePending = false) => {
+      const merged: Record<string, unknown> = { ...payload };
+      if (includePending && pendingAnswersRef.current.length > 0) {
+        merged.pendingAnswers = pendingAnswersRef.current.splice(0);
+      }
       try {
         await fetch(`/api/student/flashcards/sessions/${sessionId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
+          body: JSON.stringify(merged),
+          keepalive: true,
         });
       } catch {
         // Keep studying smooth even if offline momentarily
@@ -149,6 +171,33 @@ export default function FlashcardPlayer({
     },
     [sessionId]
   );
+
+  useEffect(() => {
+    const queue = pendingAnswersRef.current;
+    const flushIfNeeded = () => {
+      if (queue.length > 0) {
+        const snap = latestProgressRef.current;
+        const snapshotItems = queue.splice(0);
+        void fetch(`/api/student/flashcards/sessions/${sessionId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "save_position",
+            currentIndex: snap.currentIndex,
+            knownKeys: snap.knownKeys,
+            reviewKeys: snap.reviewKeys,
+            pendingAnswers: snapshotItems,
+          }),
+          keepalive: true,
+        }).catch(() => {});
+      }
+    };
+    window.addEventListener("pagehide", flushIfNeeded);
+    return () => {
+      window.removeEventListener("pagehide", flushIfNeeded);
+      flushIfNeeded();
+    };
+  }, [sessionId]);
 
   function handleAnswer(result: "known" | "review") {
     if (!currentCard) return;
@@ -185,7 +234,19 @@ export default function FlashcardPlayer({
     const isLastInRound = currentIndex + 1 >= roundCards.length;
     const nextIdx = isLastInRound ? currentIndex : currentIndex + 1;
 
-    // Keep state purely local during play — persist once at round end / completion / exit
+    // Keep state & answers purely local during play — flush once at round end / completion / exit
+    pendingAnswersRef.current.push({
+      result,
+      flashcardId: currentCard.id ?? null,
+      wordId: currentCard.wordId ?? null,
+      english: currentCard.english,
+      turkish: currentCard.turkish,
+    });
+    latestProgressRef.current = {
+      currentIndex: nextIdx,
+      knownKeys: nextKnown,
+      reviewKeys: nextReview,
+    };
     setKnownKeys(nextKnown);
     setReviewKeys(nextReview);
     setIsFlipped(false);
@@ -193,22 +254,28 @@ export default function FlashcardPlayer({
     if (isLastInRound) {
       if (nextReview.length > 0) {
         setMode("round_end");
-        void persistPatch({
-          action: "save_position",
-          currentIndex: nextIdx,
-          knownKeys: nextKnown,
-          reviewKeys: nextReview,
-        });
+        void persistPatch(
+          {
+            action: "save_position",
+            currentIndex: nextIdx,
+            knownKeys: nextKnown,
+            reviewKeys: nextReview,
+          },
+          true
+        );
       } else {
         playFinishSfx();
         setMode("completed");
         onSessionCompleted?.();
-        void persistPatch({
-          action: "complete",
-          knownKeys: nextKnown,
-          reviewKeys: nextReview,
-          currentIndex: nextIdx,
-        });
+        void persistPatch(
+          {
+            action: "complete",
+            knownKeys: nextKnown,
+            reviewKeys: nextReview,
+            currentIndex: nextIdx,
+          },
+          true
+        );
       }
     } else {
       setCurrentIndex(nextIdx);
@@ -325,6 +392,17 @@ export default function FlashcardPlayer({
     roundCards.length > 0
       ? Math.round(((currentIndex + 1) / roundCards.length) * 100)
       : 0;
+
+  const cardAnimClass =
+    feedbackAnim === "correct"
+      ? feedbackKey % 2 === 0
+        ? "game-pop-glow-a"
+        : "game-pop-glow-b"
+      : feedbackAnim === "wrong"
+        ? feedbackKey % 2 === 0
+          ? "game-shake-a"
+          : "game-shake-b"
+        : "";
 
   if (mode === "round_end") {
     return (
@@ -507,12 +585,15 @@ export default function FlashcardPlayer({
           onPointerDown={(e) => {
             e.preventDefault();
             playTapSfx();
-            persistPatch({
-              action: "save_position",
-              currentIndex,
-              knownKeys,
-              reviewKeys,
-            });
+            persistPatch(
+              {
+                action: "save_position",
+                currentIndex,
+                knownKeys,
+                reviewKeys,
+              },
+              true
+            );
             onExit();
           }}
           className="fc-btn fc-btn--soft min-h-[48px] touch-manipulation"
@@ -562,14 +643,7 @@ export default function FlashcardPlayer({
 
       {/* 3D Flip Card */}
       <div
-        key={`card-${currentCard.key}-${feedbackKey}`}
-        className={`fcp-scene touch-manipulation select-none ${
-          feedbackAnim === "correct"
-            ? "game-pop-glow"
-            : feedbackAnim === "wrong"
-              ? "game-shake"
-              : ""
-        }`}
+        className={`fcp-scene touch-manipulation select-none ${cardAnimClass}`}
         role="button"
         tabIndex={0}
         aria-label={
@@ -618,6 +692,7 @@ export default function FlashcardPlayer({
               <FlashcardImage
                 english={currentCard.english}
                 turkish={currentCard.turkish}
+                category={currentCard.unitTitle}
                 exampleSentence={currentCard.exampleSentence}
                 flashcardId={currentCard.id}
                 wordId={currentCard.wordId}
@@ -747,7 +822,7 @@ export default function FlashcardPlayer({
           type="button"
           onClick={() => handleAddToNotebook(currentCard)}
           disabled={nbState === "saved" || nbState === "exists" || nbState === "saving"}
-          className="fcp-notebook-btn"
+          className="fcp-notebook-btn min-h-[48px] touch-manipulation"
         >
           <BookmarkPlus size={15} />
           {nbState === "saving"

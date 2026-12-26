@@ -23,6 +23,11 @@ interface LabirentAvcisiGameProps {
   difficulty: Difficulty;
   onBack: () => void;
   onOtherGame: () => void;
+  onFinish?: (payload: {
+    durationSec: number;
+    answers: Array<{ wordId: string; isCorrect: boolean; responseTimeMs?: number }>;
+  }) => void;
+  savedXp?: number | null;
 }
 
 type Dir = "up" | "down" | "left" | "right";
@@ -39,6 +44,8 @@ export default function LabirentAvcisiGame({
   difficulty,
   onBack,
   onOtherGame,
+  onFinish,
+  savedXp = null,
 }: LabirentAvcisiGameProps) {
   const audio = useMemo(() => createGameAudio(), []);
   const cfg = MAZE_DIFFICULTY[difficulty];
@@ -78,24 +85,41 @@ export default function LabirentAvcisiGame({
     { x: number; y: number; targetX: number; targetY: number; lastBfs: number }[]
   >([]);
   const invulnUntilRef = useRef<number>(0);
-  const questionStartRef = useRef<number>(Date.now());
-  const startTimeRef = useRef<number>(Date.now());
+  const questionStartRef = useRef<number>(0);
+  const startTimeRef = useRef<number>(0);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const answerLogsRef = useRef<
+    Array<{ wordId: string; isCorrect: boolean; responseTimeMs?: number }>
+  >([]);
+  const hasReportedRef = useRef(false);
+
+  useEffect(() => {
+    startTimeRef.current = Date.now();
+    questionStartRef.current = Date.now();
+  }, []);
 
   const currentWord = questionPool[questionIdx] ?? words[0];
 
   const finishGame = useCallback(
     (c: number, w: number, wIds: string[], s: number) => {
       audio.sfx("finish");
+      const durationMs = Date.now() - startTimeRef.current;
+      if (!hasReportedRef.current && onFinish) {
+        hasReportedRef.current = true;
+        onFinish({
+          durationSec: Math.round(durationMs / 1000),
+          answers: [...answerLogsRef.current],
+        });
+      }
       setResult({
         correct: c,
         wrong: w,
         wrongItemIds: Array.from(new Set(wIds)),
         score: s,
-        durationMs: Date.now() - startTimeRef.current,
+        durationMs,
       });
     },
-    [audio]
+    [audio, onFinish]
   );
 
   const setupQuestion = useCallback(
@@ -226,9 +250,15 @@ export default function LabirentAvcisiGame({
             tok.collected = true;
             if (tok.isCorrect) {
               audio.sfx("correct");
+              const responseTimeMs = Math.max(0, Date.now() - questionStartRef.current);
+              answerLogsRef.current.push({
+                wordId: currentWord.id,
+                isCorrect: true,
+                responseTimeMs,
+              });
               const timeBonus = Math.max(
                 0,
-                50 - Math.floor((Date.now() - questionStartRef.current) / 400)
+                50 - Math.floor(responseTimeMs / 400)
               );
               const nextScore = score + 120 + timeBonus;
               const nextCorrect = correctCount + 1;
@@ -249,6 +279,11 @@ export default function LabirentAvcisiGame({
               }
             } else {
               audio.sfx("wrong");
+              answerLogsRef.current.push({
+                wordId: currentWord.id,
+                isCorrect: false,
+                responseTimeMs: Math.max(0, Date.now() - questionStartRef.current),
+              });
               const nextLives = lives - 1;
               const nextWrong = wrongCount + 1;
               const nextWrongIds = [...wrongIds, currentWord.id];
@@ -446,6 +481,8 @@ export default function LabirentAvcisiGame({
     setElapsedSec(0);
     setPaused(false);
     setResult(null);
+    answerLogsRef.current = [];
+    hasReportedRef.current = false;
     startTimeRef.current = Date.now();
   };
 
@@ -460,6 +497,7 @@ export default function LabirentAvcisiGame({
       xpBurst={xpBurst}
       feedbackAnim={feedbackAnim}
       feedbackKey={feedbackKey}
+      savedXp={savedXp}
       elapsedSec={elapsedSec}
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}
@@ -485,6 +523,7 @@ export default function LabirentAvcisiGame({
             <WordImageThumb
               english={currentWord.en}
               turkish={currentWord.tr}
+              category={currentWord.category}
               wordId={currentWord.id}
               imageUrl={currentWord.imageUrl}
               size="sm"
@@ -517,18 +556,23 @@ export default function LabirentAvcisiGame({
           width={440}
           height={440}
           style={{ touchAction: "none" }}
-          onTouchStart={(e) => {
-            const t = e.touches[0];
-            if (t) swipeStartRef.current = { x: t.clientX, y: t.clientY };
-          }}
-          onTouchMove={(e) => {
-            if (!swipeStartRef.current) return;
+          onPointerDown={(e) => {
+            if (paused || result) return;
             e.preventDefault();
-            const t = e.touches[0];
-            if (!t) return;
-            const dx = t.clientX - swipeStartRef.current.x;
-            const dy = t.clientY - swipeStartRef.current.y;
-            if (Math.max(Math.abs(dx), Math.abs(dy)) > 18) {
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // ignore if browser rejects capture
+            }
+            swipeStartRef.current = { x: e.clientX, y: e.clientY };
+          }}
+          onPointerMove={(e) => {
+            if (!swipeStartRef.current || paused || result) return;
+            if (e.pointerType === "mouse" && e.buttons === 0) return;
+            e.preventDefault();
+            const dx = e.clientX - swipeStartRef.current.x;
+            const dy = e.clientY - swipeStartRef.current.y;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) > 16) {
               queuedDirRef.current =
                 Math.abs(dx) > Math.abs(dy)
                   ? dx > 0
@@ -537,13 +581,16 @@ export default function LabirentAvcisiGame({
                   : dy > 0
                   ? "down"
                   : "up";
-              swipeStartRef.current = { x: t.clientX, y: t.clientY };
+              swipeStartRef.current = { x: e.clientX, y: e.clientY };
             }
           }}
-          onTouchEnd={() => {
+          onPointerUp={() => {
             swipeStartRef.current = null;
           }}
-          className="w-full max-w-[min(440px,92vw)] mx-auto aspect-square rounded-2xl border-2 border-white/15 touch-none select-none block"
+          onPointerCancel={() => {
+            swipeStartRef.current = null;
+          }}
+          className="w-full max-w-[min(420px,88vw,42dvh)] sm:max-w-[440px] mx-auto aspect-square rounded-2xl border-2 border-white/15 touch-none select-none block"
         />
 
         {/* Mobile D-Pad */}

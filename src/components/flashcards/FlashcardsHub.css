@@ -345,7 +345,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 10px 18px;
   border-radius: 14px;
   border: 1px solid transparent;
@@ -353,6 +353,7 @@
   font-size: 14px;
   font-weight: 800;
   cursor: pointer;
+  touch-action: manipulation;
   transition: transform var(--duration-fast), background var(--duration-fast),
     border-color var(--duration-fast), opacity var(--duration-fast);
   text-decoration: none;
@@ -497,6 +498,7 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+  overscroll-behavior: contain;
 }
 
 .fcp-topbar {
@@ -778,7 +780,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
-  min-height: 40px;
+  min-height: 48px;
   border-radius: 999px;
   border: 1px solid var(--border-crisp);
   background: var(--bg-surface);
@@ -786,6 +788,7 @@
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
+  touch-action: manipulation;
   transition: background var(--duration-fast), color var(--duration-fast),
     transform var(--duration-fast), border-color var(--duration-fast);
   flex-shrink: 0;
@@ -804,8 +807,8 @@
 }
 
 .fcp-audio-btn--sm {
-  padding: 6px 10px;
-  min-height: 34px;
+  padding: 6px 12px;
+  min-height: 48px;
   font-size: 12px;
 }
 
@@ -846,7 +849,8 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  min-height: 40px;
+  touch-action: manipulation;
+  min-height: 48px;
 }
 
 .fcp-notebook-btn:hover:not(:disabled) {
@@ -951,15 +955,15 @@
     padding: 12px;
   }
   .fcp-wrap {
-    padding: 12px 12px 104px;
-    gap: 14px;
+    padding: 10px 10px 88px;
+    gap: 12px;
   }
   .fcp-card-inner {
-    min-height: 400px;
+    min-height: clamp(270px, 44dvh, 400px);
   }
   .fci-frame {
-    max-width: 210px;
-    height: 142px;
+    max-width: 190px;
+    height: clamp(104px, 18dvh, 142px);
   }
   .fcp-face {
     padding: 18px 16px;

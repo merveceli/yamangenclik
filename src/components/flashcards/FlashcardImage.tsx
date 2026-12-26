@@ -98,6 +98,7 @@ function isSafeImageUrl(url: string | null | undefined): url is string {
 export function WordImageThumb({
   english,
   turkish,
+  category,
   imageUrl,
   size = "md",
   className = "",
@@ -105,6 +106,7 @@ export function WordImageThumb({
 }: {
   english: string;
   turkish?: string | null;
+  category?: string | null;
   exampleSentence?: string | null;
   wordId?: string | null;
   imageUrl?: string | null;
@@ -115,7 +117,7 @@ export function WordImageThumb({
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
   const validUrl = isSafeImageUrl(imageUrl) ? imageUrl.trim() : null;
   const showImage = Boolean(validUrl && brokenUrl !== validUrl);
-  const visual = getWordVisual(english, turkish);
+  const visual = getWordVisual(english, turkish, category);
 
   const sizeClass =
     size === "xs"
@@ -175,11 +177,13 @@ export function WordImageThumb({
 export default function FlashcardImage({
   english,
   turkish,
+  category,
   imageUrl,
   className = "",
 }: {
   english: string;
   turkish?: string | null;
+  category?: string | null;
   exampleSentence?: string | null;
   flashcardId?: string | null;
   wordId?: string | null;
@@ -189,7 +193,7 @@ export default function FlashcardImage({
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
   const validUrl = isSafeImageUrl(imageUrl) ? imageUrl.trim() : null;
   const showImage = Boolean(validUrl && brokenUrl !== validUrl);
-  const visual = getWordVisual(english, turkish);
+  const visual = getWordVisual(english, turkish, category);
 
   return (
     <div className={`fci-frame ${className}`}>

@@ -3,11 +3,22 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { BookOpenText, Sparkles } from "lucide-react";
 import { UNIT_LESSONS } from "@/data/unitLessons";
 import type { Difficulty, Word } from "@/games/types";
 import { ArcadeGameWordsProvider } from "@/components/games/ArcadeGameContext";
+
+export interface ArcadeFinishAnswerLog {
+  wordId: string;
+  isCorrect: boolean;
+  responseTimeMs?: number;
+}
+
+export interface ArcadeFinishPayload {
+  durationSec: number;
+  answers: ArcadeFinishAnswerLog[];
+}
 
 const BalonPatlatGame = dynamic(
   () => import("@/games/balon-patlat/BalonPatlatGame"),
@@ -62,12 +73,42 @@ export default function ArcadeGameLauncher({
     packId ? "pack" : initialUnitSlug ?? "default"
   );
   const [loadingWords, setLoadingWords] = useState(false);
+  const [savedXp, setSavedXp] = useState<number | null>(null);
 
   const onBack = () => router.push("/oyunlar");
   const onOtherGame = () => router.push("/oyunlar");
 
+  const handleFinishSubmit = useCallback(
+    async (payload: ArcadeFinishPayload) => {
+      if (!payload.answers.length) return;
+      try {
+        const res = await fetch("/api/student/games/submit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            gameMode: slug,
+            durationSec: Math.max(0, Math.round(payload.durationSec)),
+            answers: payload.answers,
+          }),
+          keepalive: true,
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { score?: number };
+          if (typeof data.score === "number") {
+            setSavedXp(data.score);
+          }
+          router.refresh();
+        }
+      } catch {
+        // Ignore transient offline errors; game completion UI stays responsive
+      }
+    },
+    [slug, router]
+  );
+
   const handleUnitSwitch = async (nextValue: string) => {
     setSelectedUnit(nextValue);
+    setSavedXp(null);
     setLoadingWords(true);
     try {
       const qs = new URLSearchParams({ slug });
@@ -96,13 +137,13 @@ export default function ArcadeGameLauncher({
 
   return (
     <ArcadeGameWordsProvider words={words}>
-      <div className="space-y-3">
+      <div className="space-y-2 sm:space-y-3 game-touch-stage">
         {/* Active Word Source + Unit Switcher + Difficulty */}
-        <div className="rounded-2xl bg-[#202020] text-[#F6F3EA] border border-black/20 p-3 sm:px-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="rounded-2xl bg-[#202020] text-[#F6F3EA] border border-black/20 px-3 py-2 sm:px-4 sm:py-3 flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-3">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#C5EF54]">
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate max-w-[260px] sm:max-w-none">
+              <span className="truncate max-w-[220px] sm:max-w-none">
                 {loadingWords ? "Kelimeler yükleniyor..." : activeSourceLabel}
               </span>
             </span>
@@ -120,12 +161,12 @@ export default function ArcadeGameLauncher({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <select
               value={selectedUnit}
               onChange={(e) => handleUnitSwitch(e.target.value)}
               aria-label="Kelime kaynağı veya ünite seç"
-              className="px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-[#FF7139]"
+              className="min-h-[48px] px-2.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-[#FF7139] touch-manipulation"
             >
               {packId && (
                 <option value="pack" className="text-[#202020]">
@@ -153,8 +194,12 @@ export default function ArcadeGameLauncher({
                 <button
                   key={d.id}
                   type="button"
-                  onClick={() => setDifficulty(d.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    setSavedXp(null);
+                    setDifficulty(d.id);
+                  }}
+                  className={`min-h-[48px] min-w-[48px] px-3 py-2 rounded-xl text-xs font-semibold border transition-colors touch-manipulation cursor-pointer ${
                     difficulty === d.id
                       ? "bg-[#FF7139] text-white border-[#FF7139]"
                       : "bg-white/5 text-slate-200 border-white/10 hover:text-white"
@@ -174,6 +219,8 @@ export default function ArcadeGameLauncher({
             difficulty={difficulty}
             onBack={onBack}
             onOtherGame={onOtherGame}
+            onFinish={handleFinishSubmit}
+            savedXp={savedXp}
           />
         )}
         {slug === "kostebek-yakala" && (
@@ -183,6 +230,8 @@ export default function ArcadeGameLauncher({
             difficulty={difficulty}
             onBack={onBack}
             onOtherGame={onOtherGame}
+            onFinish={handleFinishSubmit}
+            savedXp={savedXp}
           />
         )}
         {slug === "labirent-avcisi" && (
@@ -192,6 +241,8 @@ export default function ArcadeGameLauncher({
             difficulty={difficulty}
             onBack={onBack}
             onOtherGame={onOtherGame}
+            onFinish={handleFinishSubmit}
+            savedXp={savedXp}
           />
         )}
         {slug === "ucak-yolculugu" && (
@@ -201,6 +252,8 @@ export default function ArcadeGameLauncher({
             difficulty={difficulty}
             onBack={onBack}
             onOtherGame={onOtherGame}
+            onFinish={handleFinishSubmit}
+            savedXp={savedXp}
           />
         )}
         {slug === "hafiza-kartlari" && (
@@ -210,6 +263,8 @@ export default function ArcadeGameLauncher({
             difficulty={difficulty}
             onBack={onBack}
             onOtherGame={onOtherGame}
+            onFinish={handleFinishSubmit}
+            savedXp={savedXp}
           />
         )}
       </div>

@@ -19,6 +19,11 @@ interface BalonPatlatGameProps {
   difficulty: Difficulty;
   onBack: () => void;
   onOtherGame: () => void;
+  onFinish?: (payload: {
+    durationSec: number;
+    answers: Array<{ wordId: string; isCorrect: boolean; responseTimeMs?: number }>;
+  }) => void;
+  savedXp?: number | null;
 }
 
 export default function BalonPatlatGame({
@@ -26,6 +31,8 @@ export default function BalonPatlatGame({
   difficulty,
   onBack,
   onOtherGame,
+  onFinish,
+  savedXp = null,
 }: BalonPatlatGameProps) {
   const audio = useMemo(() => createGameAudio(), []);
   const cfg = DIFFICULTY_CONFIG[difficulty];
@@ -54,12 +61,20 @@ export default function BalonPatlatGame({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const balloonsRef = useRef<BalloonEntity[]>([]);
   const cloudOffsetRef = useRef(0);
-  const startTimeRef = useRef<number>(Date.now());
+  const startTimeRef = useRef<number>(0);
+  const questionStartRef = useRef<number>(0);
+  const answerLogsRef = useRef<
+    Array<{ wordId: string; isCorrect: boolean; responseTimeMs?: number }>
+  >([]);
+  const hasReportedRef = useRef(false);
+  const missedLockRef = useRef(false);
   const reducedMotionRef = useRef(false);
 
   const currentWord = questionPool[questionIdx] ?? words[0];
 
   useEffect(() => {
+    startTimeRef.current = Date.now();
+    questionStartRef.current = Date.now();
     if (typeof window !== "undefined") {
       reducedMotionRef.current = window.matchMedia(
         "(prefers-reduced-motion: reduce)"
@@ -70,15 +85,23 @@ export default function BalonPatlatGame({
   const finishGame = useCallback(
     (finalCorrect: number, finalWrong: number, finalWrongIds: string[], finalScore: number) => {
       audio.sfx("finish");
+      const durationMs = Date.now() - startTimeRef.current;
+      if (!hasReportedRef.current && onFinish) {
+        hasReportedRef.current = true;
+        onFinish({
+          durationSec: Math.round(durationMs / 1000),
+          answers: [...answerLogsRef.current],
+        });
+      }
       setResult({
         correct: finalCorrect,
         wrong: finalWrong,
         wrongItemIds: Array.from(new Set(finalWrongIds)),
         score: finalScore,
-        durationMs: Date.now() - startTimeRef.current,
+        durationMs,
       });
     },
-    [audio]
+    [audio, onFinish]
   );
 
   const spawnQuestion = useCallback(
@@ -88,6 +111,8 @@ export default function BalonPatlatGame({
       const h = canvas?.height || 380;
       const target = pool[qIdx];
       if (!target) return;
+      missedLockRef.current = false;
+      questionStartRef.current = Date.now();
       const spawned = buildQuestionBalloons(
         target,
         words,
@@ -153,6 +178,11 @@ export default function BalonPatlatGame({
 
       if (balloon.isCorrect) {
         audio.sfx("correct");
+        answerLogsRef.current.push({
+          wordId: currentWord.id,
+          isCorrect: true,
+          responseTimeMs: Math.max(0, Date.now() - questionStartRef.current),
+        });
         const { points, nextStreak } = calcBalloonScore(
           balloon.y,
           canvasHeight,
@@ -172,6 +202,11 @@ export default function BalonPatlatGame({
         advanceOrFinish(nextCorrect, wrongCount, wrongIds, nextScore, lives);
       } else {
         audio.sfx("wrong");
+        answerLogsRef.current.push({
+          wordId: currentWord.id,
+          isCorrect: false,
+          responseTimeMs: Math.max(0, Date.now() - questionStartRef.current),
+        });
         const nextLives = lives - 1;
         const nextWrong = wrongCount + 1;
         const nextWrongIds = [...wrongIds, currentWord.id];
@@ -316,8 +351,14 @@ export default function BalonPatlatGame({
         ctx.fillText(label, drawX, drawY, b.radius * 1.82);
       }
 
-      if (missedCorrect && !paused && !result) {
+      if (missedCorrect && !missedLockRef.current && !paused && !result) {
+        missedLockRef.current = true;
         audio.sfx("wrong");
+        answerLogsRef.current.push({
+          wordId: currentWord.id,
+          isCorrect: false,
+          responseTimeMs: Math.max(0, Date.now() - questionStartRef.current),
+        });
         const nextLives = lives - 1;
         const nextWrong = wrongCount + 1;
         const nextWrongIds = [...wrongIds, currentWord.id];
@@ -325,6 +366,8 @@ export default function BalonPatlatGame({
         setStreak(0);
         setWrongCount(nextWrong);
         setWrongIds(nextWrongIds);
+        setFeedbackAnim("wrong");
+        setFeedbackKey((k) => k + 1);
         advanceOrFinish(correctCount, nextWrong, nextWrongIds, score, nextLives);
       }
 
@@ -382,7 +425,13 @@ export default function BalonPatlatGame({
     setElapsedSec(0);
     setPaused(false);
     setResult(null);
+    setFeedbackAnim(null);
+    setXpBurst(null);
+    answerLogsRef.current = [];
+    hasReportedRef.current = false;
+    missedLockRef.current = false;
     startTimeRef.current = Date.now();
+    questionStartRef.current = Date.now();
   };
 
   return (
@@ -396,6 +445,7 @@ export default function BalonPatlatGame({
       xpBurst={xpBurst}
       feedbackAnim={feedbackAnim}
       feedbackKey={feedbackKey}
+      savedXp={savedXp}
       elapsedSec={elapsedSec}
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}
@@ -420,6 +470,7 @@ export default function BalonPatlatGame({
             <WordImageThumb
               english={currentWord.en}
               turkish={currentWord.tr}
+              category={currentWord.category}
               wordId={currentWord.id}
               imageUrl={currentWord.imageUrl}
               size="md"
@@ -461,7 +512,7 @@ export default function BalonPatlatGame({
           height={380}
           onPointerDown={handleCanvasPointerDown}
           style={{ touchAction: "none" }}
-          className="w-full h-[260px] xs:h-[300px] sm:h-[380px] rounded-2xl border-2 border-white/15 touch-none select-none cursor-pointer block"
+          className="w-full h-[clamp(220px,38dvh,380px)] rounded-2xl border-2 border-white/15 touch-none select-none cursor-pointer block"
         />
 
         {/* Mobile Quick-Tap Balloon Buttons */}

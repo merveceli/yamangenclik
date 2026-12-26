@@ -19,6 +19,11 @@ interface UcakYolculuguGameProps {
   difficulty: Difficulty;
   onBack: () => void;
   onOtherGame: () => void;
+  onFinish?: (payload: {
+    durationSec: number;
+    answers: Array<{ wordId: string; isCorrect: boolean; responseTimeMs?: number }>;
+  }) => void;
+  savedXp?: number | null;
 }
 
 export default function UcakYolculuguGame({
@@ -26,6 +31,8 @@ export default function UcakYolculuguGame({
   difficulty,
   onBack,
   onOtherGame,
+  onFinish,
+  savedXp = null,
 }: UcakYolculuguGameProps) {
   const audio = useMemo(() => createGameAudio(), []);
   const cfg = PLANE_DIFFICULTY[difficulty];
@@ -53,11 +60,18 @@ export default function UcakYolculuguGame({
   const cloudsRef = useRef<CloudOption[]>([]);
   const bgOffsetRef = useRef(0);
   const reducedMotionRef = useRef(false);
-  const startTimeRef = useRef<number>(Date.now());
+  const startTimeRef = useRef<number>(0);
+  const questionStartRef = useRef<number>(0);
+  const answerLogsRef = useRef<
+    Array<{ wordId: string; isCorrect: boolean; responseTimeMs?: number }>
+  >([]);
+  const hasReportedRef = useRef(false);
 
   const currentWord = questionPool[questionIdx] ?? words[0];
 
   useEffect(() => {
+    startTimeRef.current = Date.now();
+    questionStartRef.current = Date.now();
     if (typeof window !== "undefined") {
       reducedMotionRef.current = window.matchMedia(
         "(prefers-reduced-motion: reduce)"
@@ -68,15 +82,23 @@ export default function UcakYolculuguGame({
   const finishGame = useCallback(
     (c: number, w: number, wIds: string[], s: number) => {
       audio.sfx("finish");
+      const durationMs = Date.now() - startTimeRef.current;
+      if (!hasReportedRef.current && onFinish) {
+        hasReportedRef.current = true;
+        onFinish({
+          durationSec: Math.round(durationMs / 1000),
+          answers: [...answerLogsRef.current],
+        });
+      }
       setResult({
         correct: c,
         wrong: w,
         wrongItemIds: Array.from(new Set(wIds)),
         score: s,
-        durationMs: Date.now() - startTimeRef.current,
+        durationMs,
       });
     },
-    [audio]
+    [audio, onFinish]
   );
 
   const spawnClouds = useCallback(
@@ -86,6 +108,7 @@ export default function UcakYolculuguGame({
       const h = canvas?.height || 380;
       const target = pool[qIdx];
       if (!target) return;
+      questionStartRef.current = Date.now();
       cloudsRef.current = buildLaneClouds(target, words, cfg.lanes, w, h);
     },
     [words, cfg.lanes]
@@ -238,6 +261,11 @@ export default function UcakYolculuguGame({
           questionResolved = true;
           if (c.isCorrect) {
             audio.sfx("correct");
+            answerLogsRef.current.push({
+              wordId: currentWord.id,
+              isCorrect: true,
+              responseTimeMs: Math.max(0, Date.now() - questionStartRef.current),
+            });
             const { points, nextStreak } = calcPlaneScore(
               planeY,
               c.y,
@@ -262,6 +290,11 @@ export default function UcakYolculuguGame({
             }
           } else {
             audio.sfx("wrong");
+            answerLogsRef.current.push({
+              wordId: currentWord.id,
+              isCorrect: false,
+              responseTimeMs: Math.max(0, Date.now() - questionStartRef.current),
+            });
             const nextLives = lives - 1;
             const nextWrong = wrongCount + 1;
             const nextWrongIds = [...wrongIds, currentWord.id];
@@ -281,11 +314,19 @@ export default function UcakYolculuguGame({
       }
 
       if (allPassed && !questionResolved && !paused && !result) {
+        audio.sfx("wrong");
+        answerLogsRef.current.push({
+          wordId: currentWord.id,
+          isCorrect: false,
+          responseTimeMs: Math.max(0, Date.now() - questionStartRef.current),
+        });
         const nextWrong = wrongCount + 1;
         const nextWrongIds = [...wrongIds, currentWord.id];
         setStreak(0);
         setWrongCount(nextWrong);
         setWrongIds(nextWrongIds);
+        setFeedbackAnim("wrong");
+        setFeedbackKey((k) => k + 1);
         if (questionIdx + 1 >= questionPool.length) {
           finishGame(correctCount, nextWrong, nextWrongIds, score);
         } else {
@@ -361,7 +402,12 @@ export default function UcakYolculuguGame({
     setElapsedSec(0);
     setPaused(false);
     setResult(null);
+    setFeedbackAnim(null);
+    setXpBurst(null);
+    answerLogsRef.current = [];
+    hasReportedRef.current = false;
     startTimeRef.current = Date.now();
+    questionStartRef.current = Date.now();
   };
 
   return (
@@ -375,6 +421,7 @@ export default function UcakYolculuguGame({
       xpBurst={xpBurst}
       feedbackAnim={feedbackAnim}
       feedbackKey={feedbackKey}
+      savedXp={savedXp}
       elapsedSec={elapsedSec}
       paused={paused}
       onTogglePause={() => setPaused((p) => !p)}
@@ -400,6 +447,7 @@ export default function UcakYolculuguGame({
             <WordImageThumb
               english={currentWord.en}
               turkish={currentWord.tr}
+              category={currentWord.category}
               wordId={currentWord.id}
               imageUrl={currentWord.imageUrl}
               size="md"
@@ -441,7 +489,7 @@ export default function UcakYolculuguGame({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           style={{ touchAction: "none" }}
-          className="w-full h-[270px] sm:h-[380px] rounded-2xl border-2 border-white/15 cursor-ns-resize select-none touch-none block"
+          className="w-full h-[clamp(220px,40dvh,380px)] rounded-2xl border-2 border-white/15 cursor-ns-resize select-none touch-none block"
         />
 
         {/* Mobile Touch Up/Down Controls */}

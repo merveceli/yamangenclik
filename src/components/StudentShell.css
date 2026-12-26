@@ -3,7 +3,7 @@
    ========================================================================== */
 
 .ys-root {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   background-color: var(--bg-canvas, #FAF5EE);
   color: var(--text-primary, #232120);
