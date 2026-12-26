@@ -9,6 +9,7 @@ import {
   Plus,
   Search,
   Trash2,
+  Upload,
   Volume2,
 } from "lucide-react";
 import { UNIT_LESSONS } from "@/data/unitLessons";
@@ -28,6 +29,7 @@ export default function TeacherPronunciationManager({
   );
   const [searchQuery, setSearchQuery] = useState("");
   const [saving, setSaving] = useState(false);
+  const [importingWord, setImportingWord] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [notice, setNotice] = useState<{
     type: "ok" | "err";
@@ -106,6 +108,56 @@ export default function TeacherPronunciationManager({
       });
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleWordUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || importingWord) return;
+
+    setImportingWord(true);
+    setNotice(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/teacher/files/extract-text", {
+        method: "POST",
+        body: fd,
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        text?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        setNotice({
+          type: "err",
+          text: data.error ?? "Word dosyası okunamadı.",
+        });
+        return;
+      }
+      const extracted = String(data.text ?? "").trim();
+      if (!extracted) {
+        setNotice({
+          type: "err",
+          text: "Word dosyasında okunabilir metin bulunamadı.",
+        });
+        return;
+      }
+      setCustomInput((prev) =>
+        prev.trim() ? `${prev.trim()}\n${extracted}` : extracted
+      );
+      setNotice({
+        type: "ok",
+        text: `"${file.name}" içindeki kelimeler kutuya aktarıldı. Kontrol edip "Telaffuz Listesine Ekle"ye basın.`,
+      });
+    } catch {
+      setNotice({
+        type: "err",
+        text: "Word dosyası yüklenirken bağlantı hatası oluştu.",
+      });
+    } finally {
+      setImportingWord(false);
     }
   }
 
@@ -272,23 +324,57 @@ export default function TeacherPronunciationManager({
               placeholder="Örn: kütüphane"
             />
 
-            <button
-              type="submit"
-              className="tpm-primary-btn"
-              disabled={saving || !customInput.trim()}
-            >
-              {saving ? (
-                <>
-                  <Loader2 size={17} className="animate-spin" />
-                  Kaydediliyor...
-                </>
-              ) : (
-                <>
-                  <Plus size={18} />
-                  Telaffuz Listesine Ekle
-                </>
-              )}
-            </button>
+            <div className="yg-btn-group">
+              <button
+                type="submit"
+                className="tpm-primary-btn"
+                disabled={saving || importingWord || !customInput.trim()}
+              >
+                {saving ? (
+                  <>
+                    <Loader2 size={17} className="animate-spin" />
+                    Kaydediliyor...
+                  </>
+                ) : (
+                  <>
+                    <Plus size={18} />
+                    Telaffuz Listesine Ekle
+                  </>
+                )}
+              </button>
+
+              <label
+                className="tpm-ghost-btn"
+                style={{
+                  minHeight: 44,
+                  padding: "10px 14px",
+                  cursor: importingWord ? "wait" : "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 6,
+                  whiteSpace: "normal",
+                  textAlign: "center",
+                  lineHeight: 1.25,
+                }}
+              >
+                {importingWord ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <Upload size={16} />
+                )}
+                {importingWord
+                  ? "Word Okunuyor..."
+                  : "Word Dosyasından Yükle (.docx / .doc)"}
+                <input
+                  type="file"
+                  accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,.txt,.csv"
+                  disabled={saving || importingWord}
+                  onChange={handleWordUpload}
+                  style={{ display: "none" }}
+                />
+              </label>
+            </div>
           </form>
         </section>
 

@@ -14,6 +14,8 @@ import {
   AlertCircle,
   Eye,
   EyeOff,
+  Upload,
+  X,
 } from "lucide-react";
 
 interface UnitOption {
@@ -86,6 +88,7 @@ export default function TeacherAiStudio({ units }: { units: UnitOption[] }) {
   const [stUnitId, setStUnitId] = useState("");
   const [stText, setStText] = useState("");
   const [stFormat, setStFormat] = useState<"hikaye" | "diyalog">("hikaye");
+  const [stFile, setStFile] = useState<File | null>(null);
   const [stResult, setStResult] = useState<StoryResult | null>(null);
 
   // Insights state
@@ -143,17 +146,32 @@ export default function TeacherAiStudio({ units }: { units: UnitOption[] }) {
     setBusy(true);
     setErr(null);
     try {
-      const res = await fetch("/api/teacher/ai/assistant", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode: "story",
-          topic: stTopic,
-          unitId: stUnitId,
-          text: stText,
-          storyFormat: stFormat,
-        }),
-      });
+      let res: Response;
+      if (stFile) {
+        const formData = new FormData();
+        formData.append("mode", "story");
+        formData.append("topic", stTopic);
+        formData.append("unitId", stUnitId);
+        formData.append("text", stText);
+        formData.append("storyFormat", stFormat);
+        formData.append("file", stFile);
+        res = await fetch("/api/teacher/ai/assistant", {
+          method: "POST",
+          body: formData,
+        });
+      } else {
+        res = await fetch("/api/teacher/ai/assistant", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: "story",
+            topic: stTopic,
+            unitId: stUnitId,
+            text: stText,
+            storyFormat: stFormat,
+          }),
+        });
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setErr(data.error ?? "Hikaye/diyalog üretilemedi.");
@@ -216,14 +234,14 @@ export default function TeacherAiStudio({ units }: { units: UnitOption[] }) {
             }`}
           />
           <div className="font-black text-sm">
-            Fotoğraftan Sınav &amp; Kağıt
+            Fotoğraf / Word Sınav &amp; Kağıt
           </div>
           <div
             className={`text-xs mt-0.5 ${
               tab === "worksheet" ? "text-white/75" : "text-slate-500"
             }`}
           >
-            Ders kitabı fotosu veya üniteden yazdırılabilir test hazırla.
+            Fotoğraf, PDF, Word dosyası veya üniteden yazdırılabilir test hazırla.
           </div>
         </button>
 
@@ -377,21 +395,21 @@ export default function TeacherAiStudio({ units }: { units: UnitOption[] }) {
               <div className="rounded-2xl border-2 border-dashed border-[#FF7139]/70 bg-[#FFF7F3] p-4 flex flex-col justify-between gap-2">
                 <div>
                   <div className="text-xs font-black text-[#202020] flex items-center gap-1.5">
-                    <Camera className="w-4 h-4 text-[#FF7139]" />
-                    Kitap Sayfası Fotoğrafı / PDF Yükle
+                    <Camera className="w-4 h-4 text-[#FF7139] shrink-0" />
+                    Fotoğraf / PDF / Word (.docx, .doc) Yükle
                   </div>
                   <p className="text-xs text-slate-600 mt-1">
-                    Fotoğrafı atın; AI doğrudan o sayfadaki konulardan yazdırılabilir
-                    sınav oluştursun.
+                    Ders kitabı fotoğrafı, PDF veya Word belgesini atın; AI doğrudan
+                    o içerikten yazdırılabilir sınav oluştursun.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#202020] text-[#C5EF54] text-xs font-extrabold cursor-pointer">
-                    <Camera className="w-4 h-4" />
-                    {wsFile ? "Değiştir" : "Fotoğraf / PDF Seç"}
+                  <label className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#202020] text-[#C5EF54] text-xs font-extrabold cursor-pointer leading-snug text-center">
+                    <Upload className="w-4 h-4 shrink-0" />
+                    {wsFile ? "Dosyayı Değiştir" : "Fotoğraf / PDF / Word Seç"}
                     <input
                       type="file"
-                      accept="image/*,.pdf"
+                      accept="image/*,.pdf,.docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
                       className="hidden"
                       onChange={(e) =>
                         setWsFile(e.target.files?.[0] ?? null)
@@ -399,8 +417,16 @@ export default function TeacherAiStudio({ units }: { units: UnitOption[] }) {
                     />
                   </label>
                   {wsFile && (
-                    <span className="text-xs font-bold text-[#202020] truncate max-w-[200px]">
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[#202020] max-w-full break-all">
                       {wsFile.name}
+                      <button
+                        type="button"
+                        onClick={() => setWsFile(null)}
+                        aria-label="Dosyayı kaldır"
+                        className="p-1 text-slate-600 hover:text-rose-600 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
                     </span>
                   )}
                 </div>
@@ -561,18 +587,48 @@ export default function TeacherAiStudio({ units }: { units: UnitOption[] }) {
               />
             </div>
 
-            <button
-              type="submit"
-              disabled={busy}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#202020] hover:bg-black text-[#C5EF54] font-black text-sm cursor-pointer disabled:opacity-50"
-            >
-              {busy ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <BookOpen className="w-4 h-4" />
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                disabled={busy}
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-3 rounded-xl bg-[#202020] hover:bg-black text-[#C5EF54] font-black text-sm cursor-pointer disabled:opacity-50"
+              >
+                {busy ? (
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                ) : (
+                  <BookOpen className="w-4 h-4 shrink-0" />
+                )}
+                {busy ? "Metin Yazılıyor..." : "AI ile Hikaye / Diyalog Üret"}
+              </button>
+
+              <label className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F6F3EA] border border-[#202020] text-[#202020] hover:bg-[#EAE4D3] font-extrabold text-xs cursor-pointer leading-snug text-center">
+                <Upload className="w-4 h-4 shrink-0" />
+                {stFile ? "Word Değiştir" : "Word Dosyası Ekle (.docx / .doc)"}
+                <input
+                  type="file"
+                  accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,.txt,.csv"
+                  className="hidden"
+                  onChange={(e) => {
+                    setStFile(e.target.files?.[0] ?? null);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+
+              {stFile && (
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#202020] break-all">
+                  {stFile.name}
+                  <button
+                    type="button"
+                    onClick={() => setStFile(null)}
+                    aria-label="Word dosyasını kaldır"
+                    className="p-1 text-slate-600 hover:text-rose-600 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </span>
               )}
-              {busy ? "Metin Yazılıyor..." : "AI ile Hikaye / Diyalog Üret"}
-            </button>
+            </div>
           </form>
 
           {stResult && (

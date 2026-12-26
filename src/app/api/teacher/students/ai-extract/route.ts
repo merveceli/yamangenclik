@@ -7,6 +7,11 @@ import {
   parseJsonResponse,
   withGeminiRetry,
 } from "@/lib/ai/genai";
+import {
+  WordDocumentError,
+  extractWordDocumentText,
+  isWordFile,
+} from "@/lib/files/word-document";
 
 export interface ExtractedStudentRow {
   schoolNumber: string;
@@ -55,7 +60,7 @@ export async function POST(request: NextRequest) {
 
   if (!(file instanceof File) || file.size === 0) {
     return NextResponse.json(
-      { error: "Lütfen bir sınıf listesi fotoğrafı veya PDF dosyası seçin." },
+      { error: "Lütfen bir sınıf listesi fotoğrafı, PDF veya Word (.docx/.doc) dosyası seçin." },
       { status: 400 }
     );
   }
@@ -69,49 +74,67 @@ export async function POST(request: NextRequest) {
 
   const mime = (file.type || "").toLowerCase();
   const name = file.name.toLowerCase();
+  const isWord = isWordFile(file);
   const isPdf = mime === "application/pdf" || name.endsWith(".pdf");
   const isImage =
     mime.startsWith("image/") || /\.(jpg|jpeg|png|webp|heic|heif)$/i.test(name);
 
-  if (!isPdf && !isImage) {
+  if (!isWord && !isPdf && !isImage) {
     return NextResponse.json(
-      { error: "Lütfen JPG, PNG, WEBP fotoğrafı veya PDF yükleyin." },
+      { error: "Lütfen JPG, PNG, WEBP fotoğrafı, PDF veya Word (.docx, .doc) yükleyin." },
       { status: 400 }
     );
   }
 
   try {
     const ai = getGeminiClient();
-    const buf = await file.arrayBuffer();
-    const base64Data = Buffer.from(buf).toString("base64");
-    const resolvedMime = isPdf
-      ? "application/pdf"
-      : mime.startsWith("image/")
-        ? mime
-        : name.endsWith(".png")
-          ? "image/png"
-          : "image/jpeg";
-
-    const interaction = await withGeminiRetry(() =>
-      ai.interactions.create({
-        model: DEFAULT_GEMINI_MODEL,
-        input: [
-          isPdf
-            ? { type: "document", mime_type: resolvedMime, data: base64Data }
-            : { type: "image", mime_type: resolvedMime, data: base64Data },
-          {
-            type: "text",
-            text: `Bu sınıf listesi veya yoklama belgesindeki tüm öğrencileri oku.
+    const promptText = `Bu sınıf listesi veya yoklama belgesindeki tüm öğrencileri oku.
 Her öğrenci için şu JSON alanlarını çıkar:
 - "schoolNumber": Okul numarası (sadece rakam/kod, yoksa boş bırakma — sıra numarasını kullan)
 - "firstName": Öğrencinin adı (BÜYÜK HARF, Türkçe karakterleri koru)
 - "lastName": Öğrencinin soyadı (BÜYÜK HARF, Türkçe karakterleri koru)
 - "className": Belgede varsa şube (ör. 5A veya 5B), yoksa "${defaultClass}"
-- "gender": Belgede varsa "Kız" veya "Erkek", yoksa "${defaultGender}"`,
-          },
-        ],
+- "gender": Belgede varsa "Kız" veya "Erkek", yoksa "${defaultGender}"`;
+
+    let inputBlocks: Array<
+      | { type: "text"; text: string }
+      | { type: "image"; mime_type: string; data: string }
+      | { type: "document"; mime_type: string; data: string }
+    >;
+
+    if (isWord) {
+      const extractedWord = await extractWordDocumentText(file, 20_000);
+      inputBlocks = [
+        {
+          type: "text",
+          text: `Word belgesi öğrenci listesi (${file.name}):\n${extractedWord.text}`,
+        },
+        { type: "text", text: promptText },
+      ];
+    } else {
+      const buf = await file.arrayBuffer();
+      const base64Data = Buffer.from(buf).toString("base64");
+      const resolvedMime = isPdf
+        ? "application/pdf"
+        : mime.startsWith("image/")
+          ? mime
+          : name.endsWith(".png")
+            ? "image/png"
+            : "image/jpeg";
+      inputBlocks = [
+        isPdf
+          ? { type: "document", mime_type: resolvedMime, data: base64Data }
+          : { type: "image", mime_type: resolvedMime, data: base64Data },
+        { type: "text", text: promptText },
+      ];
+    }
+
+    const interaction = await withGeminiRetry(() =>
+      ai.interactions.create({
+        model: DEFAULT_GEMINI_MODEL,
+        input: inputBlocks,
         system_instruction:
-          "Sen bir okul öğrenci işleri OCR asistanısın. Tablo, e-Okul çıktısı veya el yazısı yoklama fotoğraflarından öğrenci listesini eksiksiz çıkarır ve yalnızca JSON dizisi döndürürsün.",
+          "Sen bir okul öğrenci işleri OCR asistanısın. Tablo, Word belgesi, e-Okul çıktısı veya el yazısı yoklama fotoğraflarından öğrenci listesini eksiksiz çıkarır ve yalnızca JSON dizisi döndürürsün.",
         generation_config: { thinking_level: "low" },
         response_format: {
           type: "text",
@@ -143,6 +166,12 @@ Her öğrenci için şu JSON alanlarını çıkar:
 
     return NextResponse.json({ students });
   } catch (err) {
+    if (err instanceof WordDocumentError) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: err.status }
+      );
+    }
     const formatted = formatGeminiError(err);
     return NextResponse.json(
       { error: formatted.message },
