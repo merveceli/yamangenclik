@@ -26,6 +26,8 @@ const MODE_LABELS: Record<ArcadeGameTargetSlug, { label: string; badge: string; 
   "labirent-avcisi": { label: "Labirent Avcısı", badge: "Labirent Avcısı", accent: "#D97706" },
   "ucak-yolculugu": { label: "Uçak Yolculuğu", badge: "Uçak Yolculuğu", accent: "#0E7490" },
   "hafiza-kartlari": { label: "Hafıza Kartları", badge: "Hafıza Kartları", accent: "#0F7A3E" },
+  matching: { label: "Eşleştirme", badge: "Eşleştirme", accent: "#1D4ED8" },
+  quiz_marathon: { label: "Quiz Maratonu", badge: "Quiz Maratonu", accent: "#7C3AED" },
   "bosluk-doldurma": { label: "Grammar Boşluk Doldurma", badge: "Grammar Testi", accent: "#FF7139" },
 };
 

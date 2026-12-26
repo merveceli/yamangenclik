@@ -253,11 +253,11 @@ export default async function TeacherDashboardPage() {
           >
             <Gamepad2 className="w-8 h-8 text-[#D44E18] mb-3" />
             <h2 className="font-extrabold text-slate-900 group-hover:text-[#D44E18]">
-              Oyun Hazırla (Kelime &amp; Grammar)
+              Oyun &amp; Ödev Stüdyosu
             </h2>
             <p className="text-xs text-slate-600 mt-1">
-              Kelime ve grammar boşluk doldurma oyunları oluştur, linki
-              WhatsApp&apos;tan paylaş ve 5 üniteyi tek tıkla kur.
+              Tek içerikten çoklu oyun şablonu üret, 5A/5B sınıflarına ödev ata,
+              WhatsApp&apos;tan duyur ve sonuç raporlarını incele.
             </p>
           </Link>
 

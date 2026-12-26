@@ -39,6 +39,7 @@ export default function GrammarFillGame({
   shareUrl,
   backHref = "/oyunlar",
   backLabel = "Oyunlara Dön",
+  onComplete,
 }: {
   title: string;
   questions: GrammarBlankQuestion[];
@@ -46,6 +47,12 @@ export default function GrammarFillGame({
   shareUrl?: string;
   backHref?: string;
   backLabel?: string;
+  onComplete?: (outcome: {
+    correctCount: number;
+    wrongCount: number;
+    score: number;
+    durationSec: number;
+  }) => void;
 }) {
   const [playMode, setPlayMode] = useState<PlayMode>("choice");
   const [seed, setSeed] = useState(0);
@@ -115,6 +122,12 @@ export default function GrammarFillGame({
     if (currentIndex + 1 >= total) {
       playFinishSfx();
       setFinished(true);
+      onComplete?.({
+        correctCount,
+        wrongCount: Math.max(0, total - correctCount),
+        score,
+        durationSec: 0,
+      });
       return;
     }
     setCurrentIndex((prev) => prev + 1);

@@ -37,7 +37,7 @@ export async function listPublishedArcadePacksForStudent(
     const { data, error } = await admin
       .from("activities")
       .select(
-        "id, title, description, type, target_class_ids, question_count, is_published, created_at"
+        "id, title, description, type, target_class_ids, question_count, is_published, created_at, due_date, time_limit_sec"
       )
       .eq("school_id", schoolId)
       .eq("type", "game")
@@ -67,7 +67,7 @@ export async function getPublishedArcadePackById(
     const { data, error } = await admin
       .from("activities")
       .select(
-        "id, title, description, type, target_class_ids, question_count, is_published, created_at"
+        "id, title, description, type, target_class_ids, question_count, is_published, created_at, due_date, time_limit_sec"
       )
       .eq("id", id)
       .eq("type", "game")
@@ -84,6 +84,9 @@ export async function getPublishedArcadePackById(
 export async function getCrossUnitDistractorsForPack(
   pack: ArcadeGamePack
 ): Promise<Word[]> {
+  if (Array.isArray(pack.payload.distractors) && pack.payload.distractors.length > 0) {
+    return pack.payload.distractors;
+  }
   try {
     const admin = createSupabaseAdminClient();
     const { data } = await admin
@@ -349,12 +352,16 @@ export async function resolveWordsForArcadeGame(params: {
           : matched.payload.unitSlug
             ? getUnitLessonBySlug(matched.payload.unitSlug)?.titleTr ?? null
             : null;
-      const distractors = await resolveCrossUnitDistractors({
-        schoolId: params.schoolId,
-        targetWords: matched.payload.words,
-        excludeUnitSlug: matched.payload.unitSlug,
-        targetCategory,
-      });
+      const distractors =
+        Array.isArray(matched.payload.distractors) &&
+        matched.payload.distractors.length > 0
+          ? matched.payload.distractors
+          : await resolveCrossUnitDistractors({
+              schoolId: params.schoolId,
+              targetWords: matched.payload.words,
+              excludeUnitSlug: matched.payload.unitSlug,
+              targetCategory,
+            });
       return {
         words: matched.payload.words,
         distractors,
@@ -467,12 +474,16 @@ export async function resolveWordsForArcadeGame(params: {
         : defaultPack.payload.unitSlug
           ? getUnitLessonBySlug(defaultPack.payload.unitSlug)?.titleTr ?? null
           : null;
-    const distractors = await resolveCrossUnitDistractors({
-      schoolId: params.schoolId,
-      targetWords: defaultPack.payload.words,
-      excludeUnitSlug: defaultPack.payload.unitSlug,
-      targetCategory,
-    });
+    const distractors =
+      Array.isArray(defaultPack.payload.distractors) &&
+      defaultPack.payload.distractors.length > 0
+        ? defaultPack.payload.distractors
+        : await resolveCrossUnitDistractors({
+            schoolId: params.schoolId,
+            targetWords: defaultPack.payload.words,
+            excludeUnitSlug: defaultPack.payload.unitSlug,
+            targetCategory,
+          });
     return {
       words: defaultPack.payload.words,
       distractors,

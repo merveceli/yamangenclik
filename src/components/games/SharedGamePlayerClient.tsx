@@ -2,16 +2,23 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useState } from "react";
-import { ArrowLeft, Gamepad2, Share2 } from "lucide-react";
-import type { Difficulty, Word } from "@/games/types";
+import { useCallback, useState } from "react";
+import { ArrowLeft, CheckCircle2, Gamepad2, Share2 } from "lucide-react";
+import type { Difficulty, GameResult, Word } from "@/games/types";
 import {
+  DEFAULT_GAME_OPTIONS,
   buildWhatsAppShareUrl,
   type ArcadeGamePack,
 } from "@/lib/games/arcade-pack-shared";
 import { getArcadeGameShareMeta } from "@/lib/games/share-meta";
 import { ArcadeGameWordsProvider } from "@/components/games/ArcadeGameContext";
 import GrammarFillGame from "@/components/games/GrammarFillGame";
+import {
+  StudioLeaderboard,
+  StudioMatchingGame,
+  StudioQuizMarathonGame,
+  type StudioGameOutcome,
+} from "@/components/games/StudioGamePlayers";
 
 const BalonPatlatGame = dynamic(
   () => import("@/games/balon-patlat/BalonPatlatGame"),
@@ -35,18 +42,22 @@ const HafizaKartlariGame = dynamic(
 );
 
 type VocabSlug =
-  | "balon-patlat"
   | "kostebek-yakala"
+  | "balon-patlat"
+  | "hafiza-kartlari"
+  | "matching"
+  | "quiz_marathon"
   | "labirent-avcisi"
-  | "ucak-yolculugu"
-  | "hafiza-kartlari";
+  | "ucak-yolculugu";
 
 const VOCAB_MODES: Array<{ slug: VocabSlug; label: string }> = [
-  { slug: "balon-patlat", label: "Balon Patlat" },
   { slug: "kostebek-yakala", label: "Köstebek" },
+  { slug: "balon-patlat", label: "Balon Patlat" },
+  { slug: "hafiza-kartlari", label: "Hafıza" },
+  { slug: "matching", label: "Eşleştirme" },
+  { slug: "quiz_marathon", label: "Quiz" },
   { slug: "labirent-avcisi", label: "Labirent" },
   { slug: "ucak-yolculugu", label: "Uçak" },
-  { slug: "hafiza-kartlari", label: "Hafıza" },
 ];
 
 export default function SharedGamePlayerClient({
@@ -72,6 +83,14 @@ export default function SharedGamePlayerClient({
   const [difficulty, setDifficulty] = useState<Difficulty>(
     pack.payload.difficulty
   );
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [leaderboardKey, setLeaderboardKey] = useState(0);
+
+  const effectiveOptions = pack.payload.options ?? DEFAULT_GAME_OPTIONS;
+  const effectiveDistractors =
+    Array.isArray(pack.payload.distractors) && pack.payload.distractors.length > 0
+      ? pack.payload.distractors
+      : distractors;
 
   const shareMeta = getArcadeGameShareMeta(pack);
   const whatsappUrl = buildWhatsAppShareUrl(
@@ -79,6 +98,57 @@ export default function SharedGamePlayerClient({
     shareUrl,
     isGrammar,
     shareMeta
+  );
+
+  const submitOutcome = useCallback(
+    async (outcome: StudioGameOutcome, slug: string) => {
+      try {
+        const res = await fetch("/api/student/games/assignment-submit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            activityId: pack.id,
+            gameSlug: slug,
+            score: outcome.score,
+            correctCount: outcome.correctCount,
+            wrongCount: outcome.wrongCount,
+            durationSec: outcome.durationSec,
+          }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          skipped?: boolean;
+          attemptCount?: number;
+          xpEarned?: number;
+        };
+        if (res.ok && data.ok) {
+          setSavedNotice(
+            `Sonucun kaydedildi (${data.attemptCount}. deneme${
+              data.xpEarned ? ` · +${data.xpEarned} XP` : ""
+            })!`
+          );
+          setLeaderboardKey((k) => k + 1);
+        }
+      } catch {
+        // Guest or offline play: ignore silently
+      }
+    },
+    [pack.id]
+  );
+
+  const handleArcadeResult = useCallback(
+    (result: GameResult) => {
+      void submitOutcome(
+        {
+          correctCount: result.correct,
+          wrongCount: result.wrong,
+          score: result.score,
+          durationSec: Math.round(result.durationMs / 1000),
+        },
+        activeSlug
+      );
+    },
+    [activeSlug, submitOutcome]
   );
 
   return (
@@ -99,7 +169,7 @@ export default function SharedGamePlayerClient({
                 Yaman Gençlik
               </div>
               <div className="text-[11px] font-bold text-[#C5EF54]">
-                English Studio · Paylaşılan Oyun
+                Oyun &amp; Ödev Stüdyosu
               </div>
             </div>
           </Link>
@@ -126,6 +196,13 @@ export default function SharedGamePlayerClient({
       </header>
 
       <main className="max-w-5xl mx-auto px-4 pt-6 space-y-4">
+        {savedNotice && (
+          <div className="rounded-2xl bg-[#ECFDF3] border-2 border-[#0F7A3E] px-4 py-3 text-sm font-extrabold text-[#0F7A3E] flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            {savedNotice}
+          </div>
+        )}
+
         {isGrammar ? (
           <GrammarFillGame
             title={pack.title}
@@ -134,15 +211,27 @@ export default function SharedGamePlayerClient({
             shareUrl={shareUrl}
             backHref="/oyunlar"
             backLabel="Tüm Oyunlar"
+            onComplete={(outcome) =>
+              void submitOutcome(outcome, "bosluk-doldurma")
+            }
           />
         ) : (
-          <ArcadeGameWordsProvider words={pack.payload.words}>
+          <ArcadeGameWordsProvider
+            words={pack.payload.words}
+            onResult={handleArcadeResult}
+          >
             <div className="space-y-3">
               <div className="rounded-2xl bg-white border-2 border-[#DDD7C8] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div className="space-y-0.5">
                   <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#FF7139]">
                     <Gamepad2 className="w-3.5 h-3.5" />
-                    Öğretmenin Paylaştığı Oyun · {pack.payload.words.length} kelime
+                    Öğretmen Oyunu · {pack.payload.words.length} kelime
+                    {effectiveOptions.timeLimitSec
+                      ? ` · ${effectiveOptions.timeLimitSec}sn`
+                      : ""}
+                    {effectiveOptions.lives
+                      ? ` · ${effectiveOptions.lives} can`
+                      : ""}
                   </div>
                   <h1 className="text-lg font-black text-[#202020]">
                     {pack.title}
@@ -178,7 +267,7 @@ export default function SharedGamePlayerClient({
                 </div>
               </div>
 
-              {/* Game Mode Switcher */}
+              {/* Game Mode Switcher (Tek İçerik -> Çoklu Oyun) */}
               <div className="flex flex-wrap gap-2">
                 {VOCAB_MODES.map((m) => (
                   <button
@@ -196,11 +285,32 @@ export default function SharedGamePlayerClient({
                 ))}
               </div>
 
+              {activeSlug === "matching" && (
+                <StudioMatchingGame
+                  key={`shared-matching-${difficulty}`}
+                  words={pack.payload.words}
+                  options={effectiveOptions}
+                  onComplete={(outcome) =>
+                    void submitOutcome(outcome, "matching")
+                  }
+                />
+              )}
+              {activeSlug === "quiz_marathon" && (
+                <StudioQuizMarathonGame
+                  key={`shared-quiz-${difficulty}`}
+                  words={pack.payload.words}
+                  distractors={effectiveDistractors}
+                  options={effectiveOptions}
+                  onComplete={(outcome) =>
+                    void submitOutcome(outcome, "quiz_marathon")
+                  }
+                />
+              )}
               {activeSlug === "balon-patlat" && (
                 <BalonPatlatGame
                   key={`shared-balon-${difficulty}`}
                   words={pack.payload.words}
-                  distractors={distractors}
+                  distractors={effectiveDistractors}
                   difficulty={difficulty}
                   onBack={() => window.history.back()}
                   onOtherGame={() => setActiveSlug("hafiza-kartlari")}
@@ -210,7 +320,7 @@ export default function SharedGamePlayerClient({
                 <KostebekYakalaGame
                   key={`shared-kostebek-${difficulty}`}
                   words={pack.payload.words}
-                  distractors={distractors}
+                  distractors={effectiveDistractors}
                   difficulty={difficulty}
                   onBack={() => window.history.back()}
                   onOtherGame={() => setActiveSlug("balon-patlat")}
@@ -220,7 +330,7 @@ export default function SharedGamePlayerClient({
                 <LabirentAvcisiGame
                   key={`shared-labirent-${difficulty}`}
                   words={pack.payload.words}
-                  distractors={distractors}
+                  distractors={effectiveDistractors}
                   difficulty={difficulty}
                   onBack={() => window.history.back()}
                   onOtherGame={() => setActiveSlug("ucak-yolculugu")}
@@ -230,7 +340,7 @@ export default function SharedGamePlayerClient({
                 <UcakYolculuguGame
                   key={`shared-ucak-${difficulty}`}
                   words={pack.payload.words}
-                  distractors={distractors}
+                  distractors={effectiveDistractors}
                   difficulty={difficulty}
                   onBack={() => window.history.back()}
                   onOtherGame={() => setActiveSlug("balon-patlat")}
@@ -242,11 +352,18 @@ export default function SharedGamePlayerClient({
                   words={pack.payload.words}
                   difficulty={difficulty}
                   onBack={() => window.history.back()}
-                  onOtherGame={() => setActiveSlug("balon-patlat")}
+                  onOtherGame={() => setActiveSlug("matching")}
                 />
               )}
             </div>
           </ArcadeGameWordsProvider>
+        )}
+
+        {effectiveOptions.showLeaderboard && (
+          <StudioLeaderboard
+            activityId={pack.id}
+            refreshKey={leaderboardKey}
+          />
         )}
       </main>
     </div>
