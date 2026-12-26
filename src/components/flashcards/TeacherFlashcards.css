@@ -618,3 +618,122 @@
     flex-wrap: wrap;
   }
 }
+
+.tfc-unit-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tfc-unit-chip {
+  appearance: none;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-crisp);
+  background: #ffffff;
+  color: var(--yg-ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.tfc-unit-chip:hover {
+  border-color: var(--yg-ink);
+  background: #f5f1e8;
+}
+
+.tfc-unit-chip.is-active {
+  background: var(--yg-ink);
+  border-color: var(--yg-ink);
+  color: #c5ef54;
+}
+
+.tfc-pool-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px dashed var(--border-crisp);
+}
+
+.tfc-ai-file-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.tfc-ai-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f3eee2;
+  border: 1px solid #ddd7c8;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--yg-ink);
+}
+
+.tfc-ai-file-chip button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+  color: #7c2d12;
+}
+
+.tfc-ai-preview-wrap {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #e7e1d4;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tfc-ai-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.tfc-ai-preview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.tfc-ai-preview-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid #e5dfcf;
+  background: #ffffff;
+}
+
+.tfc-ai-preview-row.is-selected {
+  border-color: var(--yg-orange);
+  background: #fff8f4;
+}
+
+@media (max-width: 640px) {
+  .tfc-ai-preview-row {
+    grid-template-columns: 24px 1fr;
+  }
+}

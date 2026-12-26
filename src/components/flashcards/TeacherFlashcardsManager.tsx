@@ -1,22 +1,28 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Archive,
   ArrowLeft,
   BarChart3,
+  Camera,
+  Check,
   Copy,
   Edit3,
   Layers,
   Loader2,
   Plus,
+  RefreshCw,
   Search,
   Send,
   Sparkles,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
+import { UNIT_LESSONS } from "@/data/unitLessons";
 import type {
   TeacherDeckCardInput,
   TeacherDeckSummary,
@@ -39,6 +45,16 @@ interface PoolWordOption {
 interface UnitOption {
   id: string;
   title: string;
+  orderIndex?: number;
+}
+
+interface ExtractedFlashcardPreview {
+  english: string;
+  turkish: string;
+  phonetic?: string;
+  example_sentence?: string;
+  example_sentence_tr?: string;
+  selected: boolean;
 }
 
 interface ClassOption {
@@ -119,7 +135,12 @@ export default function TeacherFlashcardsManager({
   classes: ClassOption[];
   students: StudentOption[];
 }) {
+  const router = useRouter();
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
   const [tab, setTab] = useState<"decks" | "editor" | "performance">("decks");
+  const [fetchedUnits, setFetchedUnits] = useState<UnitOption[] | null>(null);
+  const unitList = fetchedUnits && fetchedUnits.length >= units.length ? fetchedUnits : units;
   const [decks, setDecks] = useState<TeacherDeckSummary[]>([]);
   const [loadingDecks, setLoadingDecks] = useState(true);
   const [showArchived, setShowArchived] = useState(false);
@@ -138,6 +159,14 @@ export default function TeacherFlashcardsManager({
   const [savingDeck, setSavingDeck] = useState(false);
   const [findingImageIdx, setFindingImageIdx] = useState<number | null>(null);
   const [findingAllImages, setFindingAllImages] = useState(false);
+  const [syncingUnits, setSyncingUnits] = useState(false);
+
+  // AI Photo Scan state
+  const [aiPanelOpen, setAiPanelOpen] = useState(false);
+  const [aiFiles, setAiFiles] = useState<File[]>([]);
+  const [aiNote, setAiNote] = useState("");
+  const [aiScanning, setAiScanning] = useState(false);
+  const [aiPreviews, setAiPreviews] = useState<ExtractedFlashcardPreview[]>([]);
 
   // Assignment modal state
   const [assignDeck, setAssignDeck] = useState<TeacherDeckSummary | null>(null);
@@ -210,10 +239,72 @@ export default function TeacherFlashcardsManager({
     }
   }, []);
 
+  // Refresh units directly from DB when entering the editor tab
+  useEffect(() => {
+    if (tab !== "editor") return;
+    let active = true;
+    fetch("/api/teacher/units", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          json: {
+            units?: Array<{ id: string; title: string; order_index?: number }>;
+          } | null
+        ) => {
+          if (active && json?.units && json.units.length > 0) {
+            setFetchedUnits(
+              json.units.map((u) => ({
+                id: u.id,
+                title: u.title,
+                orderIndex: u.order_index ?? 0,
+              }))
+            );
+          }
+        }
+      )
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [tab]);
+
+  // Word counts per unit (including uncategorized / general pool)
+  const unitWordCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    let general = 0;
+    for (const w of poolWords) {
+      if (w.unitId) {
+        map.set(w.unitId, (map.get(w.unitId) ?? 0) + 1);
+      } else {
+        general += 1;
+      }
+    }
+    return { byUnit: map, general };
+  }, [poolWords]);
+
+  // Matching curriculum lesson for the currently filtered unit (used if DB unit has 0 words)
+  const matchedCurriculumLesson = useMemo(() => {
+    if (!poolUnitFilter || poolUnitFilter === "__general__") return null;
+    const selectedUnit = unitList.find((u) => u.id === poolUnitFilter);
+    if (!selectedUnit) return null;
+    return (
+      UNIT_LESSONS.find(
+        (lesson) =>
+          (selectedUnit.orderIndex && selectedUnit.orderIndex === lesson.number) ||
+          selectedUnit.title.toLowerCase().includes(lesson.titleEn.toLowerCase()) ||
+          selectedUnit.title.toLowerCase().includes(lesson.titleTr.toLowerCase())
+      ) ?? null
+    );
+  }, [poolUnitFilter, unitList]);
+
   const filteredPoolWords = useMemo(() => {
     const q = poolSearch.trim().toLocaleLowerCase("tr-TR");
     return poolWords.filter((w) => {
-      if (poolUnitFilter && w.unitId !== poolUnitFilter) return false;
+      if (poolUnitFilter === "__general__") {
+        if (w.unitId) return false;
+      } else if (poolUnitFilter) {
+        if (w.unitId !== poolUnitFilter) return false;
+      }
       if (!q) return true;
       return (
         w.english.toLocaleLowerCase("en-US").includes(q) ||
@@ -237,6 +328,238 @@ export default function TeacherFlashcardsManager({
     setAddNewWordsToPool(false);
     setPoolSearch("");
     setPoolUnitFilter("");
+    setAiPanelOpen(false);
+    setAiFiles([]);
+    setAiNote("");
+    setAiPreviews([]);
+  }
+
+  function handleSelectDeckUnit(nextUnitId: string) {
+    setUnitId(nextUnitId);
+    // Automatically filter the word list to the selected unit
+    setPoolUnitFilter(nextUnitId);
+    if (nextUnitId && !title.trim()) {
+      const found = unitList.find((u) => u.id === nextUnitId);
+      if (found) {
+        setTitle(`${found.title} Kelimeleri`);
+      }
+    }
+  }
+
+  async function handleSyncCurriculumWords() {
+    setSyncingUnits(true);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/teacher/units/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seedWords: true }),
+      });
+      const json = (await res.json()) as {
+        error?: string;
+        addedWordsCount?: number;
+        units?: Array<{ id: string; title: string; order_index?: number }>;
+      };
+      if (!res.ok) throw new Error(json.error || "Üniteler eşitlenemedi.");
+      if (Array.isArray(json.units)) {
+        setFetchedUnits(
+          json.units.map((u) => ({
+            id: u.id,
+            title: u.title,
+            orderIndex: u.order_index ?? 0,
+          }))
+        );
+      }
+      setMessage({
+        type: "ok",
+        text:
+          (json.addedWordsCount ?? 0) > 0
+            ? `${json.addedWordsCount} müfredat kelimesi veritabanına aktarıldı.`
+            : "Tüm 5 ünite ve müfredat kelimeleri zaten veritabanında güncel.",
+      });
+      router.refresh();
+    } catch (err) {
+      setMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : "Üniteler eşitlenemedi.",
+      });
+    } finally {
+      setSyncingUnits(false);
+    }
+  }
+
+  function handleAddCurriculumLessonWords() {
+    if (!matchedCurriculumLesson) return;
+    const existingEnglish = new Set(
+      cards.map((c) => c.english.trim().toLowerCase())
+    );
+    const additions: TeacherDeckCardInput[] = [];
+    for (const item of matchedCurriculumLesson.vocabulary) {
+      if (existingEnglish.has(item.en.trim().toLowerCase())) continue;
+      additions.push({
+        wordId: null,
+        english: item.en,
+        turkish: item.tr,
+        phonetic: item.phonetic ?? "",
+        exampleSentence: item.example ?? "",
+        exampleSentenceTr: item.exampleTr ?? "",
+        imageUrl: "",
+      });
+    }
+    if (additions.length === 0) {
+      setMessage({
+        type: "ok",
+        text: "Bu ünitenin tüm kelimeleri zaten destede ekli.",
+      });
+      return;
+    }
+    setCards((prev) => [...prev, ...additions]);
+    setAddNewWordsToPool(true);
+    setMessage({
+      type: "ok",
+      text: `${matchedCurriculumLesson.number}. Ünite'den ${additions.length} kelime desteye eklendi.`,
+    });
+  }
+
+  // AI Photo Scan Handlers
+  function handleAiFileSelection(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    const incoming = Array.from(fileList);
+    setAiFiles((prev) => {
+      const merged = [...prev, ...incoming].slice(0, 5);
+      if (prev.length + incoming.length > 5) {
+        setMessage({
+          type: "error",
+          text: "Tek seferde en fazla 5 fotoğraf/PDF yükleyebilirsiniz.",
+        });
+      }
+      return merged;
+    });
+    if (photoInputRef.current) photoInputRef.current.value = "";
+  }
+
+  async function handleScanPhotos() {
+    if (aiFiles.length === 0) {
+      setMessage({
+        type: "error",
+        text: "Lütfen en az bir fotoğraf veya PDF seçin.",
+      });
+      return;
+    }
+    setAiScanning(true);
+    setMessage(null);
+    try {
+      const fd = new FormData();
+      for (const file of aiFiles) {
+        fd.append("files", file);
+      }
+      if (aiNote.trim()) {
+        fd.append("note", aiNote.trim());
+      }
+      const res = await fetch("/api/teacher/words/extract", {
+        method: "POST",
+        body: fd,
+      });
+      const json = (await res.json()) as {
+        words?: Array<{
+          english: string;
+          turkish: string;
+          phonetic?: string;
+          example_sentence?: string;
+          example_sentence_tr?: string;
+        }>;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(json.error || "Fotoğraf taranamadı.");
+      }
+      const extracted = Array.isArray(json.words) ? json.words : [];
+      if (extracted.length === 0) {
+        setMessage({
+          type: "error",
+          text: "Fotoğrafta kelime bulunamadı. Daha net bir görsel deneyin.",
+        });
+        return;
+      }
+      setAiPreviews(
+        extracted.map((w) => ({
+          english: w.english,
+          turkish: w.turkish,
+          phonetic: w.phonetic,
+          example_sentence: w.example_sentence,
+          example_sentence_tr: w.example_sentence_tr,
+          selected: true,
+        }))
+      );
+      setMessage({
+        type: "ok",
+        text: `${extracted.length} kelime fotoğraftan çıkarıldı! Kontrol edip desteye ekleyebilirsiniz.`,
+      });
+    } catch (err) {
+      setMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : "Fotoğraf taranırken hata oluştu.",
+      });
+    } finally {
+      setAiScanning(false);
+    }
+  }
+
+  function handleAddScannedCardsToDeck() {
+    const picked = aiPreviews.filter(
+      (item) => item.selected && item.english.trim() && item.turkish.trim()
+    );
+    if (picked.length === 0) {
+      setMessage({
+        type: "error",
+        text: "Eklemek için en az bir geçerli kelime seçin.",
+      });
+      return;
+    }
+
+    const existing = new Set(cards.map((c) => c.english.trim().toLowerCase()));
+    const newCards: TeacherDeckCardInput[] = [];
+    for (const item of picked) {
+      const key = item.english.trim().toLowerCase();
+      if (existing.has(key)) continue;
+      existing.add(key);
+      newCards.push({
+        wordId: null,
+        english: item.english.trim(),
+        turkish: item.turkish.trim(),
+        phonetic: item.phonetic ?? "",
+        exampleSentence: item.example_sentence ?? "",
+        exampleSentenceTr: item.example_sentence_tr ?? "",
+        imageUrl: "",
+      });
+    }
+
+    if (newCards.length === 0) {
+      setMessage({
+        type: "ok",
+        text: "Seçili kelimelerin tamamı zaten destede bulunuyor.",
+      });
+      return;
+    }
+
+    setCards((prev) => [...prev, ...newCards]);
+    if (!title.trim()) {
+      const unitTitle = unitList.find((u) => u.id === unitId)?.title;
+      setTitle(
+        unitTitle
+          ? `${unitTitle} — Fotoğraf Kartları`
+          : `Fotoğraftan Oluşturulan Deste (${new Date().toLocaleDateString("tr-TR")})`
+      );
+    }
+    setAddNewWordsToPool(true);
+    setAiPreviews([]);
+    setAiFiles([]);
+    setAiNote("");
+    setAiPanelOpen(false);
+    setMessage({
+      type: "ok",
+      text: `${newCards.length} yeni flash kart desteye eklendi! "Desteyi Kaydet" diyerek kaydedebilirsiniz.`,
+    });
   }
 
   async function openEditDeck(deckId: string) {
@@ -615,17 +938,33 @@ export default function TeacherFlashcardsManager({
               sınıflara ata ve performansı takip et.
             </p>
           </div>
-          <button
-            type="button"
-            className="tfc-btn tfc-btn--primary"
-            onClick={() => {
-              resetEditor();
-              setTab("editor");
-            }}
-          >
-            <Plus size={15} />
-            Yeni Deste Oluştur
-          </button>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="tfc-btn tfc-btn--ink"
+              onClick={() => {
+                if (tab !== "editor") {
+                  resetEditor();
+                  setTab("editor");
+                }
+                setAiPanelOpen(true);
+              }}
+            >
+              <Camera size={15} />
+              Fotoğraftan Otomatik Oluştur
+            </button>
+            <button
+              type="button"
+              className="tfc-btn tfc-btn--primary"
+              onClick={() => {
+                resetEditor();
+                setTab("editor");
+              }}
+            >
+              <Plus size={15} />
+              Yeni Deste Oluştur
+            </button>
+          </div>
         </div>
       </header>
 
@@ -856,6 +1195,198 @@ export default function TeacherFlashcardsManager({
         {/* TAB 2: CREATE / EDIT DECK */}
         {tab === "editor" && (
           <div className="tfc-card">
+            {/* AI Photo Scan Box (Directly connected to /api/teacher/words/extract) */}
+            <div className="tfc-ai-box" style={{ marginBottom: 0 }}>
+              <div className="tfc-ai-header">
+                <div className="tfc-ai-title">
+                  <Camera size={18} className="tfc-ai-icon" />
+                  <strong>Fotoğraftan Otomatik Flash Kart Oluştur (AI)</strong>
+                </div>
+                <button
+                  type="button"
+                  className={`tfc-btn ${aiPanelOpen ? "" : "tfc-btn--primary"}`}
+                  onClick={() => setAiPanelOpen((prev) => !prev)}
+                >
+                  {aiPanelOpen ? (
+                    <>
+                      <X size={14} />
+                      Kapat
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={14} />
+                      Fotoğraftan Otomatik Oluştur
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {aiPanelOpen && (
+                <div
+                  className="tfc-ai-content"
+                  onPaste={(e) => {
+                    const pastedFiles: File[] = [];
+                    for (const item of Array.from(e.clipboardData.items)) {
+                      if (item.kind === "file") {
+                        const f = item.getAsFile();
+                        if (f) pastedFiles.push(f);
+                      }
+                    }
+                    if (pastedFiles.length > 0) {
+                      e.preventDefault();
+                      setAiFiles((prev) => [...prev, ...pastedFiles].slice(0, 5));
+                    }
+                  }}
+                >
+                  <p className="tfc-ai-hint">
+                    Ders kitabı, defter veya tahta fotoğrafı (JPG/PNG/WEBP) ya da PDF yükleyin
+                    (en fazla 5 dosya · Ctrl+V ile ekran görüntüsü yapıştırabilirsiniz). Yapay zeka
+                    kelimeleri çıkarıp doğrudan flash kart olarak desteye ekler.
+                  </p>
+
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
+                    <label className="tfc-file-upload">
+                      <input
+                        ref={photoInputRef}
+                        type="file"
+                        accept="image/*,application/pdf,.txt,.csv"
+                        multiple
+                        onChange={(e) => handleAiFileSelection(e.target.files)}
+                      />
+                      <span className="tfc-btn tfc-btn--ink">
+                        <Upload size={14} />
+                        Fotoğraf / PDF Seç
+                      </span>
+                    </label>
+
+                    <input
+                      className="tfc-input"
+                      style={{ flex: "1 1 220px", minWidth: "200px" }}
+                      placeholder="İsteğe bağlı not (ör: Sadece koyu yazılı kelimeleri al)"
+                      value={aiNote}
+                      onChange={(e) => setAiNote(e.target.value)}
+                    />
+
+                    <button
+                      type="button"
+                      className="tfc-btn tfc-btn--primary"
+                      disabled={aiScanning || aiFiles.length === 0}
+                      onClick={handleScanPhotos}
+                    >
+                      {aiScanning ? (
+                        <Loader2 size={14} className="tfc-spin" />
+                      ) : (
+                        <Sparkles size={14} />
+                      )}
+                      {aiScanning ? "Fotoğraf Taranıyor..." : "Kelimeleri Çıkar"}
+                    </button>
+                  </div>
+
+                  {aiFiles.length > 0 && (
+                    <div className="tfc-ai-file-chips">
+                      {aiFiles.map((f, idx) => (
+                        <span key={`${f.name}-${idx}`} className="tfc-ai-file-chip">
+                          {f.name}
+                          <button
+                            type="button"
+                            aria-label={`${f.name} kaldır`}
+                            onClick={() =>
+                              setAiFiles((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                          >
+                            <X size={12} />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {aiPreviews.length > 0 && (
+                    <div className="tfc-ai-preview-wrap">
+                      <div className="tfc-ai-preview-head">
+                        <strong>
+                          Çıkarılan Kelimeler ({aiPreviews.filter((p) => p.selected).length} /{" "}
+                          {aiPreviews.length} seçili)
+                        </strong>
+                        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                          <button
+                            type="button"
+                            className="tfc-btn"
+                            onClick={() => {
+                              const allSelected = aiPreviews.every((p) => p.selected);
+                              setAiPreviews((prev) =>
+                                prev.map((p) => ({ ...p, selected: !allSelected }))
+                              );
+                            }}
+                          >
+                            <Check size={13} />
+                            {aiPreviews.every((p) => p.selected)
+                              ? "Seçimi Temizle"
+                              : "Tümünü Seç"}
+                          </button>
+                          <button
+                            type="button"
+                            className="tfc-btn tfc-btn--primary"
+                            onClick={handleAddScannedCardsToDeck}
+                          >
+                            <Plus size={14} />
+                            Seçili Kelimeleri Flashcard Yap
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="tfc-ai-preview-list">
+                        {aiPreviews.map((item, idx) => (
+                          <div
+                            key={`${item.english}-${idx}`}
+                            className={`tfc-ai-preview-row ${item.selected ? "is-selected" : ""}`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={item.selected}
+                              onChange={(e) =>
+                                setAiPreviews((prev) =>
+                                  prev.map((row, i) =>
+                                    i === idx ? { ...row, selected: e.target.checked } : row
+                                  )
+                                )
+                              }
+                            />
+                            <input
+                              className="tfc-input"
+                              style={{ padding: "6px 9px", fontSize: "13px" }}
+                              value={item.english}
+                              placeholder="İngilizce"
+                              onChange={(e) =>
+                                setAiPreviews((prev) =>
+                                  prev.map((row, i) =>
+                                    i === idx ? { ...row, english: e.target.value } : row
+                                  )
+                                )
+                              }
+                            />
+                            <input
+                              className="tfc-input"
+                              style={{ padding: "6px 9px", fontSize: "13px" }}
+                              value={item.turkish}
+                              placeholder="Türkçe"
+                              onChange={(e) =>
+                                setAiPreviews((prev) =>
+                                  prev.map((row, i) =>
+                                    i === idx ? { ...row, turkish: e.target.value } : row
+                                  )
+                                )
+                              }
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className="tfc-form-grid">
               <div className="tfc-field">
                 <label className="tfc-label">Deste Adı *</label>
@@ -868,16 +1399,16 @@ export default function TeacherFlashcardsManager({
               </div>
 
               <div className="tfc-field">
-                <label className="tfc-label">İlgili Ünite / Konu</label>
+                <label className="tfc-label">İlgili Ünite / Ders (Aktif {unitList.length} Ünite)</label>
                 <select
                   className="tfc-select"
                   value={unitId}
-                  onChange={(e) => setUnitId(e.target.value)}
+                  onChange={(e) => handleSelectDeckUnit(e.target.value)}
                 >
                   <option value="">Ünite seçin (opsiyonel)</option>
-                  {units.map((u) => (
+                  {unitList.map((u) => (
                     <option key={u.id} value={u.id}>
-                      {u.title}
+                      {u.title} ({unitWordCounts.byUnit.get(u.id) ?? 0} kelime)
                     </option>
                   ))}
                 </select>
@@ -904,7 +1435,7 @@ export default function TeacherFlashcardsManager({
               </div>
             </div>
 
-            {/* Pool word selector */}
+            {/* Pool & Active Unit word selector */}
             <div className="tfc-pool-box">
               <div
                 style={{
@@ -916,22 +1447,36 @@ export default function TeacherFlashcardsManager({
                 }}
               >
                 <strong style={{ fontSize: "13px" }}>
-                  Ortak Kelime Havuzundan Seç ({poolWords.length} kelime)
+                  Ünite / Ortak Kelime Havuzundan Seç ({filteredPoolWords.length} / {poolWords.length} kelime)
                 </strong>
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
                   <select
                     className="tfc-select"
                     style={{ width: "auto", padding: "6px 10px", fontSize: "12px" }}
                     value={poolUnitFilter}
                     onChange={(e) => setPoolUnitFilter(e.target.value)}
                   >
-                    <option value="">Tüm Üniteler</option>
-                    {units.map((u) => (
+                    <option value="">Tüm Üniteler &amp; Ortak Havuz ({poolWords.length})</option>
+                    {unitList.map((u) => (
                       <option key={u.id} value={u.id}>
-                        {u.title}
+                        {u.title} ({unitWordCounts.byUnit.get(u.id) ?? 0})
                       </option>
                     ))}
+                    <option value="__general__">
+                      Sadece Ortak Havuz ({unitWordCounts.general})
+                    </option>
                   </select>
+                  <button
+                    type="button"
+                    className="tfc-btn"
+                    style={{ minHeight: "34px", padding: "4px 10px" }}
+                    disabled={syncingUnits}
+                    onClick={handleSyncCurriculumWords}
+                    title="5 aktif ünite ve müfredat kelimelerini veritabanına eşitle"
+                  >
+                    <RefreshCw size={13} className={syncingUnits ? "tfc-spin" : ""} />
+                    {syncingUnits ? "Eşitleniyor..." : "Üniteleri Yenile"}
+                  </button>
                   <div style={{ position: "relative" }}>
                     <Search
                       size={14}
@@ -958,10 +1503,74 @@ export default function TeacherFlashcardsManager({
                 </div>
               </div>
 
+              {/* Clickable Unit Filter Chips */}
+              <div className="tfc-unit-chips" role="tablist" aria-label="Aktif ünite seçimi">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={poolUnitFilter === ""}
+                  className={`tfc-unit-chip ${poolUnitFilter === "" ? "is-active" : ""}`}
+                  onClick={() => setPoolUnitFilter("")}
+                >
+                  Tümü ({poolWords.length})
+                </button>
+                {unitList.map((u) => {
+                  const count = unitWordCounts.byUnit.get(u.id) ?? 0;
+                  const active = poolUnitFilter === u.id;
+                  return (
+                    <button
+                      key={u.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      className={`tfc-unit-chip ${active ? "is-active" : ""}`}
+                      onClick={() => {
+                        setPoolUnitFilter(u.id);
+                        if (!unitId) setUnitId(u.id);
+                      }}
+                    >
+                      {u.title} ({count})
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={poolUnitFilter === "__general__"}
+                  className={`tfc-unit-chip ${poolUnitFilter === "__general__" ? "is-active" : ""}`}
+                  onClick={() => setPoolUnitFilter("__general__")}
+                >
+                  Ortak Havuz ({unitWordCounts.general})
+                </button>
+              </div>
+
               {filteredPoolWords.length === 0 ? (
-                <p style={{ fontSize: "12px", color: "#686159", margin: 0 }}>
-                  Eşleşen kelime bulunamadı.
-                </p>
+                <div className="tfc-pool-empty">
+                  <p style={{ fontSize: "12.5px", color: "#686159", margin: 0 }}>
+                    Bu ünitede eşleşen onaylı kelime bulunamadı.
+                  </p>
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    {matchedCurriculumLesson && (
+                      <button
+                        type="button"
+                        className="tfc-btn tfc-btn--primary"
+                        onClick={handleAddCurriculumLessonWords}
+                      >
+                        <Plus size={14} />
+                        {matchedCurriculumLesson.number}. Ünite Müfredat Kelimelerini Ekle ({matchedCurriculumLesson.vocabulary.length})
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="tfc-btn tfc-btn--ink"
+                      disabled={syncingUnits}
+                      onClick={handleSyncCurriculumWords}
+                    >
+                      <RefreshCw size={13} className={syncingUnits ? "tfc-spin" : ""} />
+                      5 Ünite Kelimelerini Havuza Aktar
+                    </button>
+                  </div>
+                </div>
               ) : (
                 <div className="tfc-pool-list">
                   {filteredPoolWords.map((w) => {

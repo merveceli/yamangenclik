@@ -30,9 +30,11 @@ import {
 } from "lucide-react";
 import PreferencesHydrator from "@/components/PreferencesHydrator";
 import PoolNotificationBanner from "@/components/PoolNotificationBanner";
+import LiveCompetitionBanner from "@/components/LiveCompetitionBanner";
 import PWAInstallButton from "@/components/PWAInstallButton";
 import StudentAvatarModal from "@/components/StudentAvatarModal";
 import { resolveAvatarSrc } from "@/lib/avatars";
+import type { ActiveLiveCompetition } from "@/lib/live-competition";
 import type {
   NotificationCategory,
   PoolNotificationSummary,
@@ -121,6 +123,7 @@ const MOBILE_MORE_ITEMS = [
 
 export default function StudentShell({
   studentId,
+  schoolId = "",
   schoolNumber,
   firstName,
   lastName,
@@ -131,9 +134,11 @@ export default function StudentShell({
   initialAvatarUrl = null,
   initialPoolNotification = null,
   initialNotificationFeed = null,
+  initialActiveLiveSession = null,
   children,
 }: {
   studentId: string;
+  schoolId?: string;
   schoolNumber: string;
   firstName: string;
   lastName: string;
@@ -144,6 +149,7 @@ export default function StudentShell({
   initialAvatarUrl?: string | null;
   initialPoolNotification?: PoolNotificationSummary | null;
   initialNotificationFeed?: StudentNotificationFeed | null;
+  initialActiveLiveSession?: ActiveLiveCompetition | null;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -731,6 +737,13 @@ export default function StudentShell({
             {totalPoints.toLocaleString("tr-TR")} XP
           </span>
         </div>
+
+        {schoolId && (
+          <LiveCompetitionBanner
+            schoolId={schoolId}
+            initialActiveSession={initialActiveLiveSession}
+          />
+        )}
 
         <PoolNotificationBanner
           initialNotification={initialPoolNotification}

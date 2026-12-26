@@ -435,6 +435,104 @@
   margin-bottom: 16px;
 }
 
+.tsp-filter-btn--weekend {
+  border-color: rgba(255, 113, 57, 0.45);
+  background-color: #fff4ee;
+  color: #9a3412;
+}
+
+.tsp-filter-btn--weekend.tsp-filter-btn--active {
+  background-color: #ff7139;
+  border-color: #ff7139;
+  color: #ffffff;
+}
+
+.tsp-weekday-bar {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid #e5dfcf;
+}
+
+.tsp-day-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid #cfc8b6;
+  background-color: #fcfbf7;
+  color: #202020;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.tsp-day-btn:hover {
+  border-color: #202020;
+  background-color: #efebe0;
+}
+
+.tsp-day-btn--weekend {
+  background-color: #fff4ee;
+  border-color: rgba(255, 113, 57, 0.45);
+  color: #9a3412;
+}
+
+.tsp-day-btn--active {
+  background-color: #202020;
+  border-color: #202020;
+  color: #c5ef54;
+}
+
+.tsp-day-btn--weekend.tsp-day-btn--active {
+  background-color: #ff7139;
+  border-color: #ff7139;
+  color: #ffffff;
+}
+
+.tsp-day-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background-color: rgba(32, 32, 32, 0.08);
+  color: inherit;
+}
+
+.tsp-day-btn--active .tsp-day-count {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.tsp-row--weekend {
+  background-color: #fffaf6;
+}
+
+.tsp-weekend-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background-color: rgba(255, 113, 57, 0.14);
+  color: #c2410c;
+  border: 1px solid rgba(255, 113, 57, 0.28);
+  vertical-align: middle;
+}
+
 /* Responsive */
 @media (max-width: 900px) {
   .tsp-summary-grid {

@@ -7,6 +7,7 @@ import {
   Award,
   CheckCircle2,
   Maximize2,
+  MessageCircle,
   Minimize2,
   Minus,
   Pause,
@@ -180,6 +181,77 @@ export default function LiveCompetitionClient({
   const [lastPointsDelta, setLastPointsDelta] = useState<number | null>(null);
   const [missed, setMissed] = useState<MissedRecord[]>([]);
 
+  const [activeLiveSession, setActiveLiveSession] = useState<{
+    id: string;
+    joinCode: string;
+    title: string;
+    unitTitle: string | null;
+    teamNames: string[];
+  } | null>(null);
+  const [liveSyncStatus, setLiveSyncStatus] = useState<string | null>(null);
+
+  const selectedUnitTitle = useMemo(() => {
+    if (selectedUnitId === "all") return "Tüm Üniteler";
+    return units.find((u) => u.id === selectedUnitId)?.title ?? "Tüm Üniteler";
+  }, [selectedUnitId, units]);
+
+  const whatsappAnnouncementUrl = useMemo(() => {
+    if (!activeLiveSession) return "";
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "";
+    const joinUrl = `${origin}/canli?kod=${encodeURIComponent(
+      activeLiveSession.joinCode
+    )}`;
+    const teamsText =
+      activeLiveSession.teamNames.length > 0
+        ? activeLiveSession.teamNames.join(" vs ")
+        : teamNames.filter(Boolean).join(" vs ");
+    const unitText = activeLiveSession.unitTitle || selectedUnitTitle;
+    const text = [
+      "Canlı Sınıf Yarışması Başladı!",
+      `Konu: ${unitText}`,
+      teamsText ? `Takımlar: ${teamsText}` : "",
+      `Katılım Kodu: ${activeLiveSession.joinCode}`,
+      "",
+      `Hemen katıl: ${joinUrl}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    return `https://wa.me/?text=${encodeURIComponent(text)}`;
+  }, [activeLiveSession, teamNames, selectedUnitTitle]);
+
+  const deactivateLiveSession = useCallback(async (sessionId?: string) => {
+    try {
+      await fetch("/api/teacher/live/status", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId: sessionId || undefined,
+          isActive: false,
+        }),
+      });
+      setActiveLiveSession(null);
+      setLiveSyncStatus(null);
+    } catch {
+      // Keep UI responsive even if network drops
+    }
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    fetch("/api/teacher/live/status", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { activeSession?: typeof activeLiveSession } | null) => {
+        if (mounted && json?.activeSession) {
+          setActiveLiveSession(json.activeSession);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   const poolForSelectedUnit = useMemo(() => {
     if (selectedUnitId === "all") return words;
     const filtered = words.filter((w) => w.unitId === selectedUnitId);
@@ -324,6 +396,9 @@ export default function LiveCompetitionClient({
     if (qIndex + 1 >= questions.length) {
       setStage("finished");
       playTone("finish", soundEnabled);
+      if (activeLiveSession?.id) {
+        void deactivateLiveSession(activeLiveSession.id);
+      }
       return;
     }
     setQIndex((prev) => prev + 1);
@@ -332,7 +407,14 @@ export default function LiveCompetitionClient({
     setSelectedOption(null);
     setRevealed(false);
     setLastPointsDelta(null);
-  }, [qIndex, questions.length, secondsPerQuestion, soundEnabled]);
+  }, [
+    qIndex,
+    questions.length,
+    secondsPerQuestion,
+    soundEnabled,
+    activeLiveSession,
+    deactivateLiveSession,
+  ]);
 
   // Keyboard shortcuts for smartboard / teacher laptop (1-4 or A-D, Enter/Space next)
   useEffect(() => {
@@ -454,6 +536,30 @@ export default function LiveCompetitionClient({
     setLastPointsDelta(null);
     setMissed([]);
     setStage("playing");
+
+    // Broadcast active competition status (is_active = true) to students via Supabase
+    setLiveSyncStatus("Öğrencilere canlı bildirim gönderiliyor...");
+    fetch("/api/teacher/live/status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: `Canlı Sınıf Yarışması (${selectedUnitTitle})`,
+        unitTitle: selectedUnitTitle,
+        teamNames: cleanedNames,
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { session?: typeof activeLiveSession } | null) => {
+        if (json?.session) {
+          setActiveLiveSession(json.session);
+          setLiveSyncStatus("Öğrencilerde canlı bildirim bandı aktif!");
+        } else {
+          setLiveSyncStatus(null);
+        }
+      })
+      .catch(() => {
+        setLiveSyncStatus(null);
+      });
   }
 
   function adjustTeamScore(teamId: string, delta: number) {
@@ -523,6 +629,38 @@ export default function LiveCompetitionClient({
             )}
           </button>
         </div>
+
+        {activeLiveSession && (
+          <div className="rounded-2xl bg-[#ECFDF5] border-2 border-[#16A34A] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#15803D]">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#16A34A] animate-pulse" />
+                Aktif Canlı Yarışma Yayında · Kod: {activeLiveSession.joinCode}
+              </div>
+              <p className="text-xs font-semibold text-[#166534]">
+                Öğrenci panellerinde &ldquo;Hoca canlı sınıf yarışması başlattı! Hemen Katıl&rdquo; bandı gösteriliyor.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={whatsappAnnouncementUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#1EB958] text-white px-4 py-2 text-xs font-black transition"
+              >
+                <MessageCircle className="w-4 h-4" />
+                WhatsApp&apos;tan Duyur
+              </a>
+              <button
+                type="button"
+                onClick={() => void deactivateLiveSession(activeLiveSession.id)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#DC2626] bg-white hover:bg-[#FEF2F2] text-[#B91C1C] px-3.5 py-2 text-xs font-extrabold cursor-pointer"
+              >
+                Yarışmayı Bitir
+              </button>
+            </div>
+          </div>
+        )}
 
         {usingFallback && (
           <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs font-bold text-amber-900">
@@ -872,24 +1010,49 @@ export default function LiveCompetitionClient({
     >
       {/* Top Controls */}
       <div className="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => {
               stopAllPronunciation();
+              if (activeLiveSession?.id) {
+                void deactivateLiveSession(activeLiveSession.id);
+              }
               setStage("setup");
             }}
             className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs font-extrabold hover:bg-white/15 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            Çık
+            Çık &amp; Bitir
           </button>
           <span className="text-xs sm:text-sm font-extrabold text-white/80">
             Soru {qIndex + 1} / {questions.length}
           </span>
+          {activeLiveSession && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-3 py-1 text-[11px] font-black text-emerald-300">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              CANLI · Kod: {activeLiveSession.joinCode}
+            </span>
+          )}
+          {liveSyncStatus && !activeLiveSession && (
+            <span className="text-[11px] font-bold text-amber-300">
+              {liveSyncStatus}
+            </span>
+          )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {activeLiveSession && (
+            <a
+              href={whatsappAnnouncementUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#1EB958] text-white px-3.5 py-2 text-xs font-black transition shadow-md"
+            >
+              <MessageCircle className="w-4 h-4" />
+              WhatsApp&apos;tan Duyur
+            </a>
+          )}
           <button
             type="button"
             onClick={() => setIsPaused((prev) => !prev)}

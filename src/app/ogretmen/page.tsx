@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Users, BookText, Radio, ClipboardCheck, ArrowRight, Layers, Sparkles, Camera, Gamepad2, BarChart3, Mic } from "lucide-react";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import { deriveClassInfo } from "@/lib/auth/student-credentials";
 import TeacherLogoutButton from "@/components/TeacherLogoutButton";
 import TeacherSessionsPanel, {
@@ -20,6 +20,7 @@ export default async function TeacherDashboardPage() {
   }
 
   const supabase = await createSupabaseServerClient();
+  const admin = createSupabaseAdminClient();
   const [
     { data: classes },
     { data: students },
@@ -34,25 +35,33 @@ export default async function TeacherDashboardPage() {
       .from("students")
       .select("id, class_id, class_name, gender, total_points")
       .eq("school_id", teacher.school_id),
-    supabase
+    // Haftanın 7 gününü (Pazartesi–Pazar, Cumartesi ve Pazar dahil) kapsayan sorgu
+    admin
       .from("student_sessions")
       .select(
-        "id, student_id, student_no, full_name, class_name, gender, login_at, logout_at"
+        "id, school_id, student_id, student_no, full_name, class_name, gender, login_at, logout_at"
       )
       .order("login_at", { ascending: false })
-      .limit(500),
+      .limit(2000),
   ]);
 
-  const sessions: StudentSessionRecord[] = (sessionRows ?? []).map((row) => ({
-    id: row.id,
-    student_id: row.student_id,
-    student_no: row.student_no,
-    full_name: row.full_name,
-    class_name: row.class_name,
-    gender: row.gender,
-    login_at: row.login_at,
-    logout_at: row.logout_at,
-  }));
+  const schoolStudentIds = new Set((students ?? []).map((s) => s.id));
+  const sessions: StudentSessionRecord[] = (sessionRows ?? [])
+    .filter(
+      (row) =>
+        row.school_id === teacher.school_id ||
+        schoolStudentIds.has(row.student_id)
+    )
+    .map((row) => ({
+      id: row.id,
+      student_id: row.student_id,
+      student_no: row.student_no,
+      full_name: row.full_name,
+      class_name: row.class_name,
+      gender: row.gender,
+      login_at: row.login_at,
+      logout_at: row.logout_at,
+    }));
 
   const rosterTotals = (students ?? []).reduce(
     (acc, s) => {

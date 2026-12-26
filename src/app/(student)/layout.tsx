@@ -3,6 +3,7 @@ import { getStudentSession } from "@/lib/auth/student-session";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { deriveClassInfo } from "@/lib/auth/student-credentials";
 import { getStudentNotificationFeed } from "@/lib/notifications";
+import { getActiveLiveCompetitionForSchool } from "@/lib/live-competition";
 import { isValidAvatarValue } from "@/lib/avatars";
 import StudentShell from "@/components/StudentShell";
 
@@ -17,7 +18,11 @@ export default async function StudentLayout({
   }
 
   const admin = createSupabaseAdminClient();
-  const [{ data: student }, initialNotificationFeed] = await Promise.all([
+  const [
+    { data: student },
+    initialNotificationFeed,
+    initialActiveLiveSession,
+  ] = await Promise.all([
     admin
       .from("students")
       .select(
@@ -30,6 +35,7 @@ export default async function StudentLayout({
       session.studentId,
       session.classId
     ),
+    getActiveLiveCompetitionForSchool(session.schoolId),
   ]);
 
   if (!student) {
@@ -52,6 +58,7 @@ export default async function StudentLayout({
   return (
     <StudentShell
       studentId={student.id}
+      schoolId={session.schoolId}
       schoolNumber={student.school_number}
       firstName={student.first_name}
       lastName={student.last_name}
@@ -62,6 +69,7 @@ export default async function StudentLayout({
       initialAvatarUrl={initialAvatarUrl}
       initialPoolNotification={initialNotificationFeed.poolNotification}
       initialNotificationFeed={initialNotificationFeed}
+      initialActiveLiveSession={initialActiveLiveSession}
     >
       {children}
     </StudentShell>

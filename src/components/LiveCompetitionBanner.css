@@ -1,0 +1,164 @@
+/* ==========================================================================
+   LiveCompetitionBanner — Urgent Student Banner (Yaman Gençlik Palette)
+   ========================================================================== */
+
+.lcb-wrapper {
+  padding: 12px 24px 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.lcb-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #202020 0%, #2d2520 55%, #3d1e12 100%);
+  border: 2px solid #ff7139;
+  box-shadow: 0 10px 28px rgba(255, 113, 57, 0.28);
+  color: #fcfbf7;
+  text-decoration: none;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.lcb-banner:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 32px rgba(255, 113, 57, 0.36);
+}
+
+.lcb-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.lcb-icon {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background-color: #ff7139;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.lcb-ping {
+  position: absolute;
+  inset: -4px;
+  border-radius: 14px;
+  border: 2px solid #ff7139;
+  animation: lcb-pulse 1.6s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes lcb-pulse {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+
+.lcb-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.lcb-badge-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.lcb-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: #ef4444;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.lcb-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #ffffff;
+}
+
+.lcb-code-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: rgba(197, 239, 84, 0.2);
+  color: #c5ef54;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.lcb-title {
+  margin: 0;
+  font-family: var(--font-display, "Bricolage Grotesque", ui-sans-serif, sans-serif);
+  font-size: 15.5px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.lcb-sub {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(252, 251, 247, 0.78);
+}
+
+.lcb-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background-color: #c5ef54;
+  color: #202020;
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 720px) {
+  .lcb-wrapper {
+    padding: 10px 14px 0;
+  }
+
+  .lcb-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 13px 14px;
+  }
+
+  .lcb-cta {
+    width: 100%;
+    justify-content: center;
+  }
+}
