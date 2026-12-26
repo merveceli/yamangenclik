@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
 import GameShell from "@/components/games/GameShell";
 import { createGameAudio } from "@/games/audio";
 import type { Difficulty, GameResult, Word } from "@/games/types";
@@ -9,13 +8,17 @@ import { splitTargetAndDistractors } from "@/games/utils";
 import {
   CATEGORY_SWITCH_SEC,
   GAME_DURATION_SEC,
+  MAX_LIVES,
   MOLE_DIFFICULTY,
   getCategoryPrompt,
+  getFriendlyShortCategory,
+  inferUnitCategoryForWord,
+  isTechnicalCategory,
   pickNextHole,
   pickNextMoleCandidate,
   type ActiveMole,
 } from "./logic";
-import { WordImageThumb } from "@/components/flashcards/FlashcardImage";
+import "./KostebekYakalaGame.css";
 
 interface KostebekYakalaGameProps {
   words: Word[];
@@ -24,6 +27,19 @@ interface KostebekYakalaGameProps {
   difficulty: Difficulty;
   onBack: () => void;
   onOtherGame: () => void;
+}
+
+interface HitEffect {
+  key: number;
+  holeIndex: number;
+  kind: "correct" | "wrong";
+  label: string;
+}
+
+function isValidImgUrl(url?: string | null): url is string {
+  if (!url) return false;
+  const trimmed = url.trim();
+  return trimmed.startsWith("https://") || trimmed.startsWith("/");
 }
 
 export default function KostebekYakalaGame({
@@ -39,49 +55,86 @@ export default function KostebekYakalaGame({
   const totalHoles = cfg.cols * cfg.rows;
 
   const [activeWords, setActiveWords] = useState<Word[]>(words);
+  const [brokenImgUrls, setBrokenImgUrls] = useState<Set<string>>(() => new Set());
 
-  const categories = useMemo(() => {
+  // Enrich any word missing a unit (or tagged with technical "Ortak Havuz") from curriculum map
+  const enrichedWords = useMemo(
+    () =>
+      activeWords.map((w) => {
+        const inferred = inferUnitCategoryForWord(w);
+        return inferred && inferred !== w.category ? { ...w, category: inferred } : w;
+      }),
+    [activeWords]
+  );
+
+  const enrichedDistractors = useMemo(
+    () =>
+      distractors.map((w) => {
+        const inferred = inferUnitCategoryForWord(w);
+        return inferred && inferred !== w.category ? { ...w, category: inferred } : w;
+      }),
+    [distractors]
+  );
+
+  // Only treat real, student-friendly unit names as selectable target categories
+  const realCategories = useMemo(() => {
     const labels = new Map<string, { label: string; count: number }>();
-    for (const w of activeWords) {
+    for (const w of enrichedWords) {
       const raw = (w.category ?? "").trim();
-      const key = raw.toLowerCase();
-      if (!key) continue;
+      if (!raw || isTechnicalCategory(raw)) continue;
+      const key = raw.toLocaleLowerCase("tr-TR");
       const prev = labels.get(key);
       labels.set(key, { label: prev?.label ?? raw, count: (prev?.count ?? 0) + 1 });
     }
     return Array.from(labels.values())
       .filter((entry) => entry.count >= 2)
       .map((entry) => entry.label);
-  }, [activeWords]);
+  }, [enrichedWords]);
 
-  const isLockedUnitMode = Boolean(targetLabel) || categories.length <= 1;
+  const safeTargetLabel =
+    targetLabel && !isTechnicalCategory(targetLabel) ? targetLabel.trim() : null;
+
+  const isLockedUnitMode = Boolean(safeTargetLabel) || realCategories.length <= 1;
 
   const [catIdx, setCatIdx] = useState(0);
   const [ruleAlert, setRuleAlert] = useState(false);
   const [wrongAlert, setWrongAlert] = useState<{ key: number; text: string } | null>(null);
   const [shakingHole, setShakingHole] = useState<{ idx: number; key: number } | null>(null);
+  const [hitEffects, setHitEffects] = useState<HitEffect[]>([]);
   const [moles, setMoles] = useState<ActiveMole[]>([]);
   const [score, setScore] = useState(0);
+  const [lives, setLives] = useState(MAX_LIVES);
   const [streak, setStreak] = useState(0);
-  const [correctCount, setCorrectCount] = useState(0);
-  const [wrongCount, setWrongCount] = useState(0);
   const [wrongIds, setWrongIds] = useState<string[]>([]);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [paused, setPaused] = useState(false);
   const [result, setResult] = useState<GameResult | null>(null);
   const [feedbackAnim, setFeedbackAnim] = useState<"correct" | "wrong" | null>(null);
   const [feedbackKey, setFeedbackKey] = useState(0);
-  const [xpBurst, setXpBurst] = useState<{ key: number; label: string } | null>(null);
 
   const lastHoleRef = useRef<number | null>(null);
   const lastWordRef = useRef<string | null>(null);
-  const startTimeRef = useRef<number>(Date.now());
+  const spawnCountsRef = useRef<{ target: number; distractor: number }>({
+    target: 0,
+    distractor: 0,
+  });
+  const startTimeRef = useRef<number>(0);
+  const finishedRef = useRef(false);
+  const gameOverTimerRef = useRef<number | null>(null);
+  const wrongAlertTimerRef = useRef<number | null>(null);
+  const statsRef = useRef({
+    correct: 0,
+    wrong: 0,
+    wrongIds: [] as string[],
+    score: 0,
+    lives: MAX_LIVES,
+  });
 
   const targetCategory = isLockedUnitMode
-    ? targetLabel || categories[0] || activeWords[0]?.category || "Genel"
-    : categories[catIdx % Math.max(1, categories.length)] ?? "Genel";
+    ? safeTargetLabel ?? realCategories[0] ?? ""
+    : realCategories[catIdx % Math.max(1, realCategories.length)] ?? "";
 
-  // Split pool cleanly into Target (selected unit) vs Distractor (other units, or distinct-meaning fallback)
+  // Split pool strictly into Target (selected unit) vs Distractor (other units)
   const {
     targets: targetPool,
     distractors: distractorPool,
@@ -89,42 +142,63 @@ export default function KostebekYakalaGame({
   } = useMemo(
     () =>
       splitTargetAndDistractors(
-        activeWords,
-        distractors,
-        isLockedUnitMode ? targetLabel ?? null : targetCategory
+        enrichedWords,
+        enrichedDistractors,
+        targetCategory || null
       ),
-    [activeWords, distractors, isLockedUnitMode, targetLabel, targetCategory]
+    [enrichedWords, enrichedDistractors, targetCategory]
   );
+
+  // Keep spawn counter balanced when switching rotating unit category
+  useEffect(() => {
+    spawnCountsRef.current = { target: 0, distractor: 0 };
+  }, [targetCategory]);
+
+  // Initialize start timestamp on mount & clean up pending timers on unmount
+  useEffect(() => {
+    startTimeRef.current = Date.now();
+    return () => {
+      if (gameOverTimerRef.current !== null) {
+        window.clearTimeout(gameOverTimerRef.current);
+      }
+      if (wrongAlertTimerRef.current !== null) {
+        window.clearTimeout(wrongAlertTimerRef.current);
+      }
+    };
+  }, []);
 
   const finishGame = useCallback(
     (c: number, w: number, wIds: string[], s: number) => {
+      if (finishedRef.current) return;
+      finishedRef.current = true;
       audio.sfx("finish");
       setResult({
         correct: c,
         wrong: w,
         wrongItemIds: Array.from(new Set(wIds)),
         score: s,
-        durationMs: Date.now() - startTimeRef.current,
+        durationMs: startTimeRef.current ? Date.now() - startTimeRef.current : 0,
       });
     },
     [audio]
   );
 
-  // 1-second timer + 20-second category switch (only when multiple units are rotating)
+  // 1-second timer + 20-second category rotation (only when multiple real units exist)
   useEffect(() => {
     if (paused || result) return;
     const id = window.setInterval(() => {
       setElapsedSec((prev) => {
         const next = prev + 1;
         if (next >= GAME_DURATION_SEC) {
-          finishGame(correctCount, wrongCount, wrongIds, score);
+          const st = statsRef.current;
+          finishGame(st.correct, st.wrong, st.wrongIds, st.score);
           return GAME_DURATION_SEC;
         }
         if (
           !isLockedUnitMode &&
           next > 0 &&
           next % CATEGORY_SWITCH_SEC === 0 &&
-          categories.length > 1
+          realCategories.length > 1
         ) {
           setCatIdx((c) => c + 1);
           setRuleAlert(true);
@@ -134,22 +208,13 @@ export default function KostebekYakalaGame({
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [
-    paused,
-    result,
-    isLockedUnitMode,
-    categories.length,
-    correctCount,
-    wrongCount,
-    wrongIds,
-    score,
-    finishGame,
-  ]);
+  }, [paused, result, isLockedUnitMode, realCategories.length, finishGame]);
 
-  // Mole spawner & expiry loop (~50% target, ~50% distractor)
+  // Mole spawner & expiry loop (~50% target, ~50% distractor, balanced)
   useEffect(() => {
     if (paused || result) return;
-    const id = window.setInterval(() => {
+    const spawnTick = () => {
+      if (finishedRef.current) return;
       const now = Date.now();
       setMoles((prev) => {
         const active = prev.filter((m) => m.expiresAt > now);
@@ -159,14 +224,25 @@ export default function KostebekYakalaGame({
         const hole = pickNextHole(totalHoles, occupied, lastHoleRef.current);
         if (hole === null) return active;
 
+        const activeWordIds = new Set(active.map((m) => m.word.id));
         const candidate = pickNextMoleCandidate(
           targetPool,
           distractorPool,
           lastWordRef.current,
-          0.5
+          0.5,
+          {
+            targetSpawned: spawnCountsRef.current.target,
+            distractorSpawned: spawnCountsRef.current.distractor,
+            activeWordIds,
+          }
         );
         if (!candidate) return active;
 
+        if (candidate.isTarget) {
+          spawnCountsRef.current.target += 1;
+        } else {
+          spawnCountsRef.current.distractor += 1;
+        }
         lastHoleRef.current = hole;
         lastWordRef.current = candidate.word.id;
 
@@ -176,19 +252,33 @@ export default function KostebekYakalaGame({
             holeIndex: hole,
             word: candidate.word,
             isTarget: candidate.isTarget,
+            spawnedAt: now,
             expiresAt: now + cfg.stayMs,
             caught: false,
           },
         ];
       });
-    }, 320);
+    };
 
+    // Immediate first mole so the meadow feels alive right away
+    spawnTick();
+    const id = window.setInterval(spawnTick, 360);
     return () => window.clearInterval(id);
   }, [paused, result, cfg.maxActive, cfg.stayMs, totalHoles, targetPool, distractorPool]);
 
+  // Clean up finished hit effects
+  useEffect(() => {
+    if (hitEffects.length === 0) return;
+    const timer = window.setTimeout(() => {
+      const now = Date.now();
+      setHitEffects((prev) => prev.filter((fx) => now - fx.key < 720));
+    }, 760);
+    return () => window.clearTimeout(timer);
+  }, [hitEffects]);
+
   const handleTapHole = useCallback(
     (holeIndex: number) => {
-      if (paused || result) return;
+      if (paused || result || finishedRef.current) return;
       const mole = moles.find((m) => m.holeIndex === holeIndex && !m.caught);
       if (!mole) return;
 
@@ -202,7 +292,7 @@ export default function KostebekYakalaGame({
                 ...m,
                 caught: true,
                 tapResult: isHitCorrect ? "correct" : "wrong",
-                expiresAt: now + (isHitCorrect ? 280 : 420),
+                expiresAt: now + (isHitCorrect ? 340 : 440),
               }
             : m
         )
@@ -212,37 +302,85 @@ export default function KostebekYakalaGame({
         audio.sfx("correct");
         const nextStreak = streak + 1;
         const mult = nextStreak >= 3 ? 2 : 1;
+        const nextScore = statsRef.current.score + 100 * mult;
+        const nextCorrect = statsRef.current.correct + 1;
+        statsRef.current.score = nextScore;
+        statsRef.current.correct = nextCorrect;
+
         setStreak(nextStreak);
-        setScore((s) => s + 100 * mult);
-        setCorrectCount((c) => c + 1);
+        setScore(nextScore);
         setFeedbackAnim("correct");
         setFeedbackKey((k) => k + 1);
         setWrongAlert(null);
-        setXpBurst({
-          key: now,
-          label: nextStreak >= 2 ? `+10 XP · ${nextStreak}x` : "+10 XP",
-        });
+        setHitEffects((prev) => [
+          ...prev,
+          {
+            key: now,
+            holeIndex,
+            kind: "correct",
+            label: nextStreak >= 3 ? "+10 · 2x" : "+10",
+          },
+        ]);
       } else {
         audio.sfx("wrong");
+        const nextScore = Math.max(0, statsRef.current.score - 50);
+        const nextWrong = statsRef.current.wrong + 1;
+        const nextWrongIds = [...statsRef.current.wrongIds, mole.word.id];
+        const nextLives = Math.max(0, statsRef.current.lives - 1);
+
+        statsRef.current.score = nextScore;
+        statsRef.current.wrong = nextWrong;
+        statsRef.current.wrongIds = nextWrongIds;
+        statsRef.current.lives = nextLives;
+
         setStreak(0);
-        setScore((s) => Math.max(0, s - 50));
-        setWrongCount((w) => w + 1);
-        setWrongIds((ids) => [...ids, mole.word.id]);
+        setScore(nextScore);
+        setWrongIds(nextWrongIds);
+        setLives(nextLives);
         setFeedbackAnim("wrong");
         setFeedbackKey((k) => k + 1);
         setShakingHole({ idx: holeIndex, key: now });
-        setWrongAlert({
-          key: now,
-          text: usedFallbackMeaning
-            ? `Yanlış! "${mole.word.en}" hedef grupta değil.`
-            : `Yanlış! "${mole.word.en}" başka üniteden.`,
-        });
+
+        const shortUnit = getFriendlyShortCategory(mole.word.category);
+        const alertText = usedFallbackMeaning
+          ? `"${mole.word.en}" hedef grupta değil.`
+          : shortUnit && shortUnit !== getFriendlyShortCategory(targetCategory)
+            ? `"${mole.word.en}" ${shortUnit} ünitesinden.`
+            : `"${mole.word.en}" başka üniteden.`;
+
+        setWrongAlert({ key: now, text: `Yanlış! ${alertText}` });
+        if (wrongAlertTimerRef.current !== null) {
+          window.clearTimeout(wrongAlertTimerRef.current);
+        }
+        wrongAlertTimerRef.current = window.setTimeout(() => {
+          setWrongAlert((cur) => (cur?.key === now ? null : cur));
+        }, 2000);
+
+        setHitEffects((prev) => [
+          ...prev,
+          {
+            key: now,
+            holeIndex,
+            kind: "wrong",
+            label: "-1 ♥",
+          },
+        ]);
+
+        if (nextLives <= 0) {
+          if (gameOverTimerRef.current !== null) {
+            window.clearTimeout(gameOverTimerRef.current);
+          }
+          gameOverTimerRef.current = window.setTimeout(() => {
+            const st = statsRef.current;
+            finishGame(st.correct, st.wrong, st.wrongIds, st.score);
+          }, 460);
+        }
       }
     },
-    [paused, result, moles, audio, streak, usedFallbackMeaning]
+    [paused, result, moles, audio, streak, usedFallbackMeaning, targetCategory, finishGame]
   );
 
-  // Keyboard 1-9 support
+  // Silent keyboard 1-9 support for desktop accessibility (no visible numbers on holes)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (paused || result) return;
@@ -257,36 +395,60 @@ export default function KostebekYakalaGame({
   }, [paused, result, totalHoles, handleTapHole]);
 
   const resetGame = (customWords: Word[]) => {
+    if (gameOverTimerRef.current !== null) {
+      window.clearTimeout(gameOverTimerRef.current);
+      gameOverTimerRef.current = null;
+    }
+    if (wrongAlertTimerRef.current !== null) {
+      window.clearTimeout(wrongAlertTimerRef.current);
+      wrongAlertTimerRef.current = null;
+    }
+    finishedRef.current = false;
+    statsRef.current = {
+      correct: 0,
+      wrong: 0,
+      wrongIds: [],
+      score: 0,
+      lives: MAX_LIVES,
+    };
+    spawnCountsRef.current = { target: 0, distractor: 0 };
+    lastHoleRef.current = null;
+    lastWordRef.current = null;
+    startTimeRef.current = Date.now();
+
     setActiveWords(customWords.length >= 2 ? customWords : words);
     setCatIdx(0);
     setRuleAlert(false);
     setWrongAlert(null);
     setShakingHole(null);
+    setHitEffects([]);
     setMoles([]);
     setScore(0);
+    setLives(MAX_LIVES);
     setStreak(0);
-    setCorrectCount(0);
-    setWrongCount(0);
     setWrongIds([]);
     setElapsedSec(0);
     setPaused(false);
     setResult(null);
     setFeedbackAnim(null);
-    setXpBurst(null);
-    lastHoleRef.current = null;
-    lastWordRef.current = null;
-    startTimeRef.current = Date.now();
   };
+
+  const targetKicker = targetCategory
+    ? "Sadece bu üniteye ait kelimelere dokun"
+    : "Doğru kelimelere dokun, yanlışlardan kaçın";
 
   return (
     <GameShell
       title="Köstebek Yakala"
+      variant="meadow"
       score={score}
-      lives={3}
-      maxLives={3}
-      progressPct={Math.round(((GAME_DURATION_SEC - elapsedSec) / Math.max(1, GAME_DURATION_SEC)) * 100)}
+      lives={lives}
+      maxLives={MAX_LIVES}
+      progressPct={Math.round(
+        ((GAME_DURATION_SEC - elapsedSec) / Math.max(1, GAME_DURATION_SEC)) * 100
+      )}
       combo={streak}
-      xpBurst={xpBurst}
+      xpBurst={null}
       feedbackAnim={feedbackAnim}
       feedbackKey={feedbackKey}
       elapsedSec={Math.max(0, GAME_DURATION_SEC - elapsedSec)}
@@ -294,134 +456,202 @@ export default function KostebekYakalaGame({
       onTogglePause={() => setPaused((p) => !p)}
       onBack={onBack}
       howToPlaySteps={[
-        "Üstte yazan hedef ünite/kategoriyi oku.",
-        "Deliklerden karışık gelen kelimelerden sadece hedef üniteye ait olanlara dokun (veya 1-9 tuşlarını kullan).",
-        "Diğer ünitelerden gelen çeldirici kelimelere dokunursan puan kaybedersin!",
+        "Üstteki ahşap tabelada yazan hedef üniteyi oku.",
+        "Deliklerden çıkan köstebeklerin tuttuğu kelimelerden sadece hedef üniteye ait olanlara dokun.",
+        "Diğer ünitelerden gelen çeldirici kelimelere dokunursan 1 can kaybedersin!",
       ]}
       result={result}
       onReplay={() => resetGame(words)}
       onReplayWrong={() => {
         const wrongWords = [...words, ...distractors].filter((w) =>
-          result?.wrongItemIds.includes(w.id)
+          (result?.wrongItemIds ?? wrongIds).includes(w.id)
         );
         resetGame(wrongWords.length >= 2 ? wrongWords : words);
       }}
       onOtherGame={onOtherGame}
     >
-      <div className="space-y-4">
-        {/* Target Category Banner */}
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-white/10 border border-white/15 rounded-2xl px-4 py-3">
-          <div>
-            <div className="text-xs text-slate-300">
-              {usedFallbackMeaning ? "Hedef kelimeler (karışık mod)" : "Hedef ünite / kategori"}
-            </div>
-            <div className="game-prompt-safe font-[family-name:var(--font-sora)] font-bold text-[#FF7139]">
-              {getCategoryPrompt(targetCategory)}
-            </div>
+      <div className="ky-root">
+        <section className="ky-scene" aria-label="Köstebek Yakala çayır oyun alanı">
+          {/* Arka plan güneş, bulutlar, tepeler ve küçük papatyalar */}
+          <div className="ky-sky-decor" aria-hidden="true">
+            <span className="ky-sun" />
+            <span className="ky-cloud ky-cloud--left" />
+            <span className="ky-cloud ky-cloud--mid" />
+            <span className="ky-hill ky-hill--back-left" />
+            <span className="ky-hill ky-hill--back-right" />
+            <span className="ky-flower ky-flower--1" />
+            <span className="ky-flower ky-flower--2" />
+            <span className="ky-flower ky-flower--3" />
+            <span className="ky-flower ky-flower--4" />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {ruleAlert && (
-              <span className="px-3 py-1 rounded-full bg-[#C5EF54] text-[#18181b] font-bold text-sm">
-                Kural değişti!
-              </span>
-            )}
-            {wrongAlert && (
-              <span
-                key={wrongAlert.key}
-                role="status"
-                className="game-shake px-3 py-1 rounded-xl bg-[#FF7139] text-[#18181b] font-black text-xs sm:text-sm"
-              >
-                {wrongAlert.text}
-              </span>
-            )}
-          </div>
-        </div>
+          {/* Üst Krem/Ahşap Hedef Tabelası */}
+          <div className="ky-target-banner">
+            <div className="ky-target-copy">
+              <div className="ky-target-kicker">{targetKicker}</div>
+              <h2 className="ky-target-title">{getCategoryPrompt(targetCategory)}</h2>
+            </div>
 
-        {/* Grassy Garden Grid */}
-        <div
-          className="rounded-3xl bg-gradient-to-b from-[#C5EF54]/25 to-[#18181b]/50 border-2 border-white/15 p-2 sm:p-5 grid gap-2 sm:gap-3.5"
-          style={{
-            gridTemplateColumns: `repeat(${cfg.cols}, minmax(0, 1fr))`,
-          }}
-        >
-          {Array.from({ length: totalHoles }).map((_, idx) => {
-            const mole = moles.find((m) => m.holeIndex === idx);
-            const isShaking = shakingHole?.idx === idx && mole?.tapResult === "wrong";
-            return (
-              <button
-                key={isShaking ? `${idx}-${shakingHole.key}` : idx}
-                type="button"
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  handleTapHole(idx);
-                }}
-                aria-label={`Delik ${idx + 1}`}
-                className={`relative min-h-[118px] sm:min-h-[136px] rounded-2xl border-2 flex flex-col items-center justify-end p-1.5 sm:p-2 overflow-visible active:scale-95 transition-transform touch-manipulation select-none ${
-                  isShaking
-                    ? "game-shake bg-[#FF7139]/30 border-[#FF7139]"
-                    : mole?.tapResult === "correct"
-                      ? "bg-[#C5EF54]/25 border-[#C5EF54]"
-                      : "bg-[#18181b]/80 border-white/15"
-                }`}
-              >
-                {/* Hole rim */}
-                <div className="w-[82%] h-4 sm:h-5 rounded-full bg-[#202020] mb-1 shrink-0" />
-
-                {/* Mole */}
-                {mole && (
-                  <div
-                    className={`w-full flex flex-col items-center -mt-20 sm:-mt-24 mb-1 transition-all duration-150 ${
-                      mole.caught
-                        ? mole.tapResult === "wrong"
-                          ? "opacity-90 scale-95"
-                          : "opacity-0 scale-75"
-                        : "opacity-100 scale-100"
-                    }`}
-                  >
-                    {mole.caught && mole.tapResult === "correct" && (
-                      <Sparkles className="w-5 h-5 text-[#C5EF54] mb-0.5" />
-                    )}
-                    {mole.caught && mole.tapResult === "wrong" && (
-                      <span className="px-1.5 py-0.5 mb-0.5 rounded-md bg-[#FF7139] text-[#18181b] text-[10px] font-black">
-                        Yanlış!
-                      </span>
-                    )}
-                    <div
-                      className={`w-full px-1.5 py-1 rounded-xl border-2 font-bold shadow mb-1 flex flex-col items-center justify-center gap-0.5 ${
-                        mole.caught && mole.tapResult === "wrong"
-                          ? "bg-[#FFE4D9] text-[#202020] border-[#FF7139]"
-                          : "bg-white text-[#202020] border-[#202020]"
-                      }`}
-                    >
-                      <WordImageThumb
-                        english={mole.word.en}
-                        turkish={mole.word.tr}
-                        wordId={mole.word.id}
-                        imageUrl={mole.word.imageUrl}
-                        size="xs"
-                        className="w-6 h-6 sm:w-7 sm:h-7 rounded-md border-black/10 shrink-0"
-                      />
-                      <span className="game-text-safe w-full text-center font-extrabold text-[#202020]">
-                        {mole.word.en}
-                      </span>
-                    </div>
-                    <div className="w-12 h-8 sm:w-14 sm:h-10 rounded-t-full bg-[#8D6E63] border-2 border-[#202020] flex items-center justify-center gap-2 shrink-0">
-                      <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#202020]" />
-                      <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#202020]" />
-                    </div>
-                  </div>
-                )}
-
-                {idx < 9 && (
-                  <span className="absolute top-1 left-1.5 text-[10px] font-mono text-slate-300/70">
-                    {idx + 1}
+            {(ruleAlert || wrongAlert) && (
+              <div className="ky-banner-alerts">
+                {ruleAlert && (
+                  <span className="ky-rule-alert" role="status">
+                    Ünite değişti!
                   </span>
                 )}
-              </button>
-            );
-          })}
-        </div>
+                {wrongAlert && (
+                  <span key={wrongAlert.key} role="status" className="ky-wrong-alert">
+                    {wrongAlert.text}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* 3x3 Sıcak Çayır Yuvaları */}
+          <div
+            className="ky-grid"
+            style={{
+              gridTemplateColumns: `repeat(${cfg.cols}, minmax(0, 1fr))`,
+            }}
+          >
+            {Array.from({ length: totalHoles }).map((_, idx) => {
+              const mole = moles.find((m) => m.holeIndex === idx);
+              const isShaking = shakingHole?.idx === idx && mole?.tapResult === "wrong";
+              const cellEffects = hitEffects.filter((fx) => fx.holeIndex === idx);
+              const validImg =
+                mole && isValidImgUrl(mole.word.imageUrl) && !brokenImgUrls.has(mole.word.imageUrl)
+                  ? mole.word.imageUrl.trim()
+                  : null;
+
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    handleTapHole(idx);
+                  }}
+                  aria-label={mole ? `${mole.word.en} köstebeğine dokun` : `Toprak yuva`}
+                  className={`ky-hole-cell ${isShaking ? "ky-hole-cell--shake" : ""}`}
+                >
+                  <div className="ky-mole-slot">
+                    {/* Karanlık iç yuva */}
+                    <span className="ky-burrow-back" aria-hidden="true" />
+
+                    {/* Doğru / Yanlış yıldız ve +10 / -1 efekti */}
+                    {cellEffects.map((fx) => (
+                      <span key={fx.key} className="ky-hit-fx" aria-hidden="true">
+                        {fx.kind === "correct" && (
+                          <span className="ky-sparkles">
+                            <span className="ky-spark ky-spark--1" />
+                            <span className="ky-spark ky-spark--2" />
+                            <span className="ky-spark ky-spark--3" />
+                            <span className="ky-spark ky-spark--4" />
+                            <span className="ky-spark ky-spark--5" />
+                          </span>
+                        )}
+                        <span
+                          className={`ky-float-score ${
+                            fx.kind === "wrong" ? "ky-float-score--wrong" : ""
+                          }`}
+                        >
+                          {fx.label}
+                        </span>
+                      </span>
+                    ))}
+
+                    {/* Delikten yaylanarak çıkan şirin köstebek + ahşap tabela */}
+                    {mole && (
+                      <div
+                        key={`${mole.holeIndex}-${mole.spawnedAt}`}
+                        className={`ky-mole-pop-wrap ${
+                          mole.caught
+                            ? mole.tapResult === "wrong"
+                              ? "ky-mole-pop-wrap--wrong"
+                              : "ky-mole-pop-wrap--correct"
+                            : ""
+                        }`}
+                      >
+                        {/* Ahşap Tabela */}
+                        <div className="ky-sign-holder">
+                          <div
+                            className={`ky-signboard ${
+                              mole.caught && mole.tapResult === "correct"
+                                ? "ky-signboard--correct"
+                                : mole.caught && mole.tapResult === "wrong"
+                                  ? "ky-signboard--wrong"
+                                  : ""
+                            }`}
+                          >
+                            {validImg && (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={validImg}
+                                alt=""
+                                referrerPolicy="no-referrer"
+                                className="ky-sign-thumb"
+                                onError={() => {
+                                  setBrokenImgUrls((prev) => {
+                                    const next = new Set(prev);
+                                    next.add(validImg);
+                                    return next;
+                                  });
+                                }}
+                              />
+                            )}
+                            <span className="ky-sign-word">{mole.word.en}</span>
+                          </div>
+                          <span className="ky-sign-pole" aria-hidden="true" />
+                        </div>
+
+                        {/* CSS Köstebek Karakteri */}
+                        <div
+                          className={`ky-mole ${
+                            mole.caught && mole.tapResult === "correct"
+                              ? "ky-mole--happy"
+                              : mole.caught && mole.tapResult === "wrong"
+                                ? "ky-mole--sad"
+                                : ""
+                          }`}
+                          aria-hidden="true"
+                        >
+                          <span className="ky-mole-tuft" />
+                          <span className="ky-mole-ear ky-mole-ear--left" />
+                          <span className="ky-mole-ear ky-mole-ear--right" />
+                          <div className="ky-mole-body">
+                            <span className="ky-mole-stitch" />
+                            <div className="ky-mole-eyes">
+                              <span className="ky-mole-eye" />
+                              <span className="ky-mole-eye" />
+                            </div>
+                            <span className="ky-mole-cheek ky-mole-cheek--left" />
+                            <span className="ky-mole-cheek ky-mole-cheek--right" />
+                            <div className="ky-mole-muzzle">
+                              <span className="ky-mole-nose" />
+                              <span className="ky-mole-smile" />
+                            </div>
+                            <span className="ky-mole-belly" />
+                          </div>
+                          <span className="ky-mole-paw ky-mole-paw--left" />
+                          <span className="ky-mole-paw ky-mole-paw--right" />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Ön toprak tepe ve yosunlu çim kenarı */}
+                    <div className="ky-mound" aria-hidden="true">
+                      <span className="ky-mound-shadow" />
+                      <span className="ky-mound-moss" />
+                      <div className="ky-mound-earth" />
+                      <span className="ky-mound-pebble" />
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
       </div>
     </GameShell>
   );
