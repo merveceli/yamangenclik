@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, ChevronRight, Play, Trophy } from "lucide-react";
+import { ArrowRight, ChevronRight, Mic, Play, Trophy } from "lucide-react";
 import { getStudentSession } from "@/lib/auth/student-session";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { deriveClassInfo } from "@/lib/auth/student-class";
@@ -223,10 +223,16 @@ export default async function StudentHomePage() {
             Yeni kelimeler keşfet, eğlenceli oyunları tamamla ve sınıfın için
             XP kazan.
           </p>
-          <Link href="/dersler" className="sp-cta-btn">
-            Konu Anlatımı &amp; Kelimeler
-            <ArrowRight size={16} strokeWidth={2.5} />
-          </Link>
+          <div className="sp-hero-actions">
+            <Link href="/dersler" className="sp-cta-btn">
+              Konu Anlatımı &amp; Kelimeler
+              <ArrowRight size={16} strokeWidth={2.5} />
+            </Link>
+            <Link href="/telaffuz" className="sp-cta-btn sp-cta-btn--dark">
+              <Mic size={16} strokeWidth={2.4} />
+              Telaffuz Testi
+            </Link>
+          </div>
         </div>
 
         <div className="sp-hero-media">

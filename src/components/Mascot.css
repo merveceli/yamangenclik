@@ -35,29 +35,185 @@
   position: relative;
   width: 100%;
   height: 100%;
+  aspect-ratio: 1 / 1;
   z-index: 1;
 }
 
 .yg-mascot-inner--crop {
-  transform: scale(1.18) translateY(4%);
+  transform: scale(1.16) translateY(3%);
 }
 
+/* Unified layer contract: every mascot & clothing layer shares the exact 1:1 box */
 .yg-mascot-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
   user-select: none;
+  transform-origin: center center;
+  transform: translate(var(--tx, 0%), var(--ty, 0%)) scale(var(--s, 1));
+  will-change: transform;
 }
 
-.yg-mascot-layer--selected {
-  outline: 2px solid #ff7139;
-  outline-offset: 2px;
-  border-radius: 12px;
+/* Base owl gives clean top headroom so hats, crowns, and headbands never clip */
+.yg-mascot-layer--base {
+  --tx: 0%;
+  --ty: 9%;
+  --s: 0.8;
+  z-index: 2;
+}
+
+/* Slot defaults (safety baseline if an item id has no override) */
+.yg-mascot-layer--sapka {
+  --tx: -1%;
+  --ty: -19%;
+  --s: 0.56;
+  z-index: 6;
+}
+
+.yg-mascot-layer--gozluk {
+  --tx: 1.3%;
+  --ty: -11%;
+  --s: 0.42;
+  z-index: 5;
+}
+
+.yg-mascot-layer--kulaklik {
+  --tx: -0.26%;
+  --ty: -12%;
+  --s: 0.62;
+  z-index: 4;
+}
+
+.yg-mascot-layer--kiyafet {
+  --tx: -0.5%;
+  --ty: 5.5%;
+  --s: 0.78;
+  z-index: 3;
+}
+
+/* Per-item calibrated CSS alignment (verified against owl_base.png alpha bounds) */
+/* Şapka */
+.yg-mascot-item--item_beanie {
+  --tx: -1%;
+  --ty: -18.96%;
+  --s: 0.558;
+}
+
+.yg-mascot-item--item_gradcap {
+  --tx: -2.06%;
+  --ty: -14.34%;
+  --s: 0.702;
+}
+
+.yg-mascot-item--item_london_hat {
+  --tx: -0.84%;
+  --ty: -30.29%;
+  --s: 0.808;
+}
+
+.yg-mascot-item--item_crown {
+  --tx: -0.9%;
+  --ty: -31.13%;
+  --s: 0.406;
+}
+
+.yg-mascot-item--item_space_helmet {
+  --tx: 0.2%;
+  --ty: -4.59%;
+  --s: 0.739;
+}
+
+/* Gözlük */
+.yg-mascot-item--item_pixel_glasses {
+  --tx: 1.32%;
+  --ty: -11.31%;
+  --s: 0.402;
+}
+
+.yg-mascot-item--item_smart_glasses {
+  --tx: 1.38%;
+  --ty: -9.04%;
+  --s: 0.475;
+}
+
+.yg-mascot-item--item_sunglasses {
+  --tx: 1.38%;
+  --ty: -9.77%;
+  --s: 0.421;
+}
+
+.yg-mascot-item--item_visor {
+  --tx: 1.2%;
+  --ty: -10.33%;
+  --s: 0.422;
+}
+
+/* Atkı & Kıyafet */
+.yg-mascot-item--item_hoodie {
+  --tx: -0.56%;
+  --ty: 4.5%;
+  --s: 0.8;
+}
+
+.yg-mascot-item--item_london_scarf {
+  --tx: 0.43%;
+  --ty: 16.67%;
+  --s: 0.854;
+}
+
+.yg-mascot-item--item_varsity {
+  --tx: -0.5%;
+  --ty: 7.65%;
+  --s: 0.78;
+}
+
+.yg-mascot-item--item_cape {
+  --tx: 2.56%;
+  --ty: 6.41%;
+  --s: 0.87;
+  z-index: 1;
+}
+
+/* Kulaklık */
+.yg-mascot-item--item_studio_headphones {
+  --tx: -0.26%;
+  --ty: -11.3%;
+  --s: 0.603;
+}
+
+.yg-mascot-item--item_dj_headphones {
+  --tx: -0.27%;
+  --ty: -14%;
+  --s: 0.66;
+}
+
+.yg-mascot-item--item_gaming_headset {
+  --tx: -0.23%;
+  --ty: -12.52%;
+  --s: 0.646;
+}
+
+.yg-mascot-item--item_catear_headset {
+  --tx: -0.32%;
+  --ty: -15.6%;
+  --s: 0.597;
+}
+
+.yg-mascot-layer--selected .yg-mascot-img {
+  filter: drop-shadow(0 0 6px rgba(255, 113, 57, 0.9));
 }
 
 .yg-mascot-img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
   display: block;
+  pointer-events: none;
+  user-select: none;
 }
 
 .yg-mascot-fallback {

@@ -34,12 +34,14 @@ export interface MascotProps {
 function MascotLayerImage({
   src,
   alt,
+  className,
   style,
   isSelected,
 }: {
   src: string;
   alt: string;
-  style: React.CSSProperties;
+  className: string;
+  style?: React.CSSProperties;
   isSelected?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
@@ -47,7 +49,7 @@ function MascotLayerImage({
   return (
     <div
       style={style}
-      className={`yg-mascot-layer${
+      className={`yg-mascot-layer ${className}${
         isSelected ? " yg-mascot-layer--selected" : ""
       }`}
     >
@@ -93,18 +95,38 @@ export default function Mascot({
 
   const renderItem = (item: MascotItem) => {
     const cal = calibrationOverrides?.[item.id];
-    const baseX = cal?.x ?? item.x;
-    const baseY = cal?.y ?? item.y;
-    const baseScale = cal?.scale ?? item.scale;
-
     const offset = offsets?.[item.id];
-    const finalX = baseX + (offset?.dx ?? 0);
-    const finalY = baseY + (offset?.dy ?? 0);
-    const finalScale = baseScale * (offset?.scale ?? 1);
 
-    const sizePct = finalScale * 100;
-    const leftPct = (finalX / MASCOT_STAGE_SIZE) * 100;
-    const topPct = (finalY / MASCOT_STAGE_SIZE) * 100;
+    const hasCustomAdjustment =
+      Boolean(cal) ||
+      Boolean(
+        offset && (offset.dx !== 0 || offset.dy !== 0 || offset.scale !== 1)
+      );
+
+    let layerStyle: React.CSSProperties | undefined;
+    if (hasCustomAdjustment) {
+      const calDeltaX = cal ? ((cal.x - item.x) / MASCOT_STAGE_SIZE) * 100 : 0;
+      const calDeltaY = cal ? ((cal.y - item.y) / MASCOT_STAGE_SIZE) * 100 : 0;
+      const calScaleFactor =
+        cal && item.scale > 0 ? cal.scale / item.scale : 1;
+
+      const offsetDeltaX = ((offset?.dx ?? 0) / MASCOT_STAGE_SIZE) * 100;
+      const offsetDeltaY = ((offset?.dy ?? 0) / MASCOT_STAGE_SIZE) * 100;
+      const offsetScaleFactor = offset?.scale ?? 1;
+
+      const tx = (item.tx ?? 0) + calDeltaX + offsetDeltaX;
+      const ty = (item.ty ?? 0) + calDeltaY + offsetDeltaY;
+      const s = (item.fitScale ?? 1) * calScaleFactor * offsetScaleFactor;
+
+      layerStyle = {
+        zIndex: item.z,
+        ["--tx" as string]: `${tx.toFixed(2)}%`,
+        ["--ty" as string]: `${ty.toFixed(2)}%`,
+        ["--s" as string]: `${s.toFixed(3)}`,
+      };
+    } else {
+      layerStyle = { zIndex: item.z };
+    }
 
     return (
       <MascotLayerImage
@@ -112,15 +134,8 @@ export default function Mascot({
         src={item.src}
         alt={item.name}
         isSelected={selectedItemId === item.id}
-        style={{
-          position: "absolute",
-          left: `${leftPct}%`,
-          top: `${topPct}%`,
-          width: `${sizePct}%`,
-          height: `${sizePct}%`,
-          transform: "translate(-50%, -50%)",
-          zIndex: item.z,
-        }}
+        className={`yg-mascot-layer--${item.slot} yg-mascot-item--${item.id}`}
+        style={layerStyle}
       />
     );
   };
@@ -149,13 +164,8 @@ export default function Mascot({
         <MascotLayerImage
           src={MASCOT_BASE_SRC}
           alt="Bilge Baykuş Maskotu"
-          style={{
-            position: "absolute",
-            inset: 0,
-            width: "100%",
-            height: "100%",
-            zIndex: MASCOT_BASE_Z,
-          }}
+          className="yg-mascot-layer--base"
+          style={{ zIndex: MASCOT_BASE_Z }}
         />
 
         {frontItems.map(renderItem)}

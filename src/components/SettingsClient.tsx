@@ -461,6 +461,11 @@ export default function SettingsClient({
             const nextPrefs = { ...prefs, avatarUrl: savedUrl };
             setPrefs(nextPrefs);
             writeStoredPreferences(nextPrefs);
+            if (typeof window !== "undefined") {
+              window.dispatchEvent(
+                new CustomEvent("yg:avatar-updated", { detail: savedUrl })
+              );
+            }
             setAvatarModalOpen(false);
             setSavedNotice("Profil resmi güncellendi");
             router.refresh();

@@ -76,13 +76,21 @@
   color: #5b4d43;
 }
 
+.sp-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
 .sp-cta-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 46px;
-  margin-top: 4px;
+  margin-top: 0;
   padding: 0 24px;
   border-radius: 999px;
   background-color: var(--yg-orange, #F26E35);
@@ -103,6 +111,17 @@
 
 .sp-cta-btn:active {
   transform: translateY(0) scale(0.98);
+}
+
+.sp-cta-btn--dark {
+  background-color: #232120;
+  color: #c5ef54;
+  box-shadow: 0 10px 22px rgba(35, 33, 32, 0.2);
+}
+
+.sp-cta-btn--dark:hover {
+  background-color: #363331;
+  box-shadow: 0 14px 26px rgba(35, 33, 32, 0.28);
 }
 
 .sp-hero-media {

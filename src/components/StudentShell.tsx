@@ -26,6 +26,7 @@ import {
   AlertCircle,
   GraduationCap,
   Camera,
+  Mic,
 } from "lucide-react";
 import PreferencesHydrator from "@/components/PreferencesHydrator";
 import PoolNotificationBanner from "@/components/PoolNotificationBanner";
@@ -53,6 +54,12 @@ const NAV_ITEMS = [
     label: "Flash Kartlar",
     shortLabel: "Kartlar",
     icon: Layers,
+  },
+  {
+    href: "/telaffuz",
+    label: "Telaffuz Testi",
+    shortLabel: "Telaffuz",
+    icon: Mic,
   },
   {
     href: "/kelime-defterim",
@@ -102,13 +109,14 @@ const MOBILE_PRIMARY_ITEMS = [
 ];
 
 const MOBILE_MORE_ITEMS = [
-  NAV_ITEMS[4], // Kelime Defterim
-  NAV_ITEMS[5], // Sıralama
-  NAV_ITEMS[6], // Maskot Mağazası
-  NAV_ITEMS[7], // Ödevler
-  NAV_ITEMS[8], // İlerlemem
-  NAV_ITEMS[10], // Ortak Havuz
-  NAV_ITEMS[9], // Ayarlar
+  NAV_ITEMS[4], // Telaffuz Testi
+  NAV_ITEMS[5], // Kelime Defterim
+  NAV_ITEMS[6], // Sıralama
+  NAV_ITEMS[7], // Maskot Mağazası
+  NAV_ITEMS[8], // Ödevler
+  NAV_ITEMS[9], // İlerlemem
+  NAV_ITEMS[11], // Ortak Havuz
+  NAV_ITEMS[10], // Ayarlar
 ];
 
 export default function StudentShell({
@@ -146,6 +154,17 @@ export default function StudentShell({
 
   const [avatarUrl, setAvatarUrl] = useState<string | null>(initialAvatarUrl);
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
+
+  useEffect(() => {
+    const onAvatarUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      if (typeof detail === "string" && detail.trim()) {
+        setAvatarUrl(detail.trim());
+      }
+    };
+    window.addEventListener("yg:avatar-updated", onAvatarUpdated);
+    return () => window.removeEventListener("yg:avatar-updated", onAvatarUpdated);
+  }, []);
 
   const [hasUnreadPoolNotif, setHasUnreadPoolNotif] = useState(
     Boolean(initialPoolNotification)
