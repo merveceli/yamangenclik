@@ -1,0 +1,1118 @@
+/* ==========================================================================
+   Yaman Gençlik — Oyun & Ödev Stüdyosu (Vanilla CSS)
+   Palette: #F6F3EA Cream · #FCFBF7 Card · #202020 Ink · #C5EF54 Lime · #FF7139 Orange
+   ========================================================================== */
+
+.tgs-root {
+  min-height: 100vh;
+  background: #f6f3ea;
+  color: #202020;
+  font-family: var(--font-sans, "DM Sans", ui-sans-serif, system-ui, sans-serif);
+  padding-bottom: 64px;
+}
+
+/* Header */
+.tgs-header {
+  background: #202020;
+  color: #f6f3ea;
+  border-bottom: 3px solid #ff7139;
+  padding: 18px 20px;
+}
+
+.tgs-header-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.tgs-header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.tgs-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f6f3ea;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+  transition: background 0.15s ease;
+  white-space: nowrap;
+}
+
+.tgs-back-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.tgs-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #c5ef54;
+}
+
+.tgs-title {
+  margin: 2px 0 0;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: clamp(20px, 2.6vw, 26px);
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.15;
+}
+
+.tgs-container {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px 20px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Primary Tabs */
+.tgs-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: #fcfbf7;
+  border: 2px solid #ddd7c8;
+  border-radius: 16px;
+  padding: 6px;
+}
+
+.tgs-tab-btn {
+  flex: 1 1 180px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: #565249;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tgs-tab-btn:hover {
+  color: #202020;
+  background: #f0ebe0;
+}
+
+.tgs-tab-btn.is-active {
+  background: #202020;
+  color: #c5ef54;
+  border-color: #202020;
+}
+
+.tgs-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(32, 32, 32, 0.12);
+  color: inherit;
+}
+
+.tgs-tab-btn.is-active .tgs-tab-count {
+  background: #ff7139;
+  color: #202020;
+}
+
+/* Stepper */
+.tgs-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 760px) {
+  .tgs-stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.tgs-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2px solid #ddd7c8;
+  background: #fcfbf7;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.tgs-step:hover:not(:disabled) {
+  border-color: #202020;
+}
+
+.tgs-step.is-active {
+  border-color: #ff7139;
+  background: #fff4ee;
+  box-shadow: 0 4px 0 rgba(255, 113, 57, 0.25);
+}
+
+.tgs-step.is-done {
+  border-color: #0f7a3e;
+  background: #effaf3;
+}
+
+.tgs-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: #202020;
+  color: #f6f3ea;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tgs-step.is-active .tgs-step-num {
+  background: #ff7139;
+  color: #202020;
+}
+
+.tgs-step.is-done .tgs-step-num {
+  background: #0f7a3e;
+  color: #ffffff;
+}
+
+.tgs-step-kicker {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6e6759;
+}
+
+.tgs-step-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: #202020;
+}
+
+/* Main Panel */
+.tgs-panel {
+  background: #fcfbf7;
+  border: 2px solid #202020;
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 5px 5px 0 rgba(32, 32, 32, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+@media (max-width: 640px) {
+  .tgs-panel {
+    padding: 16px;
+  }
+}
+
+.tgs-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tgs-panel-title {
+  margin: 0;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: 20px;
+  font-weight: 800;
+  color: #202020;
+}
+
+.tgs-panel-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #615c52;
+}
+
+/* Step 1: Template Cards */
+.tgs-template-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .tgs-template-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .tgs-template-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tgs-tpl-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 20px;
+  border-radius: 18px;
+  border: 2px solid #ddd7c8;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.tgs-tpl-card:hover {
+  transform: translateY(-2px);
+  border-color: #202020;
+  box-shadow: 0 6px 0 rgba(32, 32, 32, 0.08);
+}
+
+.tgs-tpl-card.is-selected {
+  border-color: #202020;
+  background: #fff8f2;
+  box-shadow: 0 6px 0 #ff7139;
+}
+
+.tgs-tpl-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tgs-tpl-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  background: #f6f3ea;
+  border: 1.5px solid #e5dfd1;
+}
+
+.tgs-tpl-selected-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #202020;
+  color: #c5ef54;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.tgs-tpl-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #f6f3ea;
+  border: 1px solid #ddd7c8;
+  color: #202020;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.tgs-tpl-name {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #202020;
+}
+
+.tgs-tpl-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #5d584e;
+}
+
+/* Step 2: Content Import Bar */
+.tgs-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #f0ebe0;
+  border: 1.5px solid #ddd7c8;
+}
+
+.tgs-select,
+.tgs-input,
+.tgs-textarea {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #202020;
+  background: #ffffff;
+  border: 1.5px solid #cdc6b5;
+  border-radius: 10px;
+  padding: 9px 12px;
+  outline: none;
+  transition: border-color 0.14s ease;
+}
+
+.tgs-select:focus,
+.tgs-input:focus,
+.tgs-textarea:focus {
+  border-color: #202020;
+}
+
+.tgs-textarea {
+  width: 100%;
+  min-height: 112px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+/* Buttons */
+.tgs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 15px;
+  border-radius: 11px;
+  border: 2px solid #202020;
+  background: #ffffff;
+  color: #202020;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.12s ease, background 0.14s ease;
+  white-space: nowrap;
+}
+
+.tgs-btn:hover:not(:disabled) {
+  background: #f0ebe0;
+}
+
+.tgs-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tgs-btn-primary {
+  background: #ff7139;
+  color: #202020;
+  border-color: #202020;
+}
+
+.tgs-btn-primary:hover:not(:disabled) {
+  background: #f06229;
+}
+
+.tgs-btn-dark {
+  background: #202020;
+  color: #c5ef54;
+  border-color: #202020;
+}
+
+.tgs-btn-dark:hover:not(:disabled) {
+  background: #333333;
+}
+
+.tgs-btn-green {
+  background: #0f7a3e;
+  color: #ffffff;
+  border-color: #0f7a3e;
+}
+
+.tgs-btn-green:hover:not(:disabled) {
+  background: #0c6332;
+}
+
+.tgs-btn-wa {
+  background: #25d366;
+  color: #0a2e18;
+  border-color: #169f4b;
+}
+
+.tgs-btn-wa:hover:not(:disabled) {
+  background: #1fc15c;
+}
+
+.tgs-btn-danger {
+  background: #fff1f2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.tgs-btn-danger:hover:not(:disabled) {
+  background: #fee2e2;
+}
+
+.tgs-btn-sm {
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 9px;
+  border-width: 1.5px;
+}
+
+/* Two-Column Target / Distractor Editor */
+.tgs-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 860px) {
+  .tgs-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tgs-col-card {
+  border-radius: 16px;
+  padding: 16px;
+  border: 2px solid #ddd7c8;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tgs-col-card.is-target {
+  border-color: #0f7a3e;
+  background: #f4fbf6;
+}
+
+.tgs-col-card.is-distractor {
+  border-color: #dc2626;
+  background: #fff6f5;
+}
+
+.tgs-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tgs-col-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tgs-col-count {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #ddd7c8;
+}
+
+/* Rows */
+.tgs-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tgs-word-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1.5px solid #e2ddd0;
+}
+
+@media (max-width: 600px) {
+  .tgs-word-row {
+    grid-template-columns: 42px minmax(0, 1fr) auto auto;
+  }
+  .tgs-word-row .tgs-input-tr {
+    grid-column: 1 / -1;
+  }
+}
+
+.tgs-emoji-btn {
+  width: 38px;
+  height: 36px;
+  border-radius: 9px;
+  border: 1.5px solid #cdc6b5;
+  background: #fcfbf7;
+  font-size: 18px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tgs-emoji-btn:hover {
+  border-color: #202020;
+}
+
+.tgs-emoji-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 8px;
+  z-index: 30;
+  background: #ffffff;
+  border: 2px solid #202020;
+  border-radius: 12px;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: repeat(6, 32px);
+  gap: 4px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+}
+
+.tgs-emoji-opt {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: #f6f3ea;
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.tgs-emoji-opt:hover {
+  border-color: #202020;
+  background: #c5ef54;
+}
+
+.tgs-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1.5px solid #ddd7c8;
+  background: #fcfbf7;
+  color: #202020;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tgs-icon-btn:hover {
+  background: #e9e4d7;
+  border-color: #202020;
+}
+
+.tgs-icon-btn.is-del:hover {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #f87171;
+}
+
+/* Grammar Rows */
+.tgs-grammar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1.5px solid #ddd7c8;
+}
+
+.tgs-grammar-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.7fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (max-width: 780px) {
+  .tgs-grammar-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tgs-bulk-box {
+  padding: 14px;
+  border-radius: 14px;
+  background: #f6f3ea;
+  border: 1.5px dashed #a8a296;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Step 3: Options Grid */
+.tgs-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 720px) {
+  .tgs-options-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tgs-opt-card {
+  background: #ffffff;
+  border: 2px solid #ddd7c8;
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tgs-opt-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: #202020;
+}
+
+.tgs-opt-desc {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #6b655a;
+}
+
+.tgs-pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tgs-pill-btn {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1.5px solid #cdc6b5;
+  background: #f6f3ea;
+  color: #202020;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.tgs-pill-btn:hover {
+  border-color: #202020;
+}
+
+.tgs-pill-btn.is-active {
+  background: #202020;
+  color: #c5ef54;
+  border-color: #202020;
+}
+
+.tgs-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tgs-switch {
+  min-width: 82px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 2px solid #202020;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tgs-switch.is-on {
+  background: #c5ef54;
+  color: #202020;
+}
+
+.tgs-switch.is-off {
+  background: #f0ebe0;
+  color: #6e6759;
+  border-color: #cdc6b5;
+}
+
+/* Step 4: Publish Form & Summary */
+.tgs-publish-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);
+  gap: 18px;
+}
+
+@media (max-width: 820px) {
+  .tgs-publish-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tgs-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tgs-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #202020;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.tgs-summary-card {
+  background: #202020;
+  color: #f6f3ea;
+  border-radius: 18px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tgs-summary-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #c5ef54;
+}
+
+.tgs-summary-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.tgs-summary-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  padding-bottom: 6px;
+}
+
+.tgs-summary-list li span:first-child {
+  color: rgba(246, 243, 234, 0.7);
+}
+
+.tgs-summary-list li strong {
+  color: #ffffff;
+  text-align: right;
+}
+
+/* Wizard Footer Nav */
+.tgs-step-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1.5px solid #e4dfd2;
+}
+
+/* Alerts */
+.tgs-alert {
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1.5px solid;
+}
+
+.tgs-alert.is-error {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.tgs-alert.is-success {
+  background: #ecfdf3;
+  color: #0f7a3e;
+  border-color: #86efac;
+}
+
+/* Share Card Banner */
+.tgs-share-banner {
+  background: #202020;
+  color: #f6f3ea;
+  border: 2px solid #202020;
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: 6px 6px 0 rgba(255, 113, 57, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tgs-share-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tgs-share-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #c5ef54;
+}
+
+.tgs-share-title {
+  margin: 4px 0 0;
+  font-size: 19px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.tgs-share-url {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 11px;
+  padding: 10px 13px;
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #f6f3ea;
+  word-break: break-all;
+}
+
+.tgs-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Saved Packs List */
+.tgs-pack-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 860px) {
+  .tgs-pack-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tgs-pack-card {
+  background: #ffffff;
+  border: 2px solid #ddd7c8;
+  border-radius: 18px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tgs-pack-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tgs-pack-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tgs-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  background: #f6f3ea;
+  border: 1px solid #ddd7c8;
+  color: #202020;
+}
+
+.tgs-badge.is-accent {
+  background: #ff7139;
+  border-color: #ff7139;
+  color: #202020;
+}
+
+.tgs-badge.is-green {
+  background: #e6f7ed;
+  border-color: #86efac;
+  color: #0f7a3e;
+}
+
+.tgs-badge.is-muted {
+  background: #f3f2ee;
+  color: #706b60;
+}
+
+.tgs-pack-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #202020;
+}
+
+.tgs-pack-meta {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b655a;
+}
+
+.tgs-switch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #f6f3ea;
+  border: 1px solid #e4dfd2;
+}
+
+.tgs-pack-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid #ebe6da;
+}
+
+/* Modal Backdrop & Dialog */
+.tgs-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(20, 20, 20, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.tgs-modal {
+  width: 100%;
+  max-width: 860px;
+  max-height: 88vh;
+  overflow: hidden;
+  background: #fcfbf7;
+  border: 2px solid #202020;
+  border-radius: 22px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+}
+
+.tgs-modal-head {
+  padding: 18px 22px;
+  background: #202020;
+  color: #f6f3ea;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tgs-modal-body {
+  padding: 20px 22px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tgs-table-wrap {
+  overflow-x: auto;
+  border: 1.5px solid #ddd7c8;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.tgs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tgs-table th {
+  text-align: left;
+  padding: 11px 14px;
+  background: #f0ebe0;
+  border-bottom: 1.5px solid #ddd7c8;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #4f4b42;
+  white-space: nowrap;
+}
+
+.tgs-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid #eee9dc;
+  font-weight: 600;
+  color: #202020;
+}
+
+.tgs-table tr:last-child td {
+  border-bottom: none;
+}
+
+.tgs-empty {
+  padding: 36px 20px;
+  text-align: center;
+  border: 2px dashed #d5cebe;
+  border-radius: 16px;
+  color: #6b655a;
+  font-weight: 700;
+  font-size: 14px;
+}

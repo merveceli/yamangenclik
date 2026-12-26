@@ -7,6 +7,7 @@ export interface Word {
   category: string;
   imageKey?: string;
   imageUrl?: string | null;
+  emoji?: string;
   alts?: string[];
 }
 

@@ -2,14 +2,21 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
+  getOtherUnitLessonDistractors,
   parseArcadePackRow,
   serializeArcadePack,
   type ArcadeGameTargetSlug,
   type ArcadePackPayload,
 } from "@/lib/games/arcade-packs";
+import {
+  normalizeGameOptions,
+  type ArcadeGameOptions,
+} from "@/lib/games/arcade-pack-shared";
 import type { Difficulty, Word } from "@/games/types";
-
 import type { GrammarBlankQuestion } from "@/data/grammarQuestions";
+
+const ACTIVITY_SELECT =
+  "id, title, description, type, target_class_ids, question_count, is_published, created_at, due_date, time_limit_sec";
 
 const VALID_GAME_SLUGS = new Set<ArcadeGameTargetSlug>([
   "all",
@@ -18,6 +25,8 @@ const VALID_GAME_SLUGS = new Set<ArcadeGameTargetSlug>([
   "labirent-avcisi",
   "ucak-yolculugu",
   "hafiza-kartlari",
+  "matching",
+  "quiz_marathon",
   "bosluk-doldurma",
 ]);
 
@@ -31,9 +40,7 @@ function normalizeGrammarQuestions(raw: unknown): GrammarBlankQuestion[] {
     const answer = String(obj.answer ?? "").trim();
     const options = Array.isArray(obj.options)
       ? Array.from(
-          new Set(
-            obj.options.map((o) => String(o).trim()).filter(Boolean)
-          )
+          new Set(obj.options.map((o) => String(o).trim()).filter(Boolean))
         )
       : [];
     if (!sentence || !answer || options.length < 2) return;
@@ -65,7 +72,7 @@ function normalizeGrammarQuestions(raw: unknown): GrammarBlankQuestion[] {
   return out;
 }
 
-function normalizeWords(raw: unknown): Word[] {
+function normalizeWords(raw: unknown, idPrefix = "custom"): Word[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const out: Word[] = [];
@@ -78,20 +85,38 @@ function normalizeWords(raw: unknown): Word[] {
     const key = en.toLowerCase();
     if (seen.has(key)) return;
     seen.add(key);
+    const emoji =
+      typeof obj.emoji === "string" && obj.emoji.trim()
+        ? obj.emoji.trim().slice(0, 8)
+        : undefined;
     out.push({
       id:
         typeof obj.id === "string" && obj.id.trim()
           ? obj.id.trim()
-          : `custom_${Date.now()}_${idx}`,
+          : `${idPrefix}_${Date.now()}_${idx}`,
       en,
       tr,
       category:
         typeof obj.category === "string" && obj.category.trim()
           ? obj.category.trim()
           : "Genel",
+      ...(emoji ? { emoji } : {}),
     });
   });
   return out;
+}
+
+function normalizeDueDate(raw?: string | null): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  // Accept YYYY-MM-DD or full ISO timestamp
+  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? `${trimmed}T23:59:59.000Z`
+    : trimmed;
+  const ms = Date.parse(dateStr);
+  if (!Number.isFinite(ms)) return null;
+  return new Date(ms).toISOString();
 }
 
 export async function GET() {
@@ -103,9 +128,7 @@ export async function GET() {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("activities")
-    .select(
-      "id, title, description, type, target_class_ids, question_count, is_published, created_at"
-    )
+    .select(ACTIVITY_SELECT)
     .eq("school_id", teacher.school_id)
     .eq("type", "game")
     .order("created_at", { ascending: false });
@@ -139,6 +162,9 @@ export async function POST(request: NextRequest) {
     isPublished?: boolean;
     notes?: string;
     words?: unknown;
+    distractors?: unknown;
+    options?: Partial<ArcadeGameOptions>;
+    dueDate?: string | null;
     grammarQuestions?: unknown;
   };
   try {
@@ -157,7 +183,10 @@ export async function POST(request: NextRequest) {
 
   const isGrammar =
     body.mode === "grammar_fill" || body.gameSlug === "bosluk-doldurma";
-  const words = isGrammar ? [] : normalizeWords(body.words);
+  const words = isGrammar ? [] : normalizeWords(body.words, "word");
+  const distractors = isGrammar
+    ? []
+    : normalizeWords(body.distractors, "dist");
   const grammarQuestions = isGrammar
     ? normalizeGrammarQuestions(body.grammarQuestions)
     : [];
@@ -171,9 +200,9 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
-  if (!isGrammar && words.length < 4) {
+  if (!isGrammar && words.length < 2) {
     return NextResponse.json(
-      { error: "Bir oyun oluşturmak için en az 4 kelime seçmelisiniz." },
+      { error: "Bir oyun oluşturmak için en az 2 kelime eklemelisiniz." },
       { status: 400 }
     );
   }
@@ -188,6 +217,9 @@ export async function POST(request: NextRequest) {
       ? body.difficulty
       : "easy";
 
+  const options = normalizeGameOptions(body.options);
+  const dueDate = normalizeDueDate(body.dueDate);
+
   const payload: ArcadePackPayload = {
     mode: isGrammar ? "grammar_fill" : "vocab",
     gameSlug,
@@ -197,6 +229,8 @@ export async function POST(request: NextRequest) {
     useAsDefault: Boolean(body.useAsDefault),
     notes: body.notes?.trim() || "",
     words,
+    ...(distractors.length > 0 ? { distractors } : {}),
+    options,
     grammarQuestions: isGrammar ? grammarQuestions : undefined,
   };
 
@@ -206,13 +240,10 @@ export async function POST(request: NextRequest) {
 
   const supabase = await createSupabaseServerClient();
 
-  // If setting as default, unset other defaults for the same gameSlug in this school
   if (payload.useAsDefault) {
     const { data: existingRows } = await supabase
       .from("activities")
-      .select(
-        "id, title, description, type, target_class_ids, question_count, is_published, created_at"
-      )
+      .select(ACTIVITY_SELECT)
       .eq("school_id", teacher.school_id)
       .eq("type", "game");
 
@@ -246,11 +277,11 @@ export async function POST(request: NextRequest) {
       type: "game",
       target_class_ids: targetClassIds,
       question_count: isGrammar ? grammarQuestions.length : words.length,
+      time_limit_sec: options.timeLimitSec,
+      due_date: dueDate,
       is_published: body.isPublished !== false,
     })
-    .select(
-      "id, title, description, type, target_class_ids, question_count, is_published, created_at"
-    )
+    .select(ACTIVITY_SELECT)
     .single();
 
   if (error || !inserted) {
@@ -277,6 +308,12 @@ export async function PATCH(request: NextRequest) {
     isPublished?: boolean;
     useAsDefault?: boolean;
     title?: string;
+    gameSlug?: ArcadeGameTargetSlug;
+    options?: Partial<ArcadeGameOptions>;
+    dueDate?: string | null;
+    targetClassIds?: string[];
+    words?: unknown;
+    distractors?: unknown;
   };
   try {
     body = await request.json();
@@ -291,9 +328,7 @@ export async function PATCH(request: NextRequest) {
   const supabase = await createSupabaseServerClient();
   const { data: row, error: fetchErr } = await supabase
     .from("activities")
-    .select(
-      "id, title, description, type, target_class_ids, question_count, is_published, created_at"
-    )
+    .select(ACTIVITY_SELECT)
     .eq("id", body.id)
     .eq("school_id", teacher.school_id)
     .eq("type", "game")
@@ -312,26 +347,94 @@ export async function PATCH(request: NextRequest) {
   }
 
   const updates: Record<string, unknown> = {};
+  const nextPayload: ArcadePackPayload = { ...parsed.payload };
+  let payloadChanged = false;
+
   if (typeof body.title === "string" && body.title.trim()) {
     updates.title = body.title.trim();
   }
   if (typeof body.isPublished === "boolean") {
     updates.is_published = body.isPublished;
   }
+  if (body.dueDate !== undefined) {
+    updates.due_date = normalizeDueDate(body.dueDate);
+  }
+  if (Array.isArray(body.targetClassIds)) {
+    updates.target_class_ids = body.targetClassIds.filter(
+      (id) => typeof id === "string" && id.trim()
+    );
+  }
+
+  if (body.words !== undefined && nextPayload.mode !== "grammar_fill") {
+    const normalized = normalizeWords(body.words, "word");
+    if (normalized.length < 2) {
+      return NextResponse.json(
+        { error: "En az 2 kelime olmalıdır." },
+        { status: 400 }
+      );
+    }
+    nextPayload.words = normalized;
+    updates.question_count = normalized.length;
+    payloadChanged = true;
+  }
+
+  if (body.distractors !== undefined && nextPayload.mode !== "grammar_fill") {
+    const normalizedDist = normalizeWords(body.distractors, "dist");
+    nextPayload.distractors = normalizedDist.length > 0 ? normalizedDist : undefined;
+    payloadChanged = true;
+  }
+
+  if (body.options !== undefined) {
+    const nextOptions = normalizeGameOptions({
+      ...(nextPayload.options ?? {}),
+      ...body.options,
+    });
+    nextPayload.options = nextOptions;
+    updates.time_limit_sec = nextOptions.timeLimitSec;
+    payloadChanged = true;
+  }
+
+  // Template switch ("Şablon Değiştir")
+  if (body.gameSlug && VALID_GAME_SLUGS.has(body.gameSlug)) {
+    if (nextPayload.mode === "grammar_fill" && body.gameSlug !== "bosluk-doldurma") {
+      return NextResponse.json(
+        { error: "Grammar soruları sadece Grammar Boşluk Doldurma şablonunda kullanılabilir." },
+        { status: 400 }
+      );
+    }
+    nextPayload.gameSlug = body.gameSlug;
+    // Automatically populate cross-unit distractors when switching to target/distractor games
+    if (
+      (body.gameSlug === "kostebek-yakala" || body.gameSlug === "balon-patlat") &&
+      (!nextPayload.distractors || nextPayload.distractors.length === 0)
+    ) {
+      const auto = getOtherUnitLessonDistractors(
+        nextPayload.words,
+        nextPayload.unitSlug,
+        Math.max(8, nextPayload.words.length)
+      );
+      if (auto.length > 0) {
+        nextPayload.distractors = auto;
+      }
+    }
+    payloadChanged = true;
+  }
+
   if (typeof body.useAsDefault === "boolean") {
     if (body.useAsDefault) {
       const { data: existingRows } = await supabase
         .from("activities")
-        .select(
-          "id, title, description, type, target_class_ids, question_count, is_published, created_at"
-        )
+        .select(ACTIVITY_SELECT)
         .eq("school_id", teacher.school_id)
         .eq("type", "game");
 
       for (const r of existingRows ?? []) {
         if (r.id === row.id) continue;
         const p = parseArcadePackRow(r);
-        if (p?.payload.useAsDefault && p.payload.gameSlug === parsed.payload.gameSlug) {
+        if (
+          p?.payload.useAsDefault &&
+          p.payload.gameSlug === nextPayload.gameSlug
+        ) {
           await supabase
             .from("activities")
             .update({
@@ -345,10 +448,12 @@ export async function PATCH(request: NextRequest) {
         }
       }
     }
-    updates.description = serializeArcadePack({
-      ...parsed.payload,
-      useAsDefault: body.useAsDefault,
-    });
+    nextPayload.useAsDefault = body.useAsDefault;
+    payloadChanged = true;
+  }
+
+  if (payloadChanged) {
+    updates.description = serializeArcadePack(nextPayload);
   }
 
   const { data: updated, error: updErr } = await supabase
@@ -356,9 +461,7 @@ export async function PATCH(request: NextRequest) {
     .update(updates)
     .eq("id", row.id)
     .eq("school_id", teacher.school_id)
-    .select(
-      "id, title, description, type, target_class_ids, question_count, is_published, created_at"
-    )
+    .select(ACTIVITY_SELECT)
     .single();
 
   if (updErr || !updated) {

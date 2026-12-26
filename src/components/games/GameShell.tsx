@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Sora, DM_Sans } from "next/font/google";
 import {
   ArrowLeft,
@@ -18,7 +18,10 @@ import { GAME_MASCOT_ASSETS, type GameResult } from "@/games/types";
 import { calcReward } from "@/games/utils";
 import { createGameAudio } from "@/games/audio";
 import AddToNotebookButton from "@/components/AddToNotebookButton";
-import { useArcadeGameWords } from "@/components/games/ArcadeGameContext";
+import {
+  useArcadeGameOnResult,
+  useArcadeGameWords,
+} from "@/components/games/ArcadeGameContext";
 
 const sora = Sora({
   subsets: ["latin"],
@@ -83,8 +86,20 @@ export default function GameShell({
 }: GameShellProps) {
   const audio = useMemo(() => createGameAudio(), []);
   const allGameWords = useArcadeGameWords();
+  const onGameResult = useArcadeGameOnResult();
+  const reportedRef = useRef<GameResult | null>(null);
   const [muted, setMuted] = useState(() => audio.isMuted());
   const [showHowTo, setShowHowTo] = useState(false);
+
+  useEffect(() => {
+    if (!result) {
+      reportedRef.current = null;
+      return;
+    }
+    if (reportedRef.current === result) return;
+    reportedRef.current = result;
+    onGameResult?.(result);
+  }, [result, onGameResult]);
 
   const wrongWordsList = useMemo(() => {
     if (!result || result.wrongItemIds.length === 0) return [];

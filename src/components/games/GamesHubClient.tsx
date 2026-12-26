@@ -296,11 +296,6 @@ export default function GamesHubClient({
                 const isGrammar =
                   pack.payload.mode === "grammar_fill" ||
                   pack.payload.gameSlug === "bosluk-doldurma";
-                const targetSlug = isGrammar
-                  ? "bosluk-doldurma"
-                  : pack.payload.gameSlug === "all"
-                    ? "balon-patlat"
-                    : pack.payload.gameSlug;
                 const gameLabel =
                   ARCADE_GAME_OPTIONS.find(
                     (o) => o.slug === pack.payload.gameSlug
@@ -308,29 +303,29 @@ export default function GamesHubClient({
                 const countLabel = isGrammar
                   ? `${pack.payload.grammarQuestions?.length ?? pack.questionCount} grammar sorusu`
                   : `${pack.payload.words.length} kelime`;
+                const dueLabel = pack.dueDate
+                  ? new Date(pack.dueDate).toLocaleDateString("tr-TR", {
+                      day: "2-digit",
+                      month: "2-digit",
+                    })
+                  : null;
                 return (
                   <button
                     key={pack.id}
                     type="button"
                     onClick={() =>
-                      router.push(
-                        `/oyunlar/${targetSlug}?packId=${encodeURIComponent(
-                          pack.id
-                        )}&difficulty=${pack.payload.difficulty}`
-                      )
+                      router.push(`/oyun/${encodeURIComponent(pack.id)}`)
                     }
                     className="text-left rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 hover:border-[#FF7139] p-4 flex items-center justify-between gap-3 transition-colors"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-[#C5EF54] text-[#202020]">
+                          Ödev / Oyun
+                        </span>
                         {isGrammar && (
                           <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-[#FF7139] text-white">
                             Grammar
-                          </span>
-                        )}
-                        {pack.payload.useAsDefault && (
-                          <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-[#C5EF54] text-[#202020]">
-                            Varsayılan
                           </span>
                         )}
                         <span className="text-[11px] font-bold text-white/70">
@@ -342,6 +337,7 @@ export default function GamesHubClient({
                       </h3>
                       <p className="text-xs font-semibold text-white/65">
                         {countLabel}
+                        {dueLabel ? ` · Son teslim: ${dueLabel}` : ""}
                       </p>
                     </div>
                     <span className="w-10 h-10 rounded-xl bg-[#FF7139] text-[#202020] flex items-center justify-center shrink-0">

@@ -879,3 +879,142 @@
     height: 102px;
   }
 }
+
+/* Assigned Game Studio Homework Strip */
+.sp-game-hw {
+  background: #202020;
+  color: #f6f3ea;
+  border: 2px solid #202020;
+  border-radius: 24px;
+  padding: 20px 22px;
+  box-shadow: 0 10px 26px rgba(32, 32, 32, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sp-game-hw-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sp-game-hw-eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #c5ef54;
+}
+
+.sp-game-hw-title {
+  margin: 3px 0 0;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: clamp(17px, 2.2vw, 21px);
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.sp-game-hw-all {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #ff9a70;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sp-game-hw-all:hover {
+  text-decoration: underline;
+}
+
+.sp-game-hw-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 900px) {
+  .sp-game-hw-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .sp-game-hw-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sp-game-hw-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  text-decoration: none;
+  color: #f6f3ea;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.sp-game-hw-card:hover {
+  transform: translateY(-2px);
+  border-color: #ff7139;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.sp-game-hw-card.is-done {
+  border-color: rgba(197, 239, 84, 0.45);
+}
+
+.sp-game-hw-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+.sp-game-hw-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.sp-game-hw-meta {
+  font-size: 11px;
+  font-weight: 700;
+  color: #c5ef54;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-game-hw-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-game-hw-play {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #ff7139;
+  color: #202020;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+

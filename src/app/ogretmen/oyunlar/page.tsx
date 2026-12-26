@@ -1,12 +1,16 @@
 import { redirect } from "next/navigation";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  createSupabaseAdminClient,
+  createSupabaseServerClient,
+} from "@/lib/supabase/server";
 import { parseArcadePackRow } from "@/lib/games/arcade-packs";
-import TeacherArcadeBuilder, {
-  type BuilderClassItem,
-  type BuilderDbUnit,
-  type BuilderDbWord,
+import type {
+  BuilderClassItem,
+  BuilderDbUnit,
+  BuilderDbWord,
 } from "@/components/TeacherArcadeBuilder";
+import TeacherGameStudio from "@/components/TeacherGameStudio";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +21,7 @@ export default async function TeacherArcadeGamesPage() {
   }
 
   const supabase = await createSupabaseServerClient();
+  const admin = createSupabaseAdminClient();
   const [classesRes, unitsRes, wordsRes, packsRes] = await Promise.all([
     supabase
       .from("classes")
@@ -38,7 +43,7 @@ export default async function TeacherArcadeGamesPage() {
     supabase
       .from("activities")
       .select(
-        "id, title, description, type, target_class_ids, question_count, is_published, created_at"
+        "id, title, description, type, target_class_ids, question_count, is_published, created_at, due_date, time_limit_sec"
       )
       .eq("school_id", teacher.school_id)
       .eq("type", "game")
@@ -81,12 +86,26 @@ export default async function TeacherArcadeGamesPage() {
     .map(parseArcadePackRow)
     .filter((p): p is NonNullable<typeof p> => Boolean(p));
 
+  const submissionCounts: Record<string, number> = {};
+  if (packs.length > 0) {
+    const packIds = packs.map((p) => p.id);
+    const { data: subs } = await admin
+      .from("activity_submissions")
+      .select("activity_id")
+      .in("activity_id", packIds);
+    for (const row of subs ?? []) {
+      submissionCounts[row.activity_id] =
+        (submissionCounts[row.activity_id] ?? 0) + 1;
+    }
+  }
+
   return (
-    <TeacherArcadeBuilder
+    <TeacherGameStudio
       initialClasses={classes}
       initialUnits={units}
       initialDbWords={dbWords}
       initialPacks={packs}
+      initialSubmissionCounts={submissionCounts}
     />
   );
 }

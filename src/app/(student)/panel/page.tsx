@@ -4,6 +4,8 @@ import { ArrowRight, ChevronRight, Mic, Play, Trophy } from "lucide-react";
 import { getStudentSession } from "@/lib/auth/student-session";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { deriveClassInfo } from "@/lib/auth/student-class";
+import { listPublishedArcadePacksForStudent } from "@/lib/games/arcade-packs";
+import { getStudioTemplateMeta } from "@/lib/games/arcade-pack-shared";
 import NewHomeworkAlert from "@/components/NewHomeworkAlert";
 import "./page.css";
 
@@ -63,6 +65,7 @@ export default async function StudentHomePage() {
     { data: flashcardAssignments },
     { data: studentFlashcardSessions },
     { data: units },
+    assignedGamePacks,
   ] = await Promise.all([
     admin
       .from("students")
@@ -114,6 +117,7 @@ export default async function StudentHomePage() {
       .eq("school_id", session.schoolId)
       .order("order_index", { ascending: true })
       .limit(10),
+    listPublishedArcadePacksForStudent(session.schoolId, session.classId),
   ]);
 
   if (studentError || dailyError || classesError || allStudentsError) {
@@ -163,6 +167,9 @@ export default async function StudentHomePage() {
       .map((a) => a.deck_id)
   ).size;
   const latestHomework = pendingHomeworks[0] ?? null;
+  const pendingGamePacks = assignedGamePacks.filter(
+    (pack) => !submittedIds.has(pack.id)
+  );
 
   const goal = Number(student?.daily_word_goal ?? 5);
   const practiced = Number(daily?.words_practiced ?? 0);
@@ -212,6 +219,62 @@ export default async function StudentHomePage() {
           latestType={latestHomework?.type ?? "homework"}
           latestDueDate={latestHomework?.due_date ?? null}
         />
+      )}
+
+      {assignedGamePacks.length > 0 && (
+        <section className="sp-game-hw" aria-label="Oyun ödevleri">
+          <div className="sp-game-hw-head">
+            <div>
+              <span className="sp-game-hw-eyebrow">
+                {pendingGamePacks.length > 0
+                  ? `Yeni Ödev / Oyun (${pendingGamePacks.length})`
+                  : "Öğretmenin Oyun Ödevleri"}
+              </span>
+              <h2 className="sp-game-hw-title">
+                {pendingGamePacks.length > 0
+                  ? "Öğretmeninin atadığı oyunlar seni bekliyor!"
+                  : "Oyun ödevlerini tekrar oynayıp rekorunu kır"}
+              </h2>
+            </div>
+            <Link href="/oyunlar" className="sp-game-hw-all">
+              Tüm Oyunlar →
+            </Link>
+          </div>
+          <div className="sp-game-hw-grid">
+            {assignedGamePacks.slice(0, 3).map((pack) => {
+              const tpl = getStudioTemplateMeta(pack.payload.gameSlug);
+              const done = submittedIds.has(pack.id);
+              const dueText = pack.dueDate
+                ? new Date(pack.dueDate).toLocaleDateString("tr-TR", {
+                    day: "2-digit",
+                    month: "2-digit",
+                  })
+                : null;
+              return (
+                <Link
+                  key={pack.id}
+                  href={`/oyun/${encodeURIComponent(pack.id)}`}
+                  className={`sp-game-hw-card ${done ? "is-done" : ""}`}
+                >
+                  <span className="sp-game-hw-icon" aria-hidden="true">
+                    {tpl?.emoji ?? "🎮"}
+                  </span>
+                  <div className="sp-game-hw-info">
+                    <div className="sp-game-hw-meta">
+                      {tpl?.label ?? "Kelime Oyunu"}
+                      {dueText ? ` · Son: ${dueText}` : ""}
+                      {done ? " · Tamamlandı ✓" : " · Yeni"}
+                    </div>
+                    <div className="sp-game-hw-name">{pack.title}</div>
+                  </div>
+                  <span className="sp-game-hw-play" aria-hidden="true">
+                    <Play size={14} fill="currentColor" />
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {/* 1. HAFTALIK ÜNİTE HERO BANNER */}
