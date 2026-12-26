@@ -307,11 +307,13 @@ export default function BalonPatlatGame({
         ctx.stroke();
 
         // Word label
+        const label = b.word.en.trim();
+        const fontPx = label.length > 12 ? 11 : label.length > 9 ? 12 : 14;
         ctx.fillStyle = "#FFFFFF";
-        ctx.font = "bold 14px sans-serif";
+        ctx.font = `bold ${fontPx}px sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(b.word.en, drawX, drawY, b.radius * 1.75);
+        ctx.fillText(label, drawX, drawY, b.radius * 1.82);
       }
 
       if (missedCorrect && !paused && !result) {
@@ -432,7 +434,7 @@ export default function BalonPatlatGame({
                   </span>
                 )}
               </div>
-              <div className="font-[family-name:var(--font-sora)] text-lg sm:text-xl font-bold text-white truncate">
+              <div className="game-prompt-safe font-[family-name:var(--font-sora)] font-bold text-white">
                 {currentWord.tr}
               </div>
             </div>
@@ -474,7 +476,7 @@ export default function BalonPatlatGame({
                 const entity = balloonsRef.current.find((b) => b.id === mb.id);
                 if (entity) handlePopBalloon(entity);
               }}
-              className={`min-h-[48px] px-3 py-2 rounded-xl border-2 font-bold text-sm truncate active:scale-95 transition touch-manipulation ${
+              className={`game-text-safe min-h-[48px] px-2.5 py-2 rounded-xl border-2 font-bold active:scale-95 transition touch-manipulation ${
                 mb.popped
                   ? "bg-white/5 border-white/10 text-white/30 line-through"
                   : "bg-white/10 border-white/25 text-white hover:bg-[#FF7139] hover:text-[#18181b]"

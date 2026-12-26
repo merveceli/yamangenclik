@@ -3,6 +3,7 @@ import { getStudentSession } from "@/lib/auth/student-session";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { deriveClassInfo } from "@/lib/auth/student-credentials";
 import { getStudentNotificationFeed } from "@/lib/notifications";
+import { isValidAvatarValue } from "@/lib/avatars";
 import StudentShell from "@/components/StudentShell";
 
 export default async function StudentLayout({
@@ -20,7 +21,7 @@ export default async function StudentLayout({
     admin
       .from("students")
       .select(
-        "id, school_number, first_name, last_name, class_name, gender, total_points, stars"
+        "id, school_number, first_name, last_name, class_name, gender, total_points, stars, preferences"
       )
       .eq("id", session.studentId)
       .single(),
@@ -40,6 +41,14 @@ export default async function StudentLayout({
     student.gender ?? session.gender
   );
 
+  const rawAvatar =
+    student.preferences &&
+    typeof student.preferences === "object" &&
+    "avatarUrl" in student.preferences
+      ? (student.preferences as { avatarUrl?: unknown }).avatarUrl
+      : null;
+  const initialAvatarUrl = isValidAvatarValue(rawAvatar) ? rawAvatar : null;
+
   return (
     <StudentShell
       studentId={student.id}
@@ -50,6 +59,7 @@ export default async function StudentLayout({
       gender={gender}
       totalPoints={student.total_points}
       stars={student.stars}
+      initialAvatarUrl={initialAvatarUrl}
       initialPoolNotification={initialNotificationFeed.poolNotification}
       initialNotificationFeed={initialNotificationFeed}
     >

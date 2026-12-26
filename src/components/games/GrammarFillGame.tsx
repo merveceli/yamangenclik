@@ -172,80 +172,80 @@ export default function GrammarFillGame({
 
   if (finished) {
     return (
-      <div className="max-w-2xl mx-auto rounded-3xl bg-[#FFFDF7] border-2 border-[#202020] shadow-[8px_8px_0_rgba(32,32,32,0.12)] overflow-hidden">
-        <div className="bg-[#202020] text-[#F6F3EA] p-6 sm:p-8 text-center space-y-3">
-          <div className="w-16 h-16 rounded-2xl bg-[#C5EF54] text-[#202020] flex items-center justify-center mx-auto">
-            <Trophy className="w-8 h-8" />
+      <div className="max-w-2xl w-full max-h-[90dvh] flex flex-col mx-auto rounded-3xl bg-[#FFFDF7] border-2 border-[#202020] shadow-[8px_8px_0_rgba(32,32,32,0.12)] overflow-hidden">
+        <div className="sticky top-0 z-10 shrink-0 bg-[#202020] text-[#F6F3EA] p-5 sm:p-6 text-center space-y-2">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#C5EF54] text-[#202020] flex items-center justify-center mx-auto">
+            <Trophy className="w-7 h-7" />
           </div>
           <div className="text-xs font-black uppercase tracking-wider text-[#C5EF54]">
             Tebrikler! Oyun Tamamlandı
           </div>
-          <h2 className="text-2xl sm:text-3xl font-black text-white">
+          <h2 className="game-prompt-safe font-black text-white">
             {title}
           </h2>
-          <p className="text-sm font-semibold text-white/75">
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
+          <p className="text-sm font-semibold text-[#5C554C] text-center">
             {accuracy >= 80
               ? "Harika iş çıkardın! Grammar kurallarına çok hakimsin."
               : accuracy >= 50
                 ? "Güzel ilerliyorsun! Tekrar oynayarak tam puan alabilirsin."
                 : "Bir kez daha deneyelim, bu sefer çok daha iyi olacak!"}
           </p>
-        </div>
-
-        <div className="p-6 sm:p-8 space-y-6">
-          <div className="grid grid-cols-3 gap-3 text-center">
-            <div className="rounded-2xl bg-[#F6F3EA] border border-[#DDD7C8] p-4">
-              <div className="text-2xl font-black text-[#FF7139]">{score}</div>
-              <div className="text-[11px] font-extrabold text-[#6E6759]">
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-3 text-center">
+            <div className="rounded-2xl bg-[#F6F3EA] border border-[#DDD7C8] p-3 sm:p-4">
+              <div className="text-xl sm:text-2xl font-black text-[#FF7139]">{score}</div>
+              <div className="game-text-safe font-extrabold text-[#6E6759]">
                 Toplam Puan
               </div>
             </div>
-            <div className="rounded-2xl bg-[#F6F3EA] border border-[#DDD7C8] p-4">
-              <div className="text-2xl font-black text-emerald-600">
+            <div className="rounded-2xl bg-[#F6F3EA] border border-[#DDD7C8] p-3 sm:p-4">
+              <div className="text-xl sm:text-2xl font-black text-emerald-600">
                 {correctCount}/{total}
               </div>
-              <div className="text-[11px] font-extrabold text-[#6E6759]">
+              <div className="game-text-safe font-extrabold text-[#6E6759]">
                 Doğru (%{accuracy})
               </div>
             </div>
-            <div className="rounded-2xl bg-[#F6F3EA] border border-[#DDD7C8] p-4">
-              <div className="text-2xl font-black text-[#202020]">
+            <div className="rounded-2xl bg-[#F6F3EA] border border-[#DDD7C8] p-3 sm:p-4">
+              <div className="text-xl sm:text-2xl font-black text-[#202020]">
                 {bestStreak}x
               </div>
-              <div className="text-[11px] font-extrabold text-[#6E6759]">
+              <div className="game-text-safe font-extrabold text-[#6E6759]">
                 En İyi Seri
               </div>
             </div>
           </div>
+        </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={handleRestart}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-[#FF7139] hover:bg-[#eb612a] text-white text-sm font-black transition-colors"
+        <div className="sticky bottom-0 z-10 shrink-0 bg-[#F3EDE2] border-t border-[#DDD7C8] p-4 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleRestart}
+            className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#FF7139] hover:bg-[#eb612a] text-white text-sm font-black transition-colors touch-manipulation"
+          >
+            <RotateCcw className="w-4 h-4" />
+            Tekrar Oyna
+          </button>
+          {whatsappUrl && (
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#25D366] hover:bg-[#1fb959] text-white text-sm font-black transition-colors touch-manipulation"
             >
-              <RotateCcw className="w-4 h-4" />
-              Tekrar Oyna
-            </button>
-            {whatsappUrl && (
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-[#25D366] hover:bg-[#1fb959] text-white text-sm font-black transition-colors"
-              >
-                <Share2 className="w-4 h-4" />
-                WhatsApp&apos;ta Paylaş
-              </a>
-            )}
-            <Link
-              href={backHref}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white border-2 border-[#DDD7C8] hover:border-[#202020] text-[#202020] text-sm font-black transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              {backLabel}
-            </Link>
-          </div>
+              <Share2 className="w-4 h-4" />
+              WhatsApp&apos;ta Paylaş
+            </a>
+          )}
+          <Link
+            href={backHref}
+            className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-white border-2 border-[#DDD7C8] hover:border-[#202020] text-[#202020] text-sm font-black transition-colors touch-manipulation"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            {backLabel}
+          </Link>
         </div>
       </div>
     );
@@ -270,7 +270,7 @@ export default function GrammarFillGame({
             <Sparkles className="w-3.5 h-3.5" />
             Grammar Boşluk Doldurma
           </div>
-          <h1 className="text-base sm:text-lg font-black text-white truncate">
+          <h1 className="game-prompt-safe font-black text-white">
             {title}
           </h1>
           {notes && (
@@ -392,9 +392,9 @@ export default function GrammarFillGame({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {current.shuffledOptions.map((opt) => {
               const isChosen =
-                selectedOption?.toLowerCase() === opt.toLowerCase();
+                selectedOption?.trim().toLowerCase() === opt.trim().toLowerCase();
               const isRightOpt =
-                opt.toLowerCase() === current.answer.toLowerCase();
+                opt.trim().toLowerCase() === current.answer.trim().toLowerCase();
 
               let style =
                 "bg-white border-[#DDD7C8] text-[#202020] hover:border-[#202020] hover:bg-[#F6F3EA] active:scale-[0.98]";
@@ -420,9 +420,9 @@ export default function GrammarFillGame({
                     e.preventDefault();
                     submitAnswer(opt);
                   }}
-                  className={`min-h-[52px] px-5 py-3.5 rounded-2xl border-2 text-base sm:text-lg font-black flex items-center justify-between gap-2 transition-all touch-manipulation select-none cursor-pointer ${style}`}
+                  className={`game-text-safe min-h-[52px] px-4 py-3 rounded-2xl border-2 font-black flex items-center justify-between gap-2 transition-all touch-manipulation select-none cursor-pointer ${style}`}
                 >
-                  <span>{opt}</span>
+                  <span className="game-text-safe text-left">{opt}</span>
                   {isSubmitted && isRightOpt && (
                     <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                   )}

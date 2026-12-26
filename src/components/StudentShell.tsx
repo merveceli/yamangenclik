@@ -25,10 +25,13 @@ import {
   CheckCheck,
   AlertCircle,
   GraduationCap,
+  Camera,
 } from "lucide-react";
 import PreferencesHydrator from "@/components/PreferencesHydrator";
 import PoolNotificationBanner from "@/components/PoolNotificationBanner";
 import PWAInstallButton from "@/components/PWAInstallButton";
+import StudentAvatarModal from "@/components/StudentAvatarModal";
+import { resolveAvatarSrc } from "@/lib/avatars";
 import type {
   NotificationCategory,
   PoolNotificationSummary,
@@ -117,6 +120,7 @@ export default function StudentShell({
   gender,
   totalPoints,
   stars,
+  initialAvatarUrl = null,
   initialPoolNotification = null,
   initialNotificationFeed = null,
   children,
@@ -129,6 +133,7 @@ export default function StudentShell({
   gender: string;
   totalPoints: number;
   stars: number;
+  initialAvatarUrl?: string | null;
   initialPoolNotification?: PoolNotificationSummary | null;
   initialNotificationFeed?: StudentNotificationFeed | null;
   children: React.ReactNode;
@@ -138,6 +143,9 @@ export default function StudentShell({
   const beaconSentRef = useRef(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
+
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(initialAvatarUrl);
+  const [avatarModalOpen, setAvatarModalOpen] = useState(false);
 
   const [hasUnreadPoolNotif, setHasUnreadPoolNotif] = useState(
     Boolean(initialPoolNotification)
@@ -156,6 +164,9 @@ export default function StudentShell({
   const [notifLoading, setNotifLoading] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const resolvedAvatarSrc = resolveAvatarSrc(avatarUrl, gender);
+  const mustChooseAvatar = !avatarUrl;
 
   const totalNotifCount = notifFeed.unreadCount || (hasUnreadPoolNotif ? 1 : 0);
 
@@ -584,7 +595,7 @@ export default function StudentShell({
                 <div className="ys-avatar">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/images/student-avatar-default.webp"
+                    src={resolvedAvatarSrc}
                     alt={`${firstName} ${lastName}`}
                     className="ys-avatar-img"
                   />
@@ -603,7 +614,7 @@ export default function StudentShell({
                     <div className="ys-profile-menu-avatar">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src="/images/student-avatar-default.webp"
+                        src={resolvedAvatarSrc}
                         alt={`${firstName} ${lastName}`}
                         className="ys-avatar-img"
                       />
@@ -654,6 +665,18 @@ export default function StudentShell({
                       <ShoppingBag size={16} />
                       Maskot Mağazası
                     </Link>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="ys-profile-menu-link"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        setAvatarModalOpen(true);
+                      }}
+                    >
+                      <Camera size={16} />
+                      Avatarımı Değiştir
+                    </button>
                     <Link
                       href="/ayarlar"
                       role="menuitem"
@@ -755,7 +778,7 @@ export default function StudentShell({
               <div className="ys-profile-menu-avatar">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/images/student-avatar-default.webp"
+                  src={resolvedAvatarSrc}
                   alt={`${firstName} ${lastName}`}
                   className="ys-avatar-img"
                 />
@@ -779,6 +802,17 @@ export default function StudentShell({
             </div>
 
             <div className="ys-mobile-sheet-grid">
+              <button
+                type="button"
+                className="ys-mobile-sheet-link"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setAvatarModalOpen(true);
+                }}
+              >
+                <Camera size={19} />
+                <span>Avatarım</span>
+              </button>
               {MOBILE_MORE_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = isActive(item);
@@ -807,6 +841,21 @@ export default function StudentShell({
             </button>
           </div>
         </div>
+      )}
+
+      {(mustChooseAvatar || avatarModalOpen) && (
+        <StudentAvatarModal
+          studentName={`${firstName} ${lastName}`.trim()}
+          gender={gender}
+          initialAvatarUrl={avatarUrl}
+          required={mustChooseAvatar}
+          onClose={mustChooseAvatar ? undefined : () => setAvatarModalOpen(false)}
+          onSaved={(savedUrl) => {
+            setAvatarUrl(savedUrl);
+            setAvatarModalOpen(false);
+            router.refresh();
+          }}
+        />
       )}
     </div>
   );

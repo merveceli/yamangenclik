@@ -9,6 +9,7 @@ export interface StudentPreferences {
   ttsSpeed: TtsSpeed;
   theme: UiTheme;
   fontSize: UiFontSize;
+  avatarUrl?: string | null;
 }
 
 export const DEFAULT_PREFERENCES: StudentPreferences = {
@@ -31,14 +32,21 @@ export function normalizePreferences(
         : DEFAULT_PREFERENCES.soundEffects,
     ttsSpeed: input?.ttsSpeed === "slow" ? "slow" : "normal",
     theme:
-      input?.theme === "soft" || input?.theme === "contrast"
-        ? input.theme
+      input?.theme === "soft" || rawTheme(input?.theme)
+        ? (input?.theme as UiTheme)
         : "cream",
     fontSize:
       input?.fontSize === "large" || input?.fontSize === "xlarge"
         ? input.fontSize
         : "normal",
+    ...(typeof input?.avatarUrl === "string" && input.avatarUrl.trim()
+      ? { avatarUrl: input.avatarUrl.trim() }
+      : {}),
   };
+}
+
+function rawTheme(t: unknown): boolean {
+  return t === "soft" || t === "contrast";
 }
 
 export function readStoredPreferences(): StudentPreferences {

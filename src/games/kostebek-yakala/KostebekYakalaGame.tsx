@@ -36,7 +36,9 @@ export default function KostebekYakalaGame({
   const categories = useMemo(() => {
     const counts = new Map<string, number>();
     for (const w of words) {
-      counts.set(w.category, (counts.get(w.category) ?? 0) + 1);
+      const key = (w.category ?? "").trim().toLowerCase();
+      if (!key) continue;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     return Array.from(counts.entries())
       .filter(([, count]) => count >= 2)
@@ -156,7 +158,10 @@ export default function KostebekYakalaGame({
         )
       );
 
-      if (mole.word.category === targetCategory) {
+      if (
+        (mole.word.category ?? "").trim().toLowerCase() ===
+        targetCategory.trim().toLowerCase()
+      ) {
         audio.sfx("correct");
         const nextStreak = streak + 1;
         const mult = nextStreak >= 3 ? 2 : 1;
@@ -245,7 +250,7 @@ export default function KostebekYakalaGame({
         <div className="flex flex-wrap items-center justify-between gap-2 bg-white/10 border border-white/15 rounded-2xl px-4 py-3">
           <div>
             <div className="text-xs text-slate-300">Hedef kategori</div>
-            <div className="font-[family-name:var(--font-sora)] text-xl font-bold text-[#FF7139]">
+            <div className="game-prompt-safe font-[family-name:var(--font-sora)] font-bold text-[#FF7139]">
               {getCategoryPrompt(targetCategory)}
             </div>
           </div>
@@ -259,7 +264,7 @@ export default function KostebekYakalaGame({
 
         {/* Grassy Garden Grid */}
         <div
-          className="rounded-3xl bg-gradient-to-b from-[#C5EF54]/25 to-[#18181b]/50 border-2 border-white/15 p-3 sm:p-6 grid gap-2.5 sm:gap-4"
+          className="rounded-3xl bg-gradient-to-b from-[#C5EF54]/25 to-[#18181b]/50 border-2 border-white/15 p-2 sm:p-5 grid gap-2 sm:gap-3.5"
           style={{
             gridTemplateColumns: `repeat(${cfg.cols}, minmax(0, 1fr))`,
           }}
@@ -275,41 +280,43 @@ export default function KostebekYakalaGame({
                   handleTapHole(idx);
                 }}
                 aria-label={`Delik ${idx + 1}`}
-                className="relative h-28 sm:h-32 rounded-2xl bg-[#18181b]/80 border-2 border-white/15 flex flex-col items-center justify-end p-2 overflow-hidden active:scale-95 transition-transform touch-manipulation select-none"
+                className="relative min-h-[118px] sm:min-h-[136px] rounded-2xl bg-[#18181b]/80 border-2 border-white/15 flex flex-col items-center justify-end p-1.5 sm:p-2 overflow-visible active:scale-95 transition-transform touch-manipulation select-none"
               >
                 {/* Hole rim */}
-                <div className="w-[82%] h-5 rounded-full bg-[#202020] mb-1" />
+                <div className="w-[82%] h-4 sm:h-5 rounded-full bg-[#202020] mb-1 shrink-0" />
 
                 {/* Mole */}
                 {mole && (
                   <div
-                    className={`absolute inset-x-2 bottom-3 flex flex-col items-center transition-all duration-150 ${
+                    className={`w-full flex flex-col items-center -mt-20 sm:-mt-24 mb-1 transition-all duration-150 ${
                       mole.caught ? "opacity-0 scale-75" : "opacity-100 scale-100"
                     }`}
                   >
                     {mole.caught && (
-                      <Sparkles className="w-6 h-6 text-[#FF7139] mb-1" />
+                      <Sparkles className="w-5 h-5 text-[#FF7139] mb-0.5" />
                     )}
-                    <div className="px-2 py-1 rounded-xl bg-white text-[#202020] border-2 border-[#202020] font-bold text-xs sm:text-sm shadow mb-1 max-w-full flex items-center gap-1.5">
+                    <div className="w-full px-1.5 py-1 rounded-xl bg-white text-[#202020] border-2 border-[#202020] font-bold shadow mb-1 flex flex-col items-center justify-center gap-0.5">
                       <WordImageThumb
                         english={mole.word.en}
                         turkish={mole.word.tr}
                         wordId={mole.word.id}
                         imageUrl={mole.word.imageUrl}
                         size="xs"
-                        className="w-7 h-7 rounded-md border-black/10"
+                        className="w-6 h-6 sm:w-7 sm:h-7 rounded-md border-black/10 shrink-0"
                       />
-                      <span className="truncate">{mole.word.en}</span>
+                      <span className="game-text-safe w-full text-center font-extrabold text-[#202020]">
+                        {mole.word.en}
+                      </span>
                     </div>
-                    <div className="w-14 h-10 rounded-t-full bg-[#8D6E63] border-2 border-[#202020] flex items-center justify-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-[#202020]" />
-                      <span className="w-2 h-2 rounded-full bg-[#202020]" />
+                    <div className="w-12 h-8 sm:w-14 sm:h-10 rounded-t-full bg-[#8D6E63] border-2 border-[#202020] flex items-center justify-center gap-2 shrink-0">
+                      <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#202020]" />
+                      <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#202020]" />
                     </div>
                   </div>
                 )}
 
                 {idx < 9 && (
-                  <span className="absolute top-1.5 left-2 text-[11px] font-mono text-slate-300/70">
+                  <span className="absolute top-1 left-1.5 text-[10px] font-mono text-slate-300/70">
                     {idx + 1}
                   </span>
                 )}

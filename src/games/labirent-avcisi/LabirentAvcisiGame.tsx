@@ -107,7 +107,9 @@ export default function LabirentAvcisiGame({
       const corners = getCornerPositions(cfg.size);
       tokensRef.current = options.map((w, i) => ({
         word: w,
-        isCorrect: w.id === target.id,
+        isCorrect:
+          w.id === target.id ||
+          w.en.trim().toLowerCase() === target.en.trim().toLowerCase(),
         pos: corners[i],
         collected: false,
       }));
@@ -492,7 +494,7 @@ export default function LabirentAvcisiGame({
               <div className="text-xs text-slate-300">
                 Soru {questionIdx + 1} / {questionPool.length}
               </div>
-              <div className="font-[family-name:var(--font-sora)] text-lg font-bold truncate">
+              <div className="game-prompt-safe font-[family-name:var(--font-sora)] font-bold">
                 {currentWord.tr}
               </div>
             </div>

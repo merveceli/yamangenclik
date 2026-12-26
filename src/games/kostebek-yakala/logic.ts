@@ -61,12 +61,15 @@ export function pickNextWord(
   lastWordId: string | null
 ): Word | null {
   if (words.length === 0) return null;
+  const normalizedTarget = targetCategory.trim().toLowerCase();
   const wantTarget = Math.random() < 0.55;
-  const primary = words.filter(
-    (w) =>
+  const primary = words.filter((w) => {
+    const wordCat = (w.category ?? "").trim().toLowerCase();
+    return (
       w.id !== lastWordId &&
-      (wantTarget ? w.category === targetCategory : w.category !== targetCategory)
-  );
+      (wantTarget ? wordCat === normalizedTarget : wordCat !== normalizedTarget)
+    );
+  });
   const pool =
     primary.length > 0
       ? primary

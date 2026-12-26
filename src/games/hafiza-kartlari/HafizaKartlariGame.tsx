@@ -107,7 +107,11 @@ export default function HafizaKartlariGame({
         const first = cards.find((c) => c.uid === nextSelected[0]);
         const second = card;
 
-        if (first && first.wordId === second.wordId) {
+        if (
+          first &&
+          (first.wordId === second.wordId ||
+            first.en.trim().toLowerCase() === second.en.trim().toLowerCase())
+        ) {
           audio.sfx("correct");
           audio.speak(second.en);
           const nextCombo = combo + 1;
@@ -320,7 +324,7 @@ export default function HafizaKartlariGame({
                 aria-label={`Kart ${idx + 1}, ${stateLabel}${
                   card.flipped || card.matched ? `: ${card.label}` : ""
                 }`}
-                className={`min-h-[78px] sm:min-h-[96px] rounded-2xl border-2 p-1.5 sm:p-2 flex flex-col items-center justify-center gap-1 text-center font-bold text-[11px] sm:text-sm transition-all duration-[200ms] motion-reduce:transition-none touch-manipulation select-none active:scale-95 overflow-hidden cursor-pointer ${
+                className={`min-h-[82px] sm:min-h-[96px] rounded-2xl border-2 p-1.5 sm:p-2 flex flex-col items-center justify-center gap-1 text-center font-bold transition-all duration-[200ms] motion-reduce:transition-none touch-manipulation select-none active:scale-95 overflow-visible cursor-pointer ${
                   card.matched
                     ? "bg-[#C5EF54]/20 border-[#C5EF54] text-[#C5EF54]"
                     : card.flipped
@@ -338,7 +342,7 @@ export default function HafizaKartlariGame({
                         imageUrl={card.imageUrl}
                         size="fill"
                         fallback={
-                          <span className="break-words leading-tight px-1">
+                          <span className="game-text-safe px-1">
                             {card.tr}
                           </span>
                         }
@@ -356,7 +360,7 @@ export default function HafizaKartlariGame({
                           className="border-black/10"
                         />
                       )}
-                      <span className="break-words leading-tight">
+                      <span className="game-text-safe">
                         {card.label}
                       </span>
                     </>

@@ -414,7 +414,7 @@ export default function UcakYolculuguGame({
                   </span>
                 )}
               </div>
-              <div className="font-[family-name:var(--font-sora)] text-lg sm:text-xl font-bold truncate">
+              <div className="game-prompt-safe font-[family-name:var(--font-sora)] font-bold">
                 {currentWord.tr}
               </div>
             </div>

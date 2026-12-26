@@ -66,7 +66,9 @@ export function buildQuestionBalloons(
     return {
       id: `${word.id}-${idx}`,
       word,
-      isCorrect: word.id === target.id,
+      isCorrect:
+        word.id === target.id ||
+        word.en.trim().toLowerCase() === target.en.trim().toLowerCase(),
       x: baseX,
       y: canvasHeight + radius + yOffset,
       radius, // diameter >= 60px (>= 56px)

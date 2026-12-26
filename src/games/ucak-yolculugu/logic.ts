@@ -38,7 +38,9 @@ export function buildLaneClouds(
 
   return options.map((word, lane) => ({
     word,
-    isCorrect: word.id === target.id,
+    isCorrect:
+      word.id === target.id ||
+      word.en.trim().toLowerCase() === target.en.trim().toLowerCase(),
     lane,
     x: canvasWidth + 90,
     y: lane * laneHeight + laneHeight / 2,

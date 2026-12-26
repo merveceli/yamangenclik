@@ -101,7 +101,8 @@ const IMAGE_ICON_MAP: Record<string, LucideIcon> = {
 };
 
 function getWordIcon(word: string, allWords: CurriculumWord[]): LucideIcon | null {
-  const matched = allWords.find((item) => item.word === word);
+  const key = word.trim().toLowerCase();
+  const matched = allWords.find((item) => item.word.trim().toLowerCase() === key);
   if (!matched) return null;
   return IMAGE_ICON_MAP[matched.imageKey] ?? Sparkles;
 }
@@ -496,7 +497,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
         })
         .join("");
 
-      if (found.toLowerCase() === targetWord.toLowerCase()) {
+      if (found.trim().toLowerCase() === targetWord.trim().toLowerCase()) {
         markCorrect(currentWord);
       } else {
         markIncorrect(currentWord);
@@ -542,14 +543,14 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
 
   const handleRevealNextLetter = () => {
     if (!currentWord || mode !== "letter_order") return;
-    const cleanTarget = currentWord.word.replace(/\s+/g, "").toLowerCase();
+    const cleanTarget = currentWord.word.replace(/\s+/g, "").trim().toLowerCase();
     const nextPos = selectedLetters.length;
     if (nextPos >= cleanTarget.length) return;
     const neededChar = cleanTarget[nextPos];
     const matchIndex = letterTiles.findIndex(
       (tile, idx) =>
         !selectedLetters.includes(idx) &&
-        tile.letter.toLowerCase() === neededChar
+        tile.letter.trim().toLowerCase() === neededChar
     );
     if (matchIndex !== -1) {
       const next = [...selectedLetters, matchIndex];
@@ -589,39 +590,41 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
   if (finished) {
     const correctCount = answers.filter((answer) => answer.isCorrect).length;
     return (
-      <div className="mx-auto max-w-lg space-y-5 rounded-3xl border border-[#DDD7C8] bg-white p-8 text-center shadow-lg">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-amber-100 text-amber-600">
-          <Trophy className="h-9 w-9" />
-        </div>
-        <h2 className="text-2xl font-black text-slate-900">Harika İş!</h2>
-        <p className="text-sm font-bold text-slate-600">
-          {correctCount} kelimeyi başarıyla tamamladın.
-        </p>
-        {result && (
-          <div className="rounded-2xl bg-[#FFFDF7] p-4 font-extrabold text-[#202020]">
-            +{result.score} Puan ve +{result.starsEarned} Yıldız kazandın!
+      <div className="mx-auto max-w-lg w-full max-h-[90dvh] flex flex-col overflow-hidden rounded-3xl border border-[#DDD7C8] bg-white text-center shadow-lg">
+        <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-4">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-amber-100 text-amber-600">
+            <Trophy className="h-9 w-9" />
           </div>
-        )}
-        {submitError && (
-          <p
-            role="alert"
-            className="rounded-2xl bg-amber-50 p-3 text-sm font-bold text-amber-900"
-          >
-            {submitError}
+          <h2 className="text-2xl font-black text-slate-900">Harika İş!</h2>
+          <p className="text-sm font-bold text-slate-600">
+            {correctCount} kelimeyi başarıyla tamamladın.
           </p>
-        )}
-        <div className="flex items-center justify-center gap-3 pt-2">
+          {result && (
+            <div className="rounded-2xl bg-[#FFFDF7] border border-[#DDD7C8] p-4 font-extrabold text-[#202020]">
+              +{result.score} Puan ve +{result.starsEarned} Yıldız kazandın!
+            </div>
+          )}
+          {submitError && (
+            <p
+              role="alert"
+              className="rounded-2xl bg-amber-50 p-3 text-sm font-bold text-amber-900"
+            >
+              {submitError}
+            </p>
+          )}
+        </div>
+        <div className="sticky bottom-0 shrink-0 border-t border-[#DDD7C8] bg-[#FAF7F0] p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5">
           <button
             type="button"
             onClick={startGame}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-[#202020] px-5 py-3 text-sm font-extrabold text-[#F6F3EA] hover:bg-[#333333] transition"
+            className="min-h-[48px] inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#202020] px-5 py-3 text-sm font-extrabold text-[#F6F3EA] hover:bg-[#333333] transition touch-manipulation"
           >
             <RotateCcw className="h-4 w-4" />
             Tekrar Oyna
           </button>
           <Link
             href="/oyunlar"
-            className="rounded-2xl bg-slate-100 px-5 py-3 text-sm font-extrabold text-slate-700 hover:bg-slate-200"
+            className="min-h-[48px] inline-flex items-center justify-center rounded-2xl bg-white border border-[#DDD7C8] px-5 py-3 text-sm font-extrabold text-slate-800 hover:bg-slate-100 touch-manipulation"
           >
             Oyunlara Dön
           </Link>
@@ -641,7 +644,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
 
   return (
     <div
-      className="game-touch-stage relative mx-auto max-w-3xl space-y-4 pb-10 sm:pb-6"
+      className="game-touch-stage relative mx-auto w-full max-w-[min(48rem,100vw)] overflow-x-clip space-y-4 pb-10 sm:pb-6"
       onPointerUp={() => setIsDraggingGrid(false)}
       onPointerCancel={() => setIsDraggingGrid(false)}
     >
@@ -810,7 +813,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
             showImages
             onSpeak={(option) => speak(option, 0.95)}
             onChoose={(choice) =>
-              choice === currentWord.word
+              choice.trim().toLowerCase() === currentWord.word.trim().toLowerCase()
                 ? markCorrect(currentWord)
                 : markIncorrect(currentWord)
             }
@@ -857,7 +860,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
             showImages
             onSpeak={(option) => speak(option, 0.95)}
             onChoose={(choice) =>
-              choice === currentWord.word
+              choice.trim().toLowerCase() === currentWord.word.trim().toLowerCase()
                 ? markCorrect(currentWord)
                 : markIncorrect(currentWord)
             }
@@ -1028,7 +1031,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                       setFeedback(null);
                       setFeedbackWordId(null);
                     }}
-                    className={`min-h-[64px] w-full cursor-pointer rounded-2xl border-2 p-3 text-left text-xs font-bold leading-relaxed sm:text-sm touch-manipulation select-none ${
+                    className={`game-text-safe min-h-[64px] w-full cursor-pointer rounded-2xl border-2 p-2.5 sm:p-3 text-left font-bold touch-manipulation select-none ${
                       done
                         ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                         : active
@@ -1056,7 +1059,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                         e.preventDefault();
                         selectMatchingWord(word.id);
                       }}
-                      className={`flex min-h-[64px] flex-1 cursor-pointer items-center justify-center gap-2.5 rounded-2xl border-2 p-2.5 text-center text-sm font-black sm:text-base touch-manipulation select-none ${
+                      className={`game-text-safe flex min-h-[64px] flex-1 min-w-0 cursor-pointer flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2.5 rounded-2xl border-2 p-2 text-center font-black touch-manipulation select-none ${
                         done
                           ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                           : "border-[#DDD7C8] bg-[#FFFDF7]/50 text-slate-800 hover:border-[#DDD7C8] disabled:cursor-not-allowed disabled:opacity-50"
@@ -1068,7 +1071,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                         exampleSentence={fullSentence(word)}
                         size="xs"
                       />
-                      <span>{word.word}</span>
+                      <span className="game-text-safe">{word.word}</span>
                     </button>
                     <button
                       type="button"
@@ -1157,8 +1160,8 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                         )
                         .join("");
                       if (
-                        formed.toLowerCase() ===
-                        currentWord.word.replace(/\s+/g, "").toLowerCase()
+                        formed.trim().toLowerCase() ===
+                        currentWord.word.replace(/\s+/g, "").trim().toLowerCase()
                       ) {
                         markCorrect(currentWord, true);
                       } else {
@@ -1309,7 +1312,9 @@ function WordChoices({
       {options.map((option, index) => {
         const Icon = showIcons ? getWordIcon(option, curriculumData) : null;
         const matched = showImages
-          ? curriculumData.find((item) => item.word === option)
+          ? curriculumData.find(
+              (item) => item.word.trim().toLowerCase() === option.trim().toLowerCase()
+            )
           : undefined;
         return (
           <div key={`${option}-${index}`} className="flex items-stretch gap-2">
@@ -1321,7 +1326,7 @@ function WordChoices({
                 e.preventDefault();
                 onChoose(option);
               }}
-              className="flex min-h-[56px] flex-1 cursor-pointer items-center justify-center gap-2.5 rounded-2xl border-2 border-slate-200 bg-white p-3 text-base font-extrabold text-slate-800 transition hover:border-[#DDD7C8] hover:bg-[#FFFDF7] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 touch-manipulation select-none"
+              className="game-text-safe flex min-h-[56px] flex-1 min-w-0 cursor-pointer items-center justify-center gap-2.5 rounded-2xl border-2 border-slate-200 bg-white p-3 font-extrabold text-slate-800 transition hover:border-[#DDD7C8] hover:bg-[#FFFDF7] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 touch-manipulation select-none"
             >
               {showImages ? (
                 <WordImageThumb
@@ -1336,7 +1341,7 @@ function WordChoices({
               ) : (
                 Icon && <Icon className="h-5 w-5 text-[#202020]" />
               )}
-              <span>{option}</span>
+              <span className="game-text-safe">{option}</span>
             </button>
             <button
               type="button"

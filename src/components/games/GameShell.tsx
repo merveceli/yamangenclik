@@ -118,11 +118,11 @@ export default function GameShell({
 
   return (
     <div
-      className={`${sora.variable} ${dmSans.variable} min-h-[100dvh] bg-[#18181b] text-white font-[family-name:var(--font-dm-sans)] text-[14px] flex flex-col overflow-x-clip game-touch-stage`}
+      className={`${sora.variable} ${dmSans.variable} game-stage-viewport bg-[#18181b] text-white font-[family-name:var(--font-dm-sans)] text-[14px] flex flex-col game-touch-stage`}
     >
       {/* Shared Top Bar */}
       <header className="sticky top-0 z-30 bg-[#18181b]/95 backdrop-blur-md border-b border-white/15">
-        <div className="px-3 py-2 max-w-4xl mx-auto flex items-center justify-between gap-2">
+        <div className="px-2.5 sm:px-3 py-2 max-w-4xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
@@ -132,7 +132,7 @@ export default function GameShell({
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <h1 className="font-[family-name:var(--font-sora)] text-sm sm:text-lg font-bold truncate">
+            <h1 className="font-[family-name:var(--font-sora)] font-bold text-[clamp(0.85rem,3.4vw,1.15rem)] leading-tight break-words">
               {title}
             </h1>
           </div>
@@ -277,97 +277,73 @@ export default function GameShell({
 
       {/* Shared Result Screen */}
       {result && reward && (
-        <div className="fixed inset-0 z-40 bg-[#202020]/92 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#202020] border-4 border-[#202020] p-6 text-center space-y-5">
-            <img
-              src={
-                reward.stars >= 2
-                  ? GAME_MASCOT_ASSETS.celebratingSrc
-                  : GAME_MASCOT_ASSETS.happySrc
-              }
-              alt="Maskot baykuş"
-              referrerPolicy="no-referrer"
-              className="w-28 h-28 mx-auto object-contain"
-            />
-
-            <h2 className="font-[family-name:var(--font-sora)] text-2xl font-bold">
-              Oyun tamamlandı
-            </h2>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-2xl bg-[#202020] border-2 border-[#202020] p-3">
-                <div className="text-xs text-slate-300">Doğru</div>
-                <div className="font-[family-name:var(--font-sora)] text-xl font-bold text-[#C5EF54]">
-                  {result.correct}
-                </div>
-              </div>
-              <div className="rounded-2xl bg-[#202020] border-2 border-[#202020] p-3">
-                <div className="text-xs text-slate-300">Yanlış</div>
-                <div className="font-[family-name:var(--font-sora)] text-xl font-bold text-[#FF7139]">
-                  {result.wrong}
-                </div>
-              </div>
-              <div className="rounded-2xl bg-[#202020] border-2 border-[#202020] p-3">
-                <div className="text-xs text-slate-300">Kazanılan XP</div>
-                <div className="font-[family-name:var(--font-sora)] text-xl font-bold text-white">
-                  +{reward.xp}
-                </div>
-              </div>
-              <div className="rounded-2xl bg-[#202020] border-2 border-[#202020] p-3 flex flex-col items-center justify-center">
-                <div className="text-xs text-slate-300">Yıldız</div>
-                <div className="flex items-center gap-1 mt-0.5">
-                  <Star className="w-5 h-5 text-[#FF7139] fill-[#FF7139]" />
-                  <span className="font-[family-name:var(--font-sora)] text-xl font-bold text-[#FF7139]">
-                    {reward.stars}
-                  </span>
-                </div>
-              </div>
+        <div className="game-result-backdrop" role="dialog" aria-modal="true" aria-labelledby="game-result-title">
+          <div className="game-result-modal">
+            <div className="game-result-header">
+              <img
+                src={
+                  reward.stars >= 2
+                    ? GAME_MASCOT_ASSETS.celebratingSrc
+                    : GAME_MASCOT_ASSETS.happySrc
+                }
+                alt="Maskot baykuş"
+                referrerPolicy="no-referrer"
+                className="w-20 h-20 sm:w-24 sm:h-24 mx-auto object-contain"
+              />
+              <h2
+                id="game-result-title"
+                className="font-[family-name:var(--font-sora)] text-[clamp(1.25rem,4.5vw,1.5rem)] font-bold mt-1"
+              >
+                Oyun tamamlandı
+              </h2>
             </div>
 
-            <div className="space-y-2.5 pt-1">
+            <div className="game-result-body">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                <div className="rounded-2xl bg-white/8 border border-white/12 p-3">
+                  <div className="text-xs text-slate-300">Doğru</div>
+                  <div className="font-[family-name:var(--font-sora)] text-xl font-bold text-[#C5EF54]">
+                    {result.correct}
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-white/8 border border-white/12 p-3">
+                  <div className="text-xs text-slate-300">Yanlış</div>
+                  <div className="font-[family-name:var(--font-sora)] text-xl font-bold text-[#FF7139]">
+                    {result.wrong}
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-white/8 border border-white/12 p-3">
+                  <div className="text-xs text-slate-300">Kazanılan XP</div>
+                  <div className="font-[family-name:var(--font-sora)] text-xl font-bold text-white">
+                    +{reward.xp}
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-white/8 border border-white/12 p-3 flex flex-col items-center justify-center">
+                  <div className="text-xs text-slate-300">Yıldız</div>
+                  <div className="flex items-center gap-1 mt-0.5">
+                    <Star className="w-5 h-5 text-[#FF7139] fill-[#FF7139]" />
+                    <span className="font-[family-name:var(--font-sora)] text-xl font-bold text-[#FF7139]">
+                      {reward.stars}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
               {wrongWordsList.length > 0 && (
-                <div
-                  style={{
-                    backgroundColor: "rgba(255, 255, 255, 0.06)",
-                    border: "1px solid rgba(255, 255, 255, 0.14)",
-                    borderRadius: "14px",
-                    padding: "12px",
-                    textAlign: "left",
-                    maxHeight: "190px",
-                    overflowY: "auto",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "8px",
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: "12px",
-                      fontWeight: 800,
-                      color: "#C5EF54",
-                    }}
-                  >
+                <div className="rounded-2xl bg-white/6 border border-white/14 p-3 text-left flex flex-col gap-2">
+                  <div className="text-xs font-extrabold text-[#C5EF54]">
                     Zorlandığın Kelimeler
                   </div>
                   {wrongWordsList.map((w) => (
                     <div
                       key={w.id}
-                      style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: "8px",
-                        padding: "8px 10px",
-                        borderRadius: "10px",
-                        backgroundColor: "rgba(0, 0, 0, 0.25)",
-                      }}
+                      className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-black/25"
                     >
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontWeight: 800, fontSize: "13px", color: "#fff" }}>
+                      <div className="min-w-0">
+                        <div className="game-text-safe font-extrabold text-white">
                           {w.en}
                         </div>
-                        <div style={{ fontSize: "11.5px", color: "#cbd5e1" }}>
+                        <div className="game-text-safe text-slate-300">
                           {w.tr}
                         </div>
                       </div>
@@ -382,12 +358,14 @@ export default function GameShell({
                   ))}
                 </div>
               )}
+            </div>
 
+            <div className="game-result-actions">
               {result.wrongItemIds.length > 0 && (
                 <button
                   type="button"
                   onClick={onReplayWrong}
-                  className="w-full min-h-[44px] py-3 rounded-2xl bg-[#FF7139] border-2 border-[#202020] text-[#202020] font-bold hover:bg-[#F2A73B]"
+                  className="w-full min-h-[48px] py-2.5 px-4 rounded-2xl bg-[#C5EF54] border-2 border-[#C5EF54] text-[#18181b] font-extrabold hover:bg-[#b8e247] active:scale-[0.99] transition touch-manipulation cursor-pointer"
                 >
                   Yanlışlarla tekrar oyna
                 </button>
@@ -395,17 +373,17 @@ export default function GameShell({
               <button
                 type="button"
                 onClick={onReplay}
-                className="w-full min-h-[44px] py-3 rounded-2xl bg-[#FF7139] border-2 border-[#202020] text-white font-semibold hover:bg-[#5B4BD6] flex items-center justify-center gap-2"
+                className="w-full min-h-[48px] py-2.5 px-4 rounded-2xl bg-[#FF7139] border-2 border-[#FF7139] text-[#18181b] font-extrabold hover:bg-[#ff8555] active:scale-[0.99] transition flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
-                Tekrar oyna
+                Tekrar Oyna
               </button>
               <button
                 type="button"
                 onClick={onOtherGame}
-                className="w-full min-h-[44px] py-3 rounded-2xl bg-[#202020] border-2 border-[#202020] text-slate-200 font-semibold hover:bg-[#D95727]"
+                className="w-full min-h-[48px] py-2.5 px-4 rounded-2xl bg-white/10 border-2 border-white/20 text-white font-bold hover:bg-white/20 active:scale-[0.99] transition touch-manipulation cursor-pointer"
               >
-                Başka oyunla oyna
+                Oyuna / Oyunlara Geri Dön
               </button>
             </div>
           </div>

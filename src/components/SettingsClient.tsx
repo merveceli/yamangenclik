@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Camera,
   Check,
   Gauge,
   LogOut,
@@ -24,10 +25,13 @@ import {
   type UiTheme,
 } from "@/lib/preferences";
 import { playWordPronunciation } from "@/lib/audio/client";
+import { resolveAvatarSrc } from "@/lib/avatars";
+import StudentAvatarModal from "@/components/StudentAvatarModal";
 import "./SettingsClient.css";
 
 interface SettingsClientProps {
   studentName: string;
+  gender: string;
   classNameLabel: string;
   schoolNumber: string;
   initialPreferences: StudentPreferences;
@@ -35,6 +39,7 @@ interface SettingsClientProps {
 
 export default function SettingsClient({
   studentName,
+  gender,
   classNameLabel,
   schoolNumber,
   initialPreferences,
@@ -45,6 +50,7 @@ export default function SettingsClient({
   );
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [avatarModalOpen, setAvatarModalOpen] = useState(false);
 
   useEffect(() => {
     const normalized = normalizePreferences(initialPreferences);
@@ -142,6 +148,48 @@ export default function SettingsClient({
           </span>
         )}
       </header>
+
+      {/* 0. Profil Resmi / Avatar */}
+      <section className="st-card" aria-label="Profil resmi ve avatar">
+        <div className="st-row">
+          <div className="st-card-head">
+            <div
+              style={{
+                width: 52,
+                height: 52,
+                borderRadius: "999px",
+                border: "2.5px solid #f26e35",
+                overflow: "hidden",
+                flexShrink: 0,
+                background: "#f3ede2",
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={resolveAvatarSrc(prefs.avatarUrl, gender)}
+                alt={studentName}
+                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+              />
+            </div>
+            <div>
+              <h2 className="st-card-title">Profil Resmi / Avatar</h2>
+              <p className="st-card-desc">
+                Hazır kız/erkek avatarlarından seçebilir veya kendi fotoğrafını
+                yükleyebilirsin.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="st-test-btn"
+            onClick={() => setAvatarModalOpen(true)}
+          >
+            <Camera size={15} />
+            Avatarı Değiştir
+          </button>
+        </div>
+      </section>
 
       {/* 1. Ses Efektleri */}
       <section className="st-card" aria-label="Ses efektleri">
@@ -401,6 +449,24 @@ export default function SettingsClient({
           <span>No: {schoolNumber}</span>
         </div>
       </section>
+
+      {avatarModalOpen && (
+        <StudentAvatarModal
+          studentName={studentName}
+          gender={gender}
+          initialAvatarUrl={prefs.avatarUrl ?? null}
+          required={false}
+          onClose={() => setAvatarModalOpen(false)}
+          onSaved={(savedUrl) => {
+            const nextPrefs = { ...prefs, avatarUrl: savedUrl };
+            setPrefs(nextPrefs);
+            writeStoredPreferences(nextPrefs);
+            setAvatarModalOpen(false);
+            setSavedNotice("Profil resmi güncellendi");
+            router.refresh();
+          }}
+        />
+      )}
     </div>
   );
 }
