@@ -4,6 +4,7 @@ import { ArrowLeft, BarChart3 } from "lucide-react";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import TeacherActivitiesManager from "@/components/TeacherActivitiesManager";
+import { isPronunciationPackDescription } from "@/lib/pronunciation-pack";
 
 export const dynamic = "force-dynamic";
 
@@ -124,7 +125,11 @@ export default async function TeacherActivitiesPage() {
         <TeacherActivitiesManager
           classes={classes ?? []}
           units={units ?? []}
-          initialActivities={(activities ?? []) as never[]}
+          initialActivities={
+            (activities ?? []).filter(
+              (a) => !isPronunciationPackDescription(a.description)
+            ) as never[]
+          }
           students={students ?? []}
           approvedWordCount={approvedWordCount ?? 0}
         />

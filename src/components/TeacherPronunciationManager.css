@@ -1,0 +1,356 @@
+/* ==========================================================================
+   Teacher Pronunciation Manager — Vanilla CSS
+   Yaman Gençlik Warm Cream (#F6F3EA) · Ink (#202020) · Orange (#FF7139)
+   ========================================================================== */
+
+.tpm-root {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  font-family: var(--font-sans, "DM Sans", ui-sans-serif, system-ui, sans-serif);
+  color: #202020;
+}
+
+.tpm-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.tpm-card {
+  background: #fcfbf7;
+  border: 2px solid #202020;
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: 0 10px 24px rgba(32, 32, 32, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tpm-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.tpm-card-title {
+  margin: 0;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: 19px;
+  font-weight: 900;
+  color: #202020;
+}
+
+.tpm-card-sub {
+  margin: 3px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #5c5c5c;
+  line-height: 1.4;
+}
+
+.tpm-count-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 10px;
+  background: #202020;
+  color: #c5ef54;
+  font-size: 12.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.tpm-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tpm-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: #202020;
+}
+
+.tpm-textarea,
+.tpm-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1.5px solid rgba(32, 32, 32, 0.28);
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 11px 13px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #202020;
+  font-family: inherit;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.tpm-textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.tpm-textarea:focus,
+.tpm-input:focus {
+  outline: none;
+  border-color: #ff7139;
+  box-shadow: 0 0 0 3px rgba(255, 113, 57, 0.18);
+}
+
+.tpm-hint {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b6159;
+}
+
+.tpm-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: 2px solid #202020;
+  background: #ff7139;
+  color: #202020;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.14s ease;
+}
+
+.tpm-primary-btn:hover:not(:disabled) {
+  background: #f06026;
+}
+
+.tpm-primary-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.tpm-primary-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tpm-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(32, 32, 32, 0.22);
+  background: #ffffff;
+  color: #b91c1c;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tpm-ghost-btn:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #dc2626;
+}
+
+.tpm-alert {
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tpm-alert--ok {
+  background: #ecfdf3;
+  border: 1.5px solid #16a34a;
+  color: #14532d;
+}
+
+.tpm-alert--err {
+  background: #fef2f2;
+  border: 1.5px solid #dc2626;
+  color: #7f1d1d;
+}
+
+/* Assigned Words List */
+.tpm-assigned-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.tpm-empty {
+  padding: 20px;
+  border-radius: 14px;
+  background: #f5efe3;
+  border: 1.5px dashed rgba(32, 32, 32, 0.22);
+  font-size: 13px;
+  font-weight: 700;
+  color: #5b4d43;
+  text-align: center;
+}
+
+.tpm-word-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1.5px solid rgba(32, 32, 32, 0.14);
+}
+
+.tpm-word-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tpm-word-en {
+  font-size: 15px;
+  font-weight: 900;
+  color: #202020;
+  word-break: break-word;
+}
+
+.tpm-word-meta {
+  font-size: 12px;
+  font-weight: 600;
+  color: #5b4d43;
+  word-break: break-word;
+}
+
+.tpm-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.tpm-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(32, 32, 32, 0.16);
+  background: #f6f3ea;
+  color: #202020;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.tpm-icon-btn:hover {
+  background: #ebe4d5;
+}
+
+.tpm-icon-btn--danger {
+  color: #b91c1c;
+  background: #fff5f5;
+  border-color: rgba(220, 38, 38, 0.25);
+}
+
+.tpm-icon-btn--danger:hover {
+  background: #fee2e2;
+}
+
+/* Unit Word Picker */
+.tpm-unit-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tpm-unit-tab {
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(32, 32, 32, 0.2);
+  background: #ffffff;
+  color: #202020;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.tpm-unit-tab--active {
+  background: #202020;
+  color: #c5ef54;
+  border-color: #202020;
+}
+
+.tpm-unit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  max-height: 520px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.tpm-unit-word-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1.5px solid rgba(32, 32, 32, 0.14);
+}
+
+.tpm-unit-word-card--selected {
+  background: #f3fce0;
+  border-color: #65a30d;
+}
+
+.tpm-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1.5px solid #202020;
+  background: #f6f3ea;
+  color: #202020;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.tpm-toggle-btn--active {
+  background: #202020;
+  color: #c5ef54;
+}
+
+.tpm-toggle-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+@media (max-width: 900px) {
+  .tpm-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

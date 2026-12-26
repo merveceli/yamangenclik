@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Users, BookText, Radio, ClipboardCheck, ArrowRight, Layers, Sparkles, Camera, Gamepad2, BarChart3 } from "lucide-react";
+import { Users, BookText, Radio, ClipboardCheck, ArrowRight, Layers, Sparkles, Camera, Gamepad2, BarChart3, Mic } from "lucide-react";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { deriveClassInfo } from "@/lib/auth/student-credentials";
@@ -249,6 +249,20 @@ export default async function TeacherDashboardPage() {
             <p className="text-xs text-slate-600 mt-1">
               Kelime ve grammar boşluk doldurma oyunları oluştur, linki
               WhatsApp&apos;tan paylaş ve 5 üniteyi tek tıkla kur.
+            </p>
+          </Link>
+
+          <Link
+            href="/ogretmen/telaffuz"
+            className="bg-[#F3FCE0] rounded-[18px] p-6 border-2 border-[#65A30D] hover:bg-[#e9f8c8] shadow-[var(--shadow-card)] transition group"
+          >
+            <Mic className="w-8 h-8 text-[#3F6212] mb-3" />
+            <h2 className="font-extrabold text-slate-900 group-hover:text-[#3F6212]">
+              Telaffuz Testi Kelimeleri
+            </h2>
+            <p className="text-xs text-slate-600 mt-1">
+              Özel kelime ekle veya 5 üniteden kelime seçerek öğrencilerin
+              mikrofonlu telaffuz listesini belirle.
             </p>
           </Link>
 
