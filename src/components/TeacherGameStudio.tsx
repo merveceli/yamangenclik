@@ -138,12 +138,16 @@ export default function TeacherGameStudio({
   initialDbWords,
   initialPacks,
   initialSubmissionCounts = {},
+  initialTopic = "",
+  initialClassMode = "all",
 }: {
   initialClasses: BuilderClassItem[];
   initialUnits: BuilderDbUnit[];
   initialDbWords: BuilderDbWord[];
   initialPacks: ArcadeGamePack[];
   initialSubmissionCounts?: Record<string, number>;
+  initialTopic?: string;
+  initialClassMode?: "all" | "5A" | "5B";
 }) {
   const seqRef = useRef(1);
   const nextLocalId = (prefix: string) => {
@@ -177,10 +181,10 @@ export default function TeacherGameStudio({
   });
 
   // Step 4: assignment & publish state
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initialTopic);
   const [difficulty, setDifficulty] = useState<Difficulty>("easy");
   const [targetClassMode, setTargetClassMode] = useState<"all" | "5A" | "5B">(
-    "all"
+    initialClassMode
   );
   const [dueDate, setDueDate] = useState("");
   const [notes, setNotes] = useState("");

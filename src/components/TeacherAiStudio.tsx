@@ -68,13 +68,19 @@ interface InsightsStats {
   }>;
 }
 
-export default function TeacherAiStudio({ units }: { units: UnitOption[] }) {
-  const [tab, setTab] = useState<"worksheet" | "story" | "insights">(
-    "worksheet"
-  );
+export default function TeacherAiStudio({
+  units,
+  initialTopic = "",
+  initialTab = "worksheet",
+}: {
+  units: UnitOption[];
+  initialTopic?: string;
+  initialTab?: "worksheet" | "story" | "insights";
+}) {
+  const [tab, setTab] = useState<"worksheet" | "story" | "insights">(initialTab);
 
   // Worksheet state
-  const [wsTopic, setWsTopic] = useState("");
+  const [wsTopic, setWsTopic] = useState(initialTopic);
   const [wsUnitId, setWsUnitId] = useState("");
   const [wsText, setWsText] = useState("");
   const [wsType, setWsType] = useState("karma");
@@ -84,7 +90,7 @@ export default function TeacherAiStudio({ units }: { units: UnitOption[] }) {
   const [showAnswers, setShowAnswers] = useState(true);
 
   // Story state
-  const [stTopic, setStTopic] = useState("");
+  const [stTopic, setStTopic] = useState(initialTopic);
   const [stUnitId, setStUnitId] = useState("");
   const [stText, setStText] = useState("");
   const [stFormat, setStFormat] = useState<"hikaye" | "diyalog">("hikaye");

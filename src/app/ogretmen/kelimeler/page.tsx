@@ -5,11 +5,18 @@ import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import TeacherVocabularyManager from "@/components/TeacherVocabularyManager";
 
-export default async function TeacherVocabularyPage() {
+export default async function TeacherVocabularyPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ topic?: string }>;
+}) {
   const teacher = await getTeacherSession();
   if (!teacher) {
     redirect("/ogretmen/giris");
   }
+  const params = await searchParams;
+  const initialTopic =
+    typeof params?.topic === "string" ? params.topic.trim().slice(0, 120) : "";
 
   const supabase = await createSupabaseServerClient();
 
@@ -49,6 +56,7 @@ export default async function TeacherVocabularyPage() {
         <TeacherVocabularyManager
           initialUnits={units ?? []}
           initialWords={words ?? []}
+          initialTopic={initialTopic}
         />
       </div>
     </main>

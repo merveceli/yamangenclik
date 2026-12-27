@@ -8,9 +8,18 @@ import { isPronunciationPackDescription } from "@/lib/pronunciation-pack";
 
 export const dynamic = "force-dynamic";
 
-export default async function TeacherActivitiesPage() {
+export default async function TeacherActivitiesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ topic?: string; classId?: string }>;
+}) {
   const teacher = await getTeacherSession();
   if (!teacher) redirect("/ogretmen/giris");
+  const params = await searchParams;
+  const initialTopic =
+    typeof params?.topic === "string" ? params.topic.trim().slice(0, 120) : "";
+  const initialClassId =
+    typeof params?.classId === "string" ? params.classId.trim() : "";
 
   const supabase = await createSupabaseServerClient();
   const [
@@ -132,6 +141,8 @@ export default async function TeacherActivitiesPage() {
           }
           students={students ?? []}
           approvedWordCount={approvedWordCount ?? 0}
+          initialTopic={initialTopic}
+          initialClassId={initialClassId}
         />
       </div>
     </main>

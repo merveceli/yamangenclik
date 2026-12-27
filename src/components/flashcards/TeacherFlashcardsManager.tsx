@@ -128,17 +128,23 @@ export default function TeacherFlashcardsManager({
   poolWords,
   classes,
   students,
+  initialTopic = "",
+  initialOpenEditor = false,
 }: {
   teacherName: string;
   units: UnitOption[];
   poolWords: PoolWordOption[];
   classes: ClassOption[];
   students: StudentOption[];
+  initialTopic?: string;
+  initialOpenEditor?: boolean;
 }) {
   const router = useRouter();
   const photoInputRef = useRef<HTMLInputElement>(null);
 
-  const [tab, setTab] = useState<"decks" | "editor" | "performance">("decks");
+  const [tab, setTab] = useState<"decks" | "editor" | "performance">(
+    initialOpenEditor ? "editor" : "decks"
+  );
   const [fetchedUnits, setFetchedUnits] = useState<UnitOption[] | null>(null);
   const unitList = fetchedUnits && fetchedUnits.length >= units.length ? fetchedUnits : units;
   const [decks, setDecks] = useState<TeacherDeckSummary[]>([]);
@@ -148,10 +154,10 @@ export default function TeacherFlashcardsManager({
 
   // Deck editor state
   const [editingDeckId, setEditingDeckId] = useState<string | null>(null);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initialTopic);
   const [description, setDescription] = useState("");
   const [unitId, setUnitId] = useState("");
-  const [topicLabel, setTopicLabel] = useState("");
+  const [topicLabel, setTopicLabel] = useState(initialTopic);
   const [cards, setCards] = useState<TeacherDeckCardInput[]>([]);
   const [addNewWordsToPool, setAddNewWordsToPool] = useState(false);
   const [poolSearch, setPoolSearch] = useState("");

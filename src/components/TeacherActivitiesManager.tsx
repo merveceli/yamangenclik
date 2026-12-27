@@ -151,12 +151,16 @@ export default function TeacherActivitiesManager({
   initialActivities,
   students,
   approvedWordCount = 0,
+  initialTopic = "",
+  initialClassId = "",
 }: {
   classes: ClassItem[];
   units: UnitItem[];
   initialActivities: ActivityItem[];
   students: StudentRef[];
   approvedWordCount?: number;
+  initialTopic?: string;
+  initialClassId?: string;
 }) {
   const router = useRouter();
   const [activities, setActivities] =
@@ -166,9 +170,13 @@ export default function TeacherActivitiesManager({
   const [assignmentType, setAssignmentType] = useState<string>(
     ASSIGNMENT_TYPES[0].value
   );
-  const [targetMode, setTargetMode] = useState<"both" | string>("both");
+  const [targetMode, setTargetMode] = useState<"both" | string>(
+    initialClassId && classes.some((c) => c.id === initialClassId)
+      ? initialClassId
+      : "both"
+  );
   const [dueDate, setDueDate] = useState<string>(() => getOffsetDateInput(3));
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initialTopic);
   const [unitId, setUnitId] = useState("");
   const [questionCount, setQuestionCount] = useState<number>(10);
   const [description, setDescription] = useState("");
@@ -191,7 +199,7 @@ export default function TeacherActivitiesManager({
   const [editDesc, setEditDesc] = useState("");
 
   const [busy, setBusy] = useState(false);
-  const [aiTopic, setAiTopic] = useState("");
+  const [aiTopic, setAiTopic] = useState(initialTopic);
   const [aiBusy, setAiBusy] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
