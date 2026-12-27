@@ -40,11 +40,16 @@ const HafizaKartlariGame = dynamic(
   () => import("@/games/hafiza-kartlari/HafizaKartlariGame"),
   { ssr: false }
 );
+const KacisOdasiGame = dynamic(
+  () => import("@/games/kacis-odasi/KacisOdasiGame"),
+  { ssr: false }
+);
 
 type VocabSlug =
   | "kostebek-yakala"
   | "balon-patlat"
   | "hafiza-kartlari"
+  | "kacis-odasi"
   | "matching"
   | "quiz_marathon"
   | "labirent-avcisi"
@@ -54,6 +59,7 @@ const VOCAB_MODES: Array<{ slug: VocabSlug; label: string }> = [
   { slug: "kostebek-yakala", label: "Köstebek" },
   { slug: "balon-patlat", label: "Balon Patlat" },
   { slug: "hafiza-kartlari", label: "Hafıza" },
+  { slug: "kacis-odasi", label: "Kaçış Odası" },
   { slug: "matching", label: "Eşleştirme" },
   { slug: "quiz_marathon", label: "Quiz" },
   { slug: "labirent-avcisi", label: "Labirent" },
@@ -353,6 +359,16 @@ export default function SharedGamePlayerClient({
                   difficulty={difficulty}
                   onBack={() => window.history.back()}
                   onOtherGame={() => setActiveSlug("matching")}
+                />
+              )}
+              {activeSlug === "kacis-odasi" && (
+                <KacisOdasiGame
+                  key={`shared-kacis-${difficulty}`}
+                  words={pack.payload.words}
+                  distractors={effectiveDistractors}
+                  difficulty={difficulty}
+                  onBack={() => window.history.back()}
+                  onOtherGame={() => setActiveSlug("hafiza-kartlari")}
                 />
               )}
             </div>
