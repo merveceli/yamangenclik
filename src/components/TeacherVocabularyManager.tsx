@@ -82,9 +82,11 @@ function speakWord(english: string, audioUrl: string | null) {
 export default function TeacherVocabularyManager({
   initialUnits,
   initialWords,
+  initialTopic = "",
 }: {
   initialUnits: UnitItem[];
   initialWords: WordItem[];
+  initialTopic?: string;
 }) {
   const router = useRouter();
   const [units, setUnits] = useState<UnitItem[]>(initialUnits);
@@ -101,7 +103,7 @@ export default function TeacherVocabularyManager({
   // Add mode tabs — AI Photo Scanner front and center
   const [addTab, setAddTab] = useState<
     "media" | "ai-topic" | "paste" | "excel" | "single"
-  >("media");
+  >(initialTopic ? "ai-topic" : "media");
   const [targetUnitId, setTargetUnitId] = useState<string>(
     initialUnits[0]?.id ?? ""
   );
@@ -122,7 +124,7 @@ export default function TeacherVocabularyManager({
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
   // AI Topic Generator state
-  const [topicQuery, setTopicQuery] = useState("");
+  const [topicQuery, setTopicQuery] = useState(initialTopic);
   const [topicCount, setTopicCount] = useState(12);
   const [topicDifficulty, setTopicDifficulty] = useState<
     "easy" | "mixed" | "hard"

@@ -23,8 +23,8 @@ const NAV_ITEMS = [
   {
     key: "home",
     href: "/ogretmen",
-    label: "Özet",
-    mobileLabel: "Özet",
+    label: "Ana Sayfa",
+    mobileLabel: "Ana",
     icon: Home,
     match: (path: string) => path === "/ogretmen",
   },
@@ -128,13 +128,13 @@ export default function TeacherPanelShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname() ?? "/ogretmen";
-  const [guideOpen, setGuideOpen] = useState(true);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   useEffect(() => {
     const id = window.setTimeout(() => {
       try {
-        if (window.localStorage.getItem(GUIDE_STORAGE_KEY) === "1") {
-          setGuideOpen(false);
+        if (window.localStorage.getItem(GUIDE_STORAGE_KEY) === "0") {
+          setGuideOpen(true);
         }
       } catch {
         // Ignore storage errors
@@ -169,6 +169,7 @@ export default function TeacherPanelShell({
     }
   };
 
+  const isHomeRoute = pathname === "/ogretmen";
   const isVocabArea =
     pathname.startsWith("/ogretmen/kelimeler") ||
     pathname.startsWith("/ogretmen/flash-kartlar") ||
@@ -277,12 +278,14 @@ export default function TeacherPanelShell({
           </section>
         )}
 
-        <div className="tps-route-hint" role="note">
-          <div className="tps-route-hint-text">
-            <Info size={16} className="tps-route-hint-icon" aria-hidden="true" />
-            <span>{routeHint}</span>
+        {!isHomeRoute && (
+          <div className="tps-route-hint" role="note">
+            <div className="tps-route-hint-text">
+              <Info size={16} className="tps-route-hint-icon" aria-hidden="true" />
+              <span>{routeHint}</span>
+            </div>
           </div>
-        </div>
+        )}
 
         {isVocabArea && (
           <nav className="tps-subtabs" aria-label="Kelime ve kart sekmeleri">
