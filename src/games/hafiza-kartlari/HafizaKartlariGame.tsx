@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Sparkles } from "lucide-react";
 import GameShell from "@/components/games/GameShell";
 import { createGameAudio } from "@/games/audio";
 import type { Difficulty, GameResult, Word } from "@/games/types";
@@ -20,6 +21,15 @@ interface HafizaKartlariGameProps {
   onOtherGame: () => void;
 }
 
+function shufflePool(list: Word[]): Word[] {
+  const arr = [...list];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 export default function HafizaKartlariGame({
   words,
   difficulty,
@@ -29,6 +39,7 @@ export default function HafizaKartlariGame({
   const audio = useMemo(() => createGameAudio(), []);
   const cfg = MEMORY_DIFFICULTY[difficulty];
 
+  const [level, setLevel] = useState(1);
   const [pairMode, setPairMode] = useState<MemoryPairMode>("en-tr");
   const [cards, setCards] = useState<MemoryCard[]>(() =>
     buildMemoryDeck(words, cfg.cardCount, "en-tr")
@@ -48,14 +59,18 @@ export default function HafizaKartlariGame({
   const [feedbackKey, setFeedbackKey] = useState(0);
 
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const startTimeRef = useRef<number>(Date.now());
+  const startTimeRef = useRef<number>(0);
   const totalPairs = Math.floor(cards.length / 2);
+
+  useEffect(() => {
+    startTimeRef.current = Date.now();
+  }, []);
 
   const finishGame = useCallback(
     (finalMatched: number, finalMoves: number, finalMismatch: Record<string, number>, sec: number) => {
       audio.sfx("finish");
       const wrongItemIds = Object.entries(finalMismatch)
-        .filter(([, count]) => count >= 2)
+        .filter(([, count]) => count >= 1)
         .map(([id]) => id);
       const wrongCount = Object.values(finalMismatch).reduce((a, b) => a + b, 0);
 
@@ -70,7 +85,6 @@ export default function HafizaKartlariGame({
     [audio]
   );
 
-  // Timer
   useEffect(() => {
     if (paused || result) return;
     const id = window.setInterval(() => {
@@ -120,7 +134,7 @@ export default function HafizaKartlariGame({
           setFeedbackKey((k) => k + 1);
           setXpBurst({
             key: Date.now(),
-            label: nextCombo >= 2 ? `+10 XP · ${nextCombo}x!` : "+10 XP",
+            label: nextCombo >= 2 ? `+10 · ${nextCombo}x!` : "+10",
           });
           const nextMatched = matchedPairs + 1;
           setMatchedPairs(nextMatched);
@@ -181,7 +195,6 @@ export default function HafizaKartlariGame({
 
   const cols = difficulty === "hard" ? 5 : 4;
 
-  // Keyboard navigation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (paused || result) return;
@@ -217,27 +230,33 @@ export default function HafizaKartlariGame({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [paused, result, focusedIdx, cards, cols, handleFlip]);
 
-  const resetGame = (pool: Word[], mode: MemoryPairMode = pairMode) => {
-    setCards(buildMemoryDeck(pool, cfg.cardCount, mode));
-    setSelectedUids([]);
-    setIsLocked(false);
-    setMoves(0);
-    setMatchedPairs(0);
-    setMismatchMap({});
-    setElapsedSec(0);
-    setPaused(false);
-    setResult(null);
-    setCombo(0);
-    setXpBurst(null);
-    setFeedbackAnim(null);
-    startTimeRef.current = Date.now();
-  };
+  const resetGame = useCallback(
+    (pool: Word[], mode: MemoryPairMode = pairMode, nextLevel?: number) => {
+      if (typeof nextLevel === "number") setLevel(nextLevel);
+      setCards(buildMemoryDeck(pool, cfg.cardCount, mode));
+      setSelectedUids([]);
+      setIsLocked(false);
+      setMoves(0);
+      setMatchedPairs(0);
+      setMismatchMap({});
+      setElapsedSec(0);
+      setPaused(false);
+      setResult(null);
+      setCombo(0);
+      setXpBurst(null);
+      setFeedbackAnim(null);
+      startTimeRef.current = Date.now();
+    },
+    [cfg.cardCount, pairMode]
+  );
 
   const progressPct = totalPairs > 0 ? Math.round((matchedPairs / totalPairs) * 100) : 0;
 
   return (
     <GameShell
       title="Hafıza Kartları"
+      variant="wood"
+      level={level}
       score={calcMemoryScore(matchedPairs, moves, elapsedSec)}
       lives={3}
       maxLives={3}
@@ -253,28 +272,28 @@ export default function HafizaKartlariGame({
       onTogglePause={() => setPaused((p) => !p)}
       onBack={onBack}
       howToPlaySteps={[
-        "Kapalı kartlardan iki tanesini çevir.",
+        "Ahşap masadaki kapalı kartlardan iki tanesini çevir.",
         "İngilizce kelime ile Türkçe anlamını (veya görselini) eşleştir.",
-        "Tüm çiftleri en az hamlede tamamlayarak yüksek puan kazan.",
+        "Tüm çiftleri en az hamlede bularak yüksek puan kazan!",
       ]}
       result={result}
-      onReplay={() => resetGame(words)}
+      onReplay={() => resetGame(shufflePool(words), pairMode, level + 1)}
       onReplayWrong={() => {
         const wrongWords = words.filter((w) => result?.wrongItemIds.includes(w.id));
-        resetGame(wrongWords.length >= 3 ? wrongWords : words);
+        resetGame(wrongWords.length >= 2 ? shufflePool(wrongWords) : shufflePool(words), pairMode);
       }}
       onOtherGame={onOtherGame}
     >
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm text-slate-300">
+      <div className="flex-1 min-h-0 flex flex-col gap-2.5">
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 bg-[#FFF9ED]/92 border-2 border-[#D6BA8A] rounded-2xl px-3 py-2 shadow-[0_3px_0_rgba(148,108,58,0.16)]">
+          <span className="text-xs sm:text-sm font-extrabold text-[#4E3118]">
             Eşleşen: {matchedPairs} / {totalPairs} · Hamle: {moves}
           </span>
           <div className="flex gap-1.5">
             {(
               [
-                { id: "en-tr", label: "İngilizce - Türkçe" },
-                { id: "en-image", label: "İngilizce - Resim" },
+                { id: "en-tr", label: "İng - Tr" },
+                { id: "en-image", label: "İng - Resim" },
               ] as const
             ).map((m) => (
               <button
@@ -283,12 +302,12 @@ export default function HafizaKartlariGame({
                 onPointerDown={(e) => {
                   e.preventDefault();
                   setPairMode(m.id);
-                  resetGame(words, m.id);
+                  resetGame(shufflePool(words), m.id);
                 }}
-                className={`px-3 py-2 min-h-[48px] rounded-xl text-xs font-bold border touch-manipulation cursor-pointer ${
+                className={`game-btn-3d px-3 py-1.5 min-h-[40px] rounded-xl text-xs font-extrabold border-2 cursor-pointer ${
                   pairMode === m.id
-                    ? "bg-[#FF7139] border-[#FF7139] text-[#18181b]"
-                    : "bg-white/10 border-white/20 text-slate-200"
+                    ? "bg-[#D96934] border-[#A3451A] text-white shadow-[0_2px_0_#853612]"
+                    : "bg-white border-[#D6BA8A] text-[#4E3118] hover:bg-[#F7ECD6]"
                 }`}
               >
                 {m.label}
@@ -297,17 +316,19 @@ export default function HafizaKartlariGame({
           </div>
         </div>
 
+        {/* Warm Wood Table Grid with 3D Flip Cards */}
         <div
-          className={`grid gap-2 sm:gap-3 ${
-            cols === 5 ? "grid-cols-4 sm:grid-cols-5" : "grid-cols-4"
+          className={`flex-1 min-h-0 overflow-y-auto grid gap-2 sm:gap-3 content-center p-1 ${
+            cols === 5 ? "grid-cols-3 sm:grid-cols-5" : "grid-cols-3 sm:grid-cols-4"
           }`}
         >
           {cards.map((card, idx) => {
+            const isFaceUp = card.flipped || card.matched;
             const stateLabel = card.matched
               ? "eşleşti"
               : card.flipped
-              ? "açık"
-              : "kapalı";
+                ? "açık"
+                : "kapalı";
 
             return (
               <button
@@ -322,68 +343,60 @@ export default function HafizaKartlariGame({
                   handleFlip(card);
                 }}
                 aria-label={`Kart ${idx + 1}, ${stateLabel}${
-                  card.flipped || card.matched ? `: ${card.label}` : ""
+                  isFaceUp ? `: ${card.label}` : ""
                 }`}
-                className={`min-h-[82px] sm:min-h-[96px] rounded-2xl border-2 p-1.5 sm:p-2 flex flex-col items-center justify-center gap-1 text-center font-bold transition-all duration-[200ms] motion-reduce:transition-none touch-manipulation select-none active:scale-95 overflow-visible cursor-pointer ${
-                  card.matched
-                    ? "bg-[#C5EF54]/20 border-[#C5EF54] text-[#C5EF54]"
-                    : card.flipped
-                    ? "bg-white border-white text-[#18181b]"
-                    : "bg-[#FF7139] border-[#ff9266] text-[#18181b] hover:bg-[#ff8555]"
-                }`}
+                className="game-flip-scene game-touch-target min-h-[82px] sm:min-h-[104px] w-full bg-transparent border-0 p-0 cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-[#E06D2F] rounded-[18px]"
               >
-                {card.flipped || card.matched ? (
-                  pairMode === "en-image" && card.side === "match" ? (
-                    <div className="w-full h-[64px] sm:h-[78px] flex items-center justify-center">
-                      <WordImageThumb
-                        english={card.en}
-                        turkish={card.tr}
-                        wordId={card.wordId}
-                        imageUrl={card.imageUrl}
-                        size="fill"
-                        fallback={
-                          <span
-                            className={`px-1 leading-tight break-words [overflow-wrap:break-word] ${
-                              card.tr.length > 14
-                                ? "text-[10.5px] sm:text-xs"
-                                : "text-xs sm:text-sm"
-                            }`}
-                          >
-                            {card.tr}
-                          </span>
-                        }
-                      />
+                <div className={`game-flip-inner ${isFaceUp ? "is-flipped" : ""}`}>
+                  {/* Card Back — Warm Tactile Terracotta Wood */}
+                  <div className="game-flip-face bg-gradient-to-br from-[#EB864B] via-[#D96934] to-[#B84C1F] border-[3px] border-[#FFF3DF] shadow-[0_5px_0_#923A15,0_8px_16px_rgba(74,40,14,0.22)] text-[#FFF9EC]">
+                    <div className="w-10 h-10 rounded-full bg-white/20 border-2 border-white/40 flex items-center justify-center">
+                      <Sparkles className="w-5 h-5" />
                     </div>
-                  ) : (
-                    <>
-                      {card.side === "match" && (
+                  </div>
+
+                  {/* Card Front — Warm Cream Paper */}
+                  <div
+                    className={`game-flip-face game-flip-face--back border-[3px] ${
+                      card.matched
+                        ? "bg-gradient-to-b from-[#F1FAD9] to-[#DCF0B4] border-[#7AA83B] text-[#284D11] shadow-[0_5px_0_#5F872B]"
+                        : "bg-gradient-to-b from-[#FFFDF7] to-[#F7ECD6] border-[#C9A36B] text-[#352212] shadow-[0_5px_0_#AF8851]"
+                    }`}
+                  >
+                    {pairMode === "en-image" && card.side === "match" ? (
+                      <div className="w-full h-[58px] sm:h-[74px] flex items-center justify-center">
                         <WordImageThumb
                           english={card.en}
                           turkish={card.tr}
                           wordId={card.wordId}
                           imageUrl={card.imageUrl}
-                          size="xs"
-                          className="border-black/10"
+                          size="fill"
+                          fallback={
+                            <span className="game-text-safe font-extrabold px-1">
+                              {card.tr}
+                            </span>
+                          }
                         />
-                      )}
-                      <span
-                        className={`w-full px-0.5 leading-tight break-words [overflow-wrap:break-word] ${
-                          card.label.length > 15
-                            ? "text-[10.5px] sm:text-xs"
-                            : card.label.length > 10 || card.label.includes(" ")
-                              ? "text-[11.5px] sm:text-[13px]"
-                              : "text-xs sm:text-sm"
-                        }`}
-                      >
-                        {card.label}
-                      </span>
-                    </>
-                  )
-                ) : (
-                  <span className="text-lg font-[family-name:var(--font-sora)]">
-                    ?
-                  </span>
-                )}
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center gap-1 w-full">
+                        {card.side === "match" && (
+                          <WordImageThumb
+                            english={card.en}
+                            turkish={card.tr}
+                            wordId={card.wordId}
+                            imageUrl={card.imageUrl}
+                            size="xs"
+                            className="border-[#D8C19B]"
+                          />
+                        )}
+                        <span className="game-text-safe font-extrabold leading-tight px-0.5">
+                          {card.label}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
               </button>
             );
           })}

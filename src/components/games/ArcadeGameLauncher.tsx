@@ -149,6 +149,7 @@ export default function ArcadeGameLauncher({
 
   return (
     <ArcadeGameWordsProvider words={words}>
+<<<<<<< HEAD
       <div className="space-y-2 sm:space-y-3 game-touch-stage">
         {/* Active Word Source + Unit Switcher + Difficulty */}
         <div className="rounded-2xl bg-[#202020] text-[#F6F3EA] border border-black/20 px-3 py-2 sm:px-4 sm:py-3 flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-3">
@@ -156,16 +157,25 @@ export default function ArcadeGameLauncher({
             <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#C5EF54]">
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate max-w-[220px] sm:max-w-none">
+=======
+      <div className="arcade-launcher-shell">
+        {/* Compact Warm Unit & Difficulty Strip */}
+        <div className="shrink-0 bg-[#FFF9ED] text-[#3A2413] border-b-2 sm:border-2 sm:rounded-2xl border-[#DCC49D] px-2.5 py-2 sm:px-4 sm:py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2 shadow-[0_3px_0_rgba(164,126,74,0.12)]">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#4E7A17] min-w-0">
+              <Sparkles className="w-3.5 h-3.5 shrink-0 text-[#E06D2F]" />
+              <span className="break-words">
+>>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
                 {loadingWords ? "Kelimeler yükleniyor..." : activeSourceLabel}
               </span>
             </span>
-            <span className="text-[11px] font-bold text-white/60">
+            <span className="text-[11px] font-bold text-[#7A6144]">
               · {words.length} kelime
             </span>
             {selectedUnit !== "default" && selectedUnit !== "pack" && (
               <Link
                 href={`/dersler/${selectedUnit}`}
-                className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#FF9D76] hover:underline ml-1"
+                className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#C9521C] hover:underline"
               >
                 <BookOpenText className="w-3.5 h-3.5" />
                 Konu Anlatımı
@@ -173,29 +183,38 @@ export default function ArcadeGameLauncher({
             )}
           </div>
 
+<<<<<<< HEAD
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <select
               value={selectedUnit}
               onChange={(e) => handleUnitSwitch(e.target.value)}
               aria-label="Kelime kaynağı veya ünite seç"
               className="min-h-[48px] px-2.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-[#FF7139] touch-manipulation"
+=======
+          <div className="flex flex-wrap items-center gap-1.5 w-full md:w-auto">
+            <select
+              value={selectedUnit}
+              onChange={(e) => handleUnitSwitch(e.target.value)}
+              aria-label="Ünite seç"
+              className="flex-1 sm:flex-none min-w-[140px] min-h-[40px] px-2.5 py-1.5 rounded-xl bg-white border-2 border-[#D4B88C] text-xs font-bold text-[#3A2413] focus:outline-none focus:border-[#E06D2F]"
+>>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
             >
               {packId && (
-                <option value="pack" className="text-[#202020]">
-                  Öğretmen Görevi
-                </option>
+                <option value="pack">Öğretmen Görevi</option>
               )}
-              <option value="default" className="text-[#202020]">
-                Varsayılan (Öğretmen / Havuz)
-              </option>
+              <option value="default">Tüm 5. Sınıf Üniteleri</option>
               {UNIT_LESSONS.map((u) => (
-                <option key={u.slug} value={u.slug} className="text-[#202020]">
+                <option key={u.slug} value={u.slug}>
                   {u.number}. Ünite: {u.titleTr}
                 </option>
               ))}
             </select>
 
+<<<<<<< HEAD
             <div className="flex items-center gap-1.5">
+=======
+            <div className="flex items-center gap-1 shrink-0">
+>>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
               {(
                 [
                   { id: "easy", label: "Kolay" },
@@ -206,15 +225,20 @@ export default function ArcadeGameLauncher({
                 <button
                   key={d.id}
                   type="button"
+<<<<<<< HEAD
                   onPointerDown={(e) => {
                     e.preventDefault();
                     setSavedXp(null);
                     setDifficulty(d.id);
                   }}
                   className={`min-h-[48px] min-w-[48px] px-3 py-2 rounded-xl text-xs font-semibold border transition-colors touch-manipulation cursor-pointer ${
+=======
+                  onPointerDown={() => setDifficulty(d.id)}
+                  className={`min-h-[40px] min-w-[48px] px-2.5 py-1.5 rounded-xl text-xs font-extrabold leading-tight border-2 transition-colors touch-manipulation cursor-pointer ${
+>>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
                     difficulty === d.id
-                      ? "bg-[#FF7139] text-white border-[#FF7139]"
-                      : "bg-white/5 text-slate-200 border-white/10 hover:text-white"
+                      ? "bg-[#E26932] text-white border-[#AE4618] shadow-[0_2px_0_#943A12]"
+                      : "bg-white text-[#523920] border-[#D8C29F] hover:bg-[#F7ECD7]"
                   }`}
                 >
                   {d.label}
@@ -224,6 +248,7 @@ export default function ArcadeGameLauncher({
           </div>
         </div>
 
+<<<<<<< HEAD
         {slug === "balon-patlat" && (
           <BalonPatlatGame
             key={`balon-${gameKeySuffix}`}
@@ -284,6 +309,60 @@ export default function ArcadeGameLauncher({
             savedXp={savedXp}
           />
         )}
+=======
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden sm:rounded-3xl sm:border-2 sm:border-[#DCC49D] sm:shadow-[0_10px_28px_rgba(74,48,18,0.1)]">
+          {slug === "balon-patlat" && (
+            <BalonPatlatGame
+              key={`balon-${gameKeySuffix}`}
+              words={words}
+              distractors={distractors}
+              difficulty={difficulty}
+              onBack={onBack}
+              onOtherGame={onOtherGame}
+            />
+          )}
+          {slug === "kostebek-yakala" && (
+            <KostebekYakalaGame
+              key={`kostebek-${gameKeySuffix}`}
+              words={words}
+              distractors={distractors}
+              targetLabel={targetCategory ?? undefined}
+              difficulty={difficulty}
+              onBack={onBack}
+              onOtherGame={onOtherGame}
+            />
+          )}
+          {slug === "labirent-avcisi" && (
+            <LabirentAvcisiGame
+              key={`labirent-${gameKeySuffix}`}
+              words={words}
+              distractors={distractors}
+              difficulty={difficulty}
+              onBack={onBack}
+              onOtherGame={onOtherGame}
+            />
+          )}
+          {slug === "ucak-yolculugu" && (
+            <UcakYolculuguGame
+              key={`ucak-${gameKeySuffix}`}
+              words={words}
+              distractors={distractors}
+              difficulty={difficulty}
+              onBack={onBack}
+              onOtherGame={onOtherGame}
+            />
+          )}
+          {slug === "hafiza-kartlari" && (
+            <HafizaKartlariGame
+              key={`hafiza-${gameKeySuffix}`}
+              words={words}
+              difficulty={difficulty}
+              onBack={onBack}
+              onOtherGame={onOtherGame}
+            />
+          )}
+        </div>
+>>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
       </div>
     </ArcadeGameWordsProvider>
   );
