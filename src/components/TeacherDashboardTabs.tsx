@@ -248,6 +248,9 @@ export default function TeacherDashboardTabs({
     setGenerating(true);
     setComposerError(null);
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 55_000);
+
     try {
       const fd = new FormData();
       fd.append("prompt", prompt.trim());
@@ -258,18 +261,72 @@ export default function TeacherDashboardTabs({
         fd.append("files", file);
       }
 
+      // FormData: tarayıcı multipart boundary başlığını otomatik ekler (Content-Type elle verilmez).
       const res = await fetch("/api/teacher/studio/generate", {
         method: "POST",
         body: fd,
+        signal: controller.signal,
       });
 
-      const data = (await res.json().catch(() => ({}))) as Partial<GeneratedStudioPayload> & {
-        error?: string;
-      };
+      const rawText = await res.text();
+      let data: Partial<GeneratedStudioPayload> & { error?: string } = {};
+      let parsedOk = false;
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText) as Partial<GeneratedStudioPayload> & {
+            error?: string;
+          };
+          parsedOk = true;
+        } catch {
+          parsedOk = false;
+        }
+      }
 
       if (!res.ok) {
+        const plainBody = rawText
+          .replace(/<[^>]+>/g, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 180);
+        const serverMessage =
+          typeof data.error === "string" && data.error.trim()
+            ? data.error.trim()
+            : plainBody;
+
+        if (res.status === 413) {
+          setComposerError(
+            "Dosya boyutu sunucu sınırını aşıyor (HTTP 413). Daha küçük bir dosya veya sıkıştırılmış fotoğraf yükleyin."
+          );
+        } else if (res.status === 404) {
+          setComposerError(
+            serverMessage
+              ? `${serverMessage} (HTTP 404)`
+              : "İçerik oluşturma servisi bulunamadı (HTTP 404: /api/teacher/studio/generate)."
+          );
+        } else if (res.status === 401) {
+          setComposerError(
+            serverMessage
+              ? `${serverMessage} (HTTP 401)`
+              : "Oturumunuz geçersiz veya süresi dolmuş (HTTP 401). Lütfen tekrar giriş yapın."
+          );
+        } else if (serverMessage) {
+          setComposerError(
+            serverMessage.includes(`(${res.status})`) ||
+              serverMessage.includes(`HTTP ${res.status}`)
+              ? serverMessage
+              : `${serverMessage} (HTTP ${res.status})`
+          );
+        } else {
+          setComposerError(
+            `İçerik hazırlanamadı (HTTP ${res.status}). Lütfen tekrar deneyin.`
+          );
+        }
+        return;
+      }
+
+      if (!parsedOk) {
         setComposerError(
-          data.error ?? "İçerik hazırlanamadı. Lütfen tekrar deneyin."
+          `Sunucudan beklenmeyen yanıt alındı (JSON değil, HTTP ${res.status}). Lütfen tekrar deneyin.`
         );
         return;
       }
@@ -293,9 +350,21 @@ export default function TeacherDashboardTabs({
           : [],
         fileCount: data.fileCount ?? attachedFiles.length,
       });
-    } catch {
-      setComposerError("Bağlantı hatası oluştu. Lütfen tekrar deneyin.");
+    } catch (err) {
+      console.error("[TeacherStudio] /api/teacher/studio/generate hatası:", err);
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setComposerError(
+          "İstek zaman aşımına uğradı (55 sn). Daha küçük bir dosya veya daha kısa metinle tekrar deneyin."
+        );
+      } else {
+        const detail =
+          err instanceof Error && err.message ? err.message : "Bilinmeyen ağ hatası";
+        setComposerError(
+          `Sunucuya ulaşılamadı (${detail}). Sayfayı yenileyip tekrar deneyin.`
+        );
+      }
     } finally {
+      clearTimeout(timeoutId);
       setGenerating(false);
     }
   };

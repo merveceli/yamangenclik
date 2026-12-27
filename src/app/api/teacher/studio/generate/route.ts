@@ -2,8 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import {
   DEFAULT_GEMINI_MODEL,
+  FALLBACK_GEMINI_MODEL,
   formatGeminiError,
   getGeminiClient,
+  isGeminiConfigured,
+  isGeminiFallbackEligibleError,
   parseJsonResponse,
   withGeminiRetry,
 } from "@/lib/ai/genai";
@@ -19,8 +22,24 @@ import {
   type TeacherTemplateSlug,
 } from "@/lib/games/teacher-studio-templates";
 
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_FILES = 5;
+const GEMINI_TIMEOUT_MS = 48_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`Gemini request timeout after ${ms}ms`));
+    }, ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
 
 const STUDIO_GENERATE_SCHEMA = {
   type: "object",
@@ -170,6 +189,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Yetkisiz erişim." }, { status: 401 });
   }
 
+  if (!isGeminiConfigured()) {
+    return NextResponse.json(
+      {
+        error:
+          "API anahtarı bulunamadı. GEMINI_API_KEY ortam değişkeni sunucuda tanımlı değil.",
+      },
+      { status: 503 }
+    );
+  }
+
   let formData: FormData;
   try {
     formData = await request.formData();
@@ -293,26 +322,55 @@ Görev:
 7. "reason": Öğretmene 1 kısa Türkçe cümleyle ne hazırlandığını ve neden bu şablonun seçildiğini açıkla.`,
     });
 
-    const interaction = await withGeminiRetry(() =>
-      ai.interactions.create({
-        model: DEFAULT_GEMINI_MODEL,
-        input: contentBlocks,
-        system_instruction:
-          "Sen Türkiye'deki 5. sınıf İngilizce öğretmeninin içerik oluşturma stüdyosu asistanısın. Yüklenen fotoğraf, PDF ve Word belgelerini dikkatle okur; yalnızca istenen JSON şemasını döndürürsün.",
-        generation_config: { thinking_level: "low" },
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: STUDIO_GENERATE_SCHEMA,
-        },
-        store: false,
-      })
-    );
+    const systemInstruction =
+      "Sen Türkiye'deki 5. sınıf İngilizce öğretmeninin içerik oluşturma stüdyosu asistanısın. Yüklenen fotoğraf, PDF ve Word belgelerini dikkatle okur; yalnızca istenen JSON şemasını döndürürsün.";
 
-    const parsed = parseJsonResponse<RawStudioOutput>(
-      interaction.output_text,
-      {}
-    );
+    const runInteraction = (model: string, thinkingLevel: "low" | "minimal") =>
+      withTimeout(
+        ai.interactions.create({
+          model,
+          input: contentBlocks,
+          system_instruction: systemInstruction,
+          generation_config: { thinking_level: thinkingLevel },
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: STUDIO_GENERATE_SCHEMA,
+          },
+          store: false,
+        }),
+        GEMINI_TIMEOUT_MS
+      );
+
+    let interaction;
+    try {
+      interaction = await withGeminiRetry(
+        () => runInteraction(DEFAULT_GEMINI_MODEL, "low"),
+        1
+      );
+    } catch (primaryErr) {
+      if (!isGeminiFallbackEligibleError(primaryErr)) {
+        throw primaryErr;
+      }
+      console.warn(
+        `[studio/generate] Primary model (${DEFAULT_GEMINI_MODEL}) failed, trying fallback (${FALLBACK_GEMINI_MODEL}):`,
+        primaryErr
+      );
+      interaction = await runInteraction(FALLBACK_GEMINI_MODEL, "minimal");
+    }
+
+    const rawOutputText = interaction.output_text?.trim();
+    if (!rawOutputText) {
+      return NextResponse.json(
+        {
+          error:
+            "Yapay zeka boş yanıt döndürdü (502). Lütfen komutu biraz daha netleştirip tekrar deneyin.",
+        },
+        { status: 502 }
+      );
+    }
+
+    const parsed = parseJsonResponse<RawStudioOutput>(rawOutputText, {});
 
     const rawSuggested = String(parsed.suggestedTemplate ?? "").trim();
     const resolvedSlug: TeacherTemplateSlug = selectedTemplate
@@ -437,6 +495,7 @@ Görev:
         { status: err.status }
       );
     }
+    console.error("[studio/generate] error:", err);
     const formatted = formatGeminiError(err);
     return NextResponse.json(
       { error: formatted.message },
