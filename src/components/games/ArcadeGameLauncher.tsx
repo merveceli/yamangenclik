@@ -40,13 +40,18 @@ const HafizaKartlariGame = dynamic(
   () => import("@/games/hafiza-kartlari/HafizaKartlariGame"),
   { ssr: false }
 );
+const KacisOdasiGame = dynamic(
+  () => import("@/games/kacis-odasi/KacisOdasiGame"),
+  { ssr: false }
+);
 
 export type ArcadeGameSlug =
   | "balon-patlat"
   | "kostebek-yakala"
   | "labirent-avcisi"
   | "ucak-yolculugu"
-  | "hafiza-kartlari";
+  | "hafiza-kartlari"
+  | "kacis-odasi";
 
 export interface ArcadeGameLauncherProps {
   slug: ArcadeGameSlug;
@@ -356,6 +361,16 @@ export default function ArcadeGameLauncher({
             <HafizaKartlariGame
               key={`hafiza-${gameKeySuffix}`}
               words={words}
+              difficulty={difficulty}
+              onBack={onBack}
+              onOtherGame={onOtherGame}
+            />
+          )}
+          {slug === "kacis-odasi" && (
+            <KacisOdasiGame
+              key={`kacis-${gameKeySuffix}`}
+              words={words}
+              distractors={distractors}
               difficulty={difficulty}
               onBack={onBack}
               onOtherGame={onOtherGame}

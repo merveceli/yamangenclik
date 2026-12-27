@@ -33,17 +33,35 @@ const HafizaKartlariGame = dynamic(
   () => import("@/games/hafiza-kartlari/HafizaKartlariGame"),
   { ssr: false }
 );
+const KacisOdasiGame = dynamic(
+  () => import("@/games/kacis-odasi/KacisOdasiGame"),
+  { ssr: false }
+);
 
 type VocabSlug =
   | "balon-patlat"
+<<<<<<< HEAD
   | "kostebek-yakala"
+=======
+  | "hafiza-kartlari"
+  | "kacis-odasi"
+  | "matching"
+  | "quiz_marathon"
+>>>>>>> 7c8cf1bfa0c5f6d0d272343ae9a6b6a5bf585db3
   | "labirent-avcisi"
   | "ucak-yolculugu"
   | "hafiza-kartlari";
 
 const VOCAB_MODES: Array<{ slug: VocabSlug; label: string }> = [
   { slug: "balon-patlat", label: "Balon Patlat" },
+<<<<<<< HEAD
   { slug: "kostebek-yakala", label: "Köstebek" },
+=======
+  { slug: "hafiza-kartlari", label: "Hafıza" },
+  { slug: "kacis-odasi", label: "Kaçış Odası" },
+  { slug: "matching", label: "Eşleştirme" },
+  { slug: "quiz_marathon", label: "Quiz" },
+>>>>>>> 7c8cf1bfa0c5f6d0d272343ae9a6b6a5bf585db3
   { slug: "labirent-avcisi", label: "Labirent" },
   { slug: "ucak-yolculugu", label: "Uçak" },
   { slug: "hafiza-kartlari", label: "Hafıza" },
@@ -250,6 +268,16 @@ export default function SharedGamePlayerClient({
                   difficulty={difficulty}
                   onBack={() => window.history.back()}
                   onOtherGame={() => setActiveSlug("balon-patlat")}
+                />
+              )}
+              {activeSlug === "kacis-odasi" && (
+                <KacisOdasiGame
+                  key={`shared-kacis-${difficulty}`}
+                  words={pack.payload.words}
+                  distractors={effectiveDistractors}
+                  difficulty={difficulty}
+                  onBack={() => window.history.back()}
+                  onOtherGame={() => setActiveSlug("hafiza-kartlari")}
                 />
               )}
             </div>
