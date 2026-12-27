@@ -35,6 +35,15 @@ const DIR_VEC: Record<Dir, { dx: number; dy: number; wall: keyof MazeCell }> = {
   right: { dx: 1, dy: 0, wall: "right" },
 };
 
+function shufflePool(list: Word[]): Word[] {
+  const arr = [...list];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 export default function LabirentAvcisiGame({
   words,
   distractors = [],
@@ -49,6 +58,7 @@ export default function LabirentAvcisiGame({
     [cfg.size]
   );
 
+  const [level, setLevel] = useState(1);
   const [questionPool, setQuestionPool] = useState<Word[]>(() =>
     words.slice(0, TOTAL_MAZE_QUESTIONS)
   );
@@ -80,9 +90,15 @@ export default function LabirentAvcisiGame({
     { x: number; y: number; targetX: number; targetY: number; lastBfs: number }[]
   >([]);
   const invulnUntilRef = useRef<number>(0);
-  const questionStartRef = useRef<number>(Date.now());
-  const startTimeRef = useRef<number>(Date.now());
+  const questionStartRef = useRef<number>(0);
+  const startTimeRef = useRef<number>(0);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    const now = Date.now();
+    startTimeRef.current = now;
+    questionStartRef.current = now;
+  }, []);
 
   const currentWord = questionPool[questionIdx] ?? words[0];
 
@@ -142,14 +158,12 @@ export default function LabirentAvcisiGame({
     setupQuestion(questionIdx, questionPool);
   }, [questionIdx, questionPool, setupQuestion]);
 
-  // Timer
   useEffect(() => {
     if (paused || result) return;
     const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
     return () => window.clearInterval(id);
   }, [paused, result]);
 
-  // Keyboard controls (Arrows + WASD)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (paused || result) return;
@@ -172,7 +186,7 @@ export default function LabirentAvcisiGame({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [paused, result]);
 
-  // 60fps Game & Canvas loop
+  // 60fps Warm Sunny Garden Maze Loop
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -181,7 +195,8 @@ export default function LabirentAvcisiGame({
 
     let rafId = 0;
     let lastTime = performance.now();
-    const playerSpeed = 4.6; // cells per sec
+    const playerSpeed = 4.6;
+    const enemySpeedBoost = Math.min(1.25, 1 + (level - 1) * 0.05);
 
     const step = (now: number) => {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
@@ -191,12 +206,11 @@ export default function LabirentAvcisiGame({
       const size = maze.length;
       const w = canvas.width;
       const h = canvas.height;
-      const cellSize = Math.min(w, h) / size;
+      const cellSize = Math.min(w, h) / Math.max(1, size);
       const offsetX = (w - cellSize * size) / 2;
       const offsetY = (h - cellSize * size) / 2;
 
       if (!paused && !result && size > 0) {
-        // Move player smoothly
         const p = playerRef.current;
         const atTarget =
           Math.abs(p.x - p.targetX) < 0.02 && Math.abs(p.y - p.targetY) < 0.02;
@@ -221,7 +235,6 @@ export default function LabirentAvcisiGame({
           p.y += (dy / dist) * move;
         }
 
-        // Check word token collection
         for (const tok of tokensRef.current) {
           if (tok.collected) continue;
           if (Math.hypot(p.x - tok.pos.x, p.y - tok.pos.y) < 0.45) {
@@ -232,7 +245,7 @@ export default function LabirentAvcisiGame({
                 0,
                 50 - Math.floor((Date.now() - questionStartRef.current) / 400)
               );
-              const nextScore = score + 120 + timeBonus;
+              const nextScore = score + 120 + timeBonus + (streak >= 2 ? 30 : 0);
               const nextCorrect = correctCount + 1;
               const nextStreak = streak + 1;
               setScore(nextScore);
@@ -242,7 +255,7 @@ export default function LabirentAvcisiGame({
               setFeedbackKey((k) => k + 1);
               setXpBurst({
                 key: Date.now(),
-                label: nextStreak >= 2 ? `+10 XP · ${nextStreak}x` : "+10 XP",
+                label: nextStreak >= 2 ? `+10 · ${nextStreak}x` : "+10",
               });
               if (questionIdx + 1 >= questionPool.length) {
                 finishGame(nextCorrect, wrongCount, wrongIds, nextScore);
@@ -268,8 +281,7 @@ export default function LabirentAvcisiGame({
           }
         }
 
-        // Move enemies (BFS every 400ms)
-        const enemySpeed = playerSpeed * cfg.enemySpeedRatio;
+        const enemySpeed = playerSpeed * cfg.enemySpeedRatio * enemySpeedBoost;
         const nowMs = Date.now();
         for (const en of enemiesRef.current) {
           const eAtTarget =
@@ -298,7 +310,6 @@ export default function LabirentAvcisiGame({
             en.y += (dy / dist) * move;
           }
 
-          // Enemy collision (with 2s invulnerability)
           if (
             nowMs > invulnUntilRef.current &&
             Math.hypot(p.x - en.x, p.y - en.y) < 0.45
@@ -323,91 +334,138 @@ export default function LabirentAvcisiGame({
         }
       }
 
-      // Draw Night Garden
-      ctx.fillStyle = "#111536";
+      // Warm sunny garden floor checkerboard
+      ctx.fillStyle = "#F4EBD3";
       ctx.fillRect(0, 0, w, h);
 
-      // Maze walls
-      ctx.strokeStyle = "#4852B8";
-      ctx.lineWidth = 4;
-      ctx.lineCap = "round";
       for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
-          const cell = maze[y][x];
-          const cx = offsetX + x * cellSize;
-          const cy = offsetY + y * cellSize;
-          ctx.beginPath();
-          if (cell.top) {
-            ctx.moveTo(cx, cy);
-            ctx.lineTo(cx + cellSize, cy);
-          }
-          if (cell.right) {
-            ctx.moveTo(cx + cellSize, cy);
-            ctx.lineTo(cx + cellSize, cy + cellSize);
-          }
-          if (cell.bottom) {
-            ctx.moveTo(cx, cy + cellSize);
-            ctx.lineTo(cx + cellSize, cy + cellSize);
-          }
-          if (cell.left) {
-            ctx.moveTo(cx, cy);
-            ctx.lineTo(cx, cy + cellSize);
-          }
-          ctx.stroke();
+          ctx.fillStyle = (x + y) % 2 === 0 ? "#F2E9CF" : "#E8DFC2";
+          ctx.fillRect(offsetX + x * cellSize, offsetY + y * cellSize, cellSize, cellSize);
         }
       }
 
-      // Word tokens
+      // Lush emerald hedge walls with top highlight
+      const drawWalls = (stroke: string, width: number, dy = 0) => {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = width;
+        ctx.lineCap = "round";
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const cell = maze[y][x];
+            const cx = offsetX + x * cellSize;
+            const cy = offsetY + y * cellSize + dy;
+            ctx.beginPath();
+            if (cell.top) {
+              ctx.moveTo(cx, cy);
+              ctx.lineTo(cx + cellSize, cy);
+            }
+            if (cell.right) {
+              ctx.moveTo(cx + cellSize, cy);
+              ctx.lineTo(cx + cellSize, cy + cellSize);
+            }
+            if (cell.bottom) {
+              ctx.moveTo(cx, cy + cellSize);
+              ctx.lineTo(cx + cellSize, cy + cellSize);
+            }
+            if (cell.left) {
+              ctx.moveTo(cx, cy);
+              ctx.lineTo(cx, cy + cellSize);
+            }
+            ctx.stroke();
+          }
+        }
+      };
+
+      drawWalls("#2E5C18", 8, 2.5);
+      drawWalls("#4B8B26", 6.5, 0);
+      drawWalls("#78BD42", 2.5, -1);
+
+      // Warm cream word sign tokens
       for (const tok of tokensRef.current) {
         if (tok.collected) continue;
         const tx = offsetX + (tok.pos.x + 0.5) * cellSize;
         const ty = offsetY + (tok.pos.y + 0.5) * cellSize;
-        ctx.fillStyle = "#202020";
-        ctx.strokeStyle = "#C5EF54";
-        ctx.lineWidth = 2.5;
+        const label = tok.word.en.trim();
+        const boxW = Math.min(cellSize * 1.15, Math.max(cellSize * 0.88, label.length * 7 + 16));
+        const boxH = label.length > 10 && label.includes(" ") ? 34 : 26;
+
+        ctx.save();
+        ctx.shadowColor = "rgba(44, 68, 22, 0.25)";
+        ctx.shadowBlur = 6;
+        ctx.shadowOffsetY = 3;
+        ctx.fillStyle = "#FFFDF5";
+        ctx.strokeStyle = "#E06D2F";
+        ctx.lineWidth = 2.8;
         ctx.beginPath();
-        ctx.roundRect(tx - cellSize * 0.44, ty - 13, cellSize * 0.88, 26, 8);
+        ctx.roundRect(tx - boxW / 2, ty - boxH / 2, boxW, boxH, 9);
         ctx.fill();
         ctx.stroke();
+        ctx.restore();
 
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = "bold 11px sans-serif";
+        ctx.fillStyle = "#2E2012";
+        ctx.font = "800 11px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(tok.word.en, tx, ty, cellSize * 0.8);
+        if (label.includes(" ") && label.length > 10) {
+          const parts = label.split(/\s+/);
+          const mid = Math.ceil(parts.length / 2);
+          ctx.fillText(parts.slice(0, mid).join(" "), tx, ty - 6, boxW - 8);
+          ctx.fillText(parts.slice(mid).join(" "), tx, ty + 7, boxW - 8);
+        } else {
+          ctx.fillText(label, tx, ty, boxW - 8);
+        }
       }
 
-      // Enemies (funny harmless character)
-      for (const en of enemiesRef.current) {
+      // Friendly garden guards
+      const guardColors = ["#7E5BEF", "#3B95D6"];
+      for (let ei = 0; ei < enemiesRef.current.length; ei++) {
+        const en = enemiesRef.current[ei];
         const ex = offsetX + (en.x + 0.5) * cellSize;
         const ey = offsetY + (en.y + 0.5) * cellSize;
-        ctx.fillStyle = "#FF7139";
+        ctx.fillStyle = guardColors[ei % guardColors.length];
         ctx.beginPath();
         ctx.arc(ex, ey, cellSize * 0.3, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = "#202020";
+        ctx.strokeStyle = "#FFFDF5";
         ctx.lineWidth = 2.5;
         ctx.stroke();
-        // Funny eyes
-        ctx.fillStyle = "#202020";
+        // Cute eyes
+        ctx.fillStyle = "#FFFFFF";
         ctx.beginPath();
-        ctx.arc(ex - 4, ey - 2, 2.2, 0, Math.PI * 2);
-        ctx.arc(ex + 4, ey - 2, 2.2, 0, Math.PI * 2);
+        ctx.arc(ex - 4.5, ey - 2, 3.6, 0, Math.PI * 2);
+        ctx.arc(ex + 4.5, ey - 2, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#23192D";
+        ctx.beginPath();
+        ctx.arc(ex - 4.5, ey - 2, 1.8, 0, Math.PI * 2);
+        ctx.arc(ex + 4.5, ey - 2, 1.8, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Player
+      // Cheerful orange player
       const p = playerRef.current;
       const px = offsetX + (p.x + 0.5) * cellSize;
       const py = offsetY + (p.y + 0.5) * cellSize;
       const isInvuln = Date.now() < invulnUntilRef.current;
-      ctx.globalAlpha = isInvuln ? 0.55 : 1;
-      ctx.fillStyle = "#FF7139";
+      ctx.globalAlpha = isInvuln ? 0.58 : 1;
+      ctx.fillStyle = "#FF7A35";
       ctx.beginPath();
       ctx.arc(px, py, cellSize * 0.32, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#FFFFFF";
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#FFFDF5";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      // Smile & eyes
+      ctx.fillStyle = "#3A2112";
+      ctx.beginPath();
+      ctx.arc(px - 4, py - 3, 2, 0, Math.PI * 2);
+      ctx.arc(px + 4, py - 3, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#3A2112";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(px, py + 1, 5, 0.2, Math.PI - 0.2);
       ctx.stroke();
       ctx.globalAlpha = 1;
 
@@ -419,6 +477,7 @@ export default function LabirentAvcisiGame({
   }, [
     paused,
     result,
+    level,
     cfg.enemySpeedRatio,
     audio,
     score,
@@ -434,7 +493,8 @@ export default function LabirentAvcisiGame({
     finishGame,
   ]);
 
-  const resetGame = (pool: Word[]) => {
+  const resetGame = (pool: Word[], nextLevel?: number) => {
+    if (typeof nextLevel === "number") setLevel(nextLevel);
     setQuestionPool(pool);
     setQuestionIdx(0);
     setScore(0);
@@ -454,6 +514,8 @@ export default function LabirentAvcisiGame({
   return (
     <GameShell
       title="Labirent Avcısı"
+      variant="garden"
+      level={level}
       score={score}
       lives={lives}
       maxLives={cfg.lives}
@@ -468,35 +530,37 @@ export default function LabirentAvcisiGame({
       onBack={onBack}
       howToPlaySteps={[
         "Üstteki Türkçe ipucuna göre doğru İngilizce kelimeyi bul.",
-        "Ok tuşları, WASD veya ekrandaki yön düğmeleriyle labirentte ilerle.",
-        "Sevimli bekçilere yakalanmadan doğru kelimeyi topla.",
+        "Yön tuşları, kaydırma veya alt kısımdaki düğmelerle bahçe labirentinde ilerle.",
+        "Bahçe bekçilerine yakalanmadan doğru kelime tabelasını topla!",
       ]}
       result={result}
-      onReplay={() => resetGame(words.slice(0, TOTAL_MAZE_QUESTIONS))}
+      onReplay={() => resetGame(shufflePool(words).slice(0, TOTAL_MAZE_QUESTIONS), level + 1)}
       onReplayWrong={() => {
         const wrongWords = words.filter((w) => result?.wrongItemIds.includes(w.id));
         resetGame(
-          wrongWords.length > 0 ? wrongWords : words.slice(0, TOTAL_MAZE_QUESTIONS)
+          wrongWords.length > 0
+            ? shufflePool(wrongWords)
+            : shufflePool(words).slice(0, TOTAL_MAZE_QUESTIONS)
         );
       }}
       onOtherGame={onOtherGame}
     >
-      <div className="space-y-3">
-        <div className="flex items-center justify-between gap-3 bg-white/10 border border-white/15 rounded-2xl px-3.5 py-2.5">
-          <div className="flex items-center gap-3 min-w-0">
+      <div className="flex-1 min-h-0 flex flex-col gap-2">
+        <div className="shrink-0 flex items-center justify-between gap-2.5 bg-[#FFFDF5]/95 border-2 border-[#A8CC7B] rounded-2xl px-3 py-2 shadow-[0_4px_0_rgba(78,125,32,0.16)]">
+          <div className="flex items-center gap-2.5 min-w-0">
             <WordImageThumb
               english={currentWord.en}
               turkish={currentWord.tr}
               wordId={currentWord.id}
               imageUrl={currentWord.imageUrl}
               size="sm"
-              className="border-white/25 bg-white/10"
+              className="border-[#BDD69A] bg-[#F2F8E6] shrink-0"
             />
             <div className="min-w-0">
-              <div className="text-xs text-slate-300">
+              <div className="text-[11px] font-bold text-[#4D7028]">
                 Soru {questionIdx + 1} / {questionPool.length}
               </div>
-              <div className="game-prompt-safe font-[family-name:var(--font-sora)] font-bold">
+              <div className="game-prompt-safe font-[family-name:var(--font-sora)] font-extrabold text-[#223E17]">
                 {currentWord.tr}
               </div>
             </div>
@@ -508,48 +572,50 @@ export default function LabirentAvcisiGame({
               audio.speak(currentWord.en);
             }}
             aria-label="Kelimeyi seslendir"
-            className="game-touch-target px-3 rounded-xl bg-[#FF7139] text-[#18181b] flex items-center gap-2 font-bold active:scale-95 transition shrink-0 cursor-pointer"
+            className="game-touch-target px-3 rounded-xl bg-[#E06834] border-2 border-[#AD4618] text-white flex items-center gap-1.5 font-extrabold active:scale-95 transition shrink-0 cursor-pointer shadow-[0_3px_0_#913711]"
           >
             <Volume2 className="w-5 h-5" />
           </button>
         </div>
 
-        <canvas
-          ref={canvasRef}
-          width={440}
-          height={440}
-          style={{ touchAction: "none" }}
-          onTouchStart={(e) => {
-            const t = e.touches[0];
-            if (t) swipeStartRef.current = { x: t.clientX, y: t.clientY };
-          }}
-          onTouchMove={(e) => {
-            if (!swipeStartRef.current) return;
-            e.preventDefault();
-            const t = e.touches[0];
-            if (!t) return;
-            const dx = t.clientX - swipeStartRef.current.x;
-            const dy = t.clientY - swipeStartRef.current.y;
-            if (Math.max(Math.abs(dx), Math.abs(dy)) > 18) {
-              queuedDirRef.current =
-                Math.abs(dx) > Math.abs(dy)
-                  ? dx > 0
-                    ? "right"
-                    : "left"
-                  : dy > 0
-                  ? "down"
-                  : "up";
-              swipeStartRef.current = { x: t.clientX, y: t.clientY };
-            }
-          }}
-          onTouchEnd={() => {
-            swipeStartRef.current = null;
-          }}
-          className="w-full max-w-[min(440px,92vw)] mx-auto aspect-square rounded-2xl border-2 border-white/15 touch-none select-none block"
-        />
+        <div className="flex-1 min-h-0 flex items-center justify-center overflow-hidden">
+          <canvas
+            ref={canvasRef}
+            width={440}
+            height={440}
+            style={{ touchAction: "none" }}
+            onTouchStart={(e) => {
+              const t = e.touches[0];
+              if (t) swipeStartRef.current = { x: t.clientX, y: t.clientY };
+            }}
+            onTouchMove={(e) => {
+              if (!swipeStartRef.current) return;
+              e.preventDefault();
+              const t = e.touches[0];
+              if (!t) return;
+              const dx = t.clientX - swipeStartRef.current.x;
+              const dy = t.clientY - swipeStartRef.current.y;
+              if (Math.max(Math.abs(dx), Math.abs(dy)) > 18) {
+                queuedDirRef.current =
+                  Math.abs(dx) > Math.abs(dy)
+                    ? dx > 0
+                      ? "right"
+                      : "left"
+                    : dy > 0
+                      ? "down"
+                      : "up";
+                swipeStartRef.current = { x: t.clientX, y: t.clientY };
+              }
+            }}
+            onTouchEnd={() => {
+              swipeStartRef.current = null;
+            }}
+            className="max-h-full max-w-full aspect-square rounded-2xl border-4 border-[#5C8F2E] shadow-[0_8px_0_rgba(46,92,24,0.28)] touch-none select-none block"
+          />
+        </div>
 
-        {/* Mobile D-Pad */}
-        <div className="grid grid-cols-3 gap-2.5 max-w-[216px] mx-auto pt-1 sm:hidden">
+        {/* Warm Tactile Mobile D-Pad */}
+        <div className="shrink-0 grid grid-cols-3 gap-1.5 max-w-[196px] mx-auto pt-0.5 sm:hidden">
           <div />
           <button
             type="button"
@@ -558,7 +624,7 @@ export default function LabirentAvcisiGame({
               e.preventDefault();
               queuedDirRef.current = "up";
             }}
-            className="min-h-[58px] min-w-[58px] flex items-center justify-center rounded-2xl bg-white/15 border-2 border-white/30 text-white active:bg-[#FF7139] active:text-[#18181b] transition touch-manipulation select-none"
+            className="game-btn-3d min-h-[50px] min-w-[54px] flex items-center justify-center rounded-2xl bg-[#FFFDF5] border-2 border-[#6B9F35] text-[#284B18] shadow-[0_4px_0_#4F7B22] active:bg-[#7BB83B] active:text-white cursor-pointer"
           >
             <ArrowUp className="w-6 h-6" />
           </button>
@@ -570,7 +636,7 @@ export default function LabirentAvcisiGame({
               e.preventDefault();
               queuedDirRef.current = "left";
             }}
-            className="min-h-[58px] min-w-[58px] flex items-center justify-center rounded-2xl bg-white/15 border-2 border-white/30 text-white active:bg-[#FF7139] active:text-[#18181b] transition touch-manipulation select-none"
+            className="game-btn-3d min-h-[50px] min-w-[54px] flex items-center justify-center rounded-2xl bg-[#FFFDF5] border-2 border-[#6B9F35] text-[#284B18] shadow-[0_4px_0_#4F7B22] active:bg-[#7BB83B] active:text-white cursor-pointer"
           >
             <ArrowLeft className="w-6 h-6" />
           </button>
@@ -581,7 +647,7 @@ export default function LabirentAvcisiGame({
               e.preventDefault();
               queuedDirRef.current = "down";
             }}
-            className="min-h-[58px] min-w-[58px] flex items-center justify-center rounded-2xl bg-white/15 border-2 border-white/30 text-white active:bg-[#FF7139] active:text-[#18181b] transition touch-manipulation select-none"
+            className="game-btn-3d min-h-[50px] min-w-[54px] flex items-center justify-center rounded-2xl bg-[#FFFDF5] border-2 border-[#6B9F35] text-[#284B18] shadow-[0_4px_0_#4F7B22] active:bg-[#7BB83B] active:text-white cursor-pointer"
           >
             <ArrowDown className="w-6 h-6" />
           </button>
@@ -592,7 +658,7 @@ export default function LabirentAvcisiGame({
               e.preventDefault();
               queuedDirRef.current = "right";
             }}
-            className="min-h-[58px] min-w-[58px] flex items-center justify-center rounded-2xl bg-white/15 border-2 border-white/30 text-white active:bg-[#FF7139] active:text-[#18181b] transition touch-manipulation select-none"
+            className="game-btn-3d min-h-[50px] min-w-[54px] flex items-center justify-center rounded-2xl bg-[#FFFDF5] border-2 border-[#6B9F35] text-[#284B18] shadow-[0_4px_0_#4F7B22] active:bg-[#7BB83B] active:text-white cursor-pointer"
           >
             <ArrowRight className="w-6 h-6" />
           </button>
