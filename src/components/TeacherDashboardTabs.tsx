@@ -1,23 +1,28 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   BarChart3,
   BookOpen,
-  BookText,
-  ChevronRight,
+  Check,
   ClipboardCheck,
   Clock,
+  FileText,
   Gamepad2,
   LayoutGrid,
   Layers,
+  Link2,
+  Loader2,
   Mic,
+  Plus,
   Radio,
+  Search,
   Sparkles,
+  Upload,
   Users,
+  X,
 } from "lucide-react";
 import TeacherLogoutButton from "@/components/TeacherLogoutButton";
 import TeacherSessionsPanel, {
@@ -25,6 +30,17 @@ import TeacherSessionsPanel, {
 } from "@/components/TeacherSessionsPanel";
 import TeacherTributeNote from "@/components/TeacherTributeNote";
 import PWAInstallButton from "@/components/PWAInstallButton";
+import {
+  TEACHER_STUDIO_TEMPLATES,
+  getTeacherTemplateBySlug,
+  type TeacherStudioTemplate,
+  type TeacherTemplateSlug,
+} from "@/lib/games/teacher-studio-templates";
+import {
+  GeneratedActivityModal,
+  TemplatePreviewModal,
+  type GeneratedStudioPayload,
+} from "@/components/TeacherStudioPreviewModal";
 import "./TeacherDashboardTabs.css";
 
 export interface DashboardClassStat {
@@ -38,200 +54,42 @@ export interface DashboardClassStat {
 
 type SecondaryView = "classes" | "logs" | "modules";
 
-interface ActivityTemplate {
-  id: string;
-  title: string;
-  kicker: string;
-  description: string;
-  href: string;
-  tone: "orange" | "lime" | "ink" | "sage" | "sand" | "rose";
-  icon: typeof Gamepad2;
-  visualKind: "game" | "cards" | "homework" | "worksheet" | "words" | "live";
-  buildHref: (topic: string, selectedClass: DashboardClassStat | null) => string;
-}
+const ACCEPTED_FILES =
+  ".docx,.doc,.pdf,.txt,.csv,image/jpeg,image/png,image/webp,image/heic,image/heif";
+const MAX_FILES = 5;
 
-const SAMPLE_TOPICS = [
-  "Unit 5 – Health",
-  "Daily Routines",
-  "School Life",
-  "My Town",
+const SAMPLE_PROMPTS = [
+  "Unit 5 Health kelimelerinden 5A için kolay bir eşleştirme oyunu hazırla",
+  "Daily Routines konusunda 10 kelimelik quiz yarışması oluştur",
+  "School Life ünitesi için can / can't boşluk doldurma soruları hazırla",
+  "My Town yer isimleriyle flash kart destesi yap",
 ] as const;
 
-const ACTIVITY_TEMPLATES: ActivityTemplate[] = [
-  {
-    id: "game",
-    title: "Oyun Etkinliği",
-    kicker: "Oyun Stüdyosu",
-    description:
-      "Köstebek Yakala, Balon Patlat, Hafıza, Eşleştirme veya Quiz oyunu oluşturun.",
-    href: "/ogretmen/oyunlar",
-    tone: "orange",
-    icon: Gamepad2,
-    visualKind: "game",
-    buildHref: (topic, cls) => {
-      const qs = new URLSearchParams();
-      if (topic) qs.set("topic", topic);
-      if (cls) qs.set("class", cls.classCode);
-      const query = qs.toString();
-      return query ? `/ogretmen/oyunlar?${query}` : "/ogretmen/oyunlar";
-    },
-  },
-  {
-    id: "flashcard",
-    title: "Flash Kart Destesi",
-    kicker: "Kelime ve Kart",
-    description:
-      "Üniteden, fotoğraftan veya Word belgesinden otomatik kart destesi hazırlayın.",
-    href: "/ogretmen/flash-kartlar",
-    tone: "lime",
-    icon: Layers,
-    visualKind: "cards",
-    buildHref: (topic) => {
-      const qs = new URLSearchParams({ mode: "new" });
-      if (topic) qs.set("topic", topic);
-      return `/ogretmen/flash-kartlar?${qs.toString()}`;
-    },
-  },
-  {
-    id: "homework",
-    title: "Ödev ve Kelime Testi",
-    kicker: "Sınıf Ödevi",
-    description:
-      "Sınıflara teslim tarihli ödev veya kelime testi atayın, tamamlanmayı izleyin.",
-    href: "/ogretmen/etkinlikler",
-    tone: "sage",
-    icon: ClipboardCheck,
-    visualKind: "homework",
-    buildHref: (topic, cls) => {
-      const qs = new URLSearchParams();
-      if (topic) qs.set("topic", topic);
-      if (cls) qs.set("classId", cls.id);
-      const query = qs.toString();
-      return query ? `/ogretmen/etkinlikler?${query}` : "/ogretmen/etkinlikler";
-    },
-  },
-  {
-    id: "worksheet",
-    title: "Çalışma Kağıdı ve Sınav",
-    kicker: "Yapay Zeka Stüdyosu",
-    description:
-      "Yazdırılabilir A4 test, boşluk doldurma veya okuma metni üretin.",
-    href: "/ogretmen/yapay-zeka",
-    tone: "ink",
-    icon: Sparkles,
-    visualKind: "worksheet",
-    buildHref: (topic) => {
-      const qs = new URLSearchParams({ tab: "worksheet" });
-      if (topic) qs.set("topic", topic);
-      return `/ogretmen/yapay-zeka?${qs.toString()}`;
-    },
-  },
-  {
-    id: "vocabulary",
-    title: "Ortak Kelime Havuzu",
-    kicker: "Kelime Yönetimi",
-    description:
-      "Konudan AI ile kelime seti üretin ya da fotoğraf, PDF ve Word dosyası taratın.",
-    href: "/ogretmen/kelimeler",
-    tone: "sand",
-    icon: BookText,
-    visualKind: "words",
-    buildHref: (topic) => {
-      const qs = new URLSearchParams();
-      if (topic) qs.set("topic", topic);
-      const query = qs.toString();
-      return query ? `/ogretmen/kelimeler?${query}` : "/ogretmen/kelimeler";
-    },
-  },
-  {
-    id: "live",
-    title: "Canlı Sınıf Yarışması",
-    kicker: "Etkileşimli Ders",
-    description:
-      "5A ve 5B için sınıf içi takım yarışması başlatın ve anında duyurun.",
-    href: "/ogretmen/canli",
-    tone: "rose",
-    icon: Radio,
-    visualKind: "live",
-    buildHref: () => "/ogretmen/canli",
-  },
-];
+function TemplateCoverImage({ template }: { template: TeacherStudioTemplate }) {
+  const [failed, setFailed] = useState(false);
 
-function TemplatePreview({ kind }: { kind: ActivityTemplate["visualKind"] }) {
-  if (kind === "game") {
+  if (failed) {
     return (
-      <div className="yts-mini-ui yts-mini-game" aria-hidden="true">
-        <div className="yts-mini-row">
-          <span className="yts-mini-tile" />
-          <span className="yts-mini-tile is-accent" />
-          <span className="yts-mini-tile" />
-        </div>
-        <div className="yts-mini-row">
-          <span className="yts-mini-tile is-dark" />
-          <span className="yts-mini-tile" />
-          <span className="yts-mini-tile is-accent" />
-        </div>
+      <div
+        className="yts-tpl-fallback"
+        style={{
+          background: `linear-gradient(135deg, ${template.accentColor}26, #f2ede2)`,
+        }}
+      >
+        <span>{template.shortName}</span>
       </div>
     );
   }
-  if (kind === "cards") {
-    return (
-      <div className="yts-mini-ui yts-mini-cards" aria-hidden="true">
-        <span className="yts-mini-card is-back" />
-        <span className="yts-mini-card is-front">
-          <span className="yts-mini-line is-wide" />
-          <span className="yts-mini-line is-mid" />
-        </span>
-      </div>
-    );
-  }
-  if (kind === "homework") {
-    return (
-      <div className="yts-mini-ui yts-mini-list" aria-hidden="true">
-        <span className="yts-mini-list-row">
-          <span className="yts-mini-check" />
-          <span className="yts-mini-line is-wide" />
-        </span>
-        <span className="yts-mini-list-row">
-          <span className="yts-mini-check" />
-          <span className="yts-mini-line is-mid" />
-        </span>
-        <span className="yts-mini-list-row">
-          <span className="yts-mini-check is-empty" />
-          <span className="yts-mini-line is-short" />
-        </span>
-      </div>
-    );
-  }
-  if (kind === "worksheet") {
-    return (
-      <div className="yts-mini-ui yts-mini-sheet" aria-hidden="true">
-        <span className="yts-mini-sheet-bar" />
-        <span className="yts-mini-line is-wide is-light" />
-        <span className="yts-mini-line is-mid is-light" />
-        <span className="yts-mini-line is-short is-light" />
-      </div>
-    );
-  }
-  if (kind === "words") {
-    return (
-      <div className="yts-mini-ui yts-mini-pairs" aria-hidden="true">
-        <span className="yts-mini-pair">
-          <span className="yts-mini-line is-short" />
-          <span className="yts-mini-line is-mid is-muted" />
-        </span>
-        <span className="yts-mini-pair">
-          <span className="yts-mini-line is-mid" />
-          <span className="yts-mini-line is-short is-muted" />
-        </span>
-      </div>
-    );
-  }
+
   return (
-    <div className="yts-mini-ui yts-mini-live" aria-hidden="true">
-      <span className="yts-mini-bar is-a" />
-      <span className="yts-mini-bar is-b" />
-    </div>
+    <img
+      src={template.coverImage}
+      alt={template.label}
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+    />
   );
 }
 
@@ -248,10 +106,37 @@ export default function TeacherDashboardTabs({
   rosterTotals: { total5A: number; total5B: number };
   loadError: string | null;
 }) {
-  const router = useRouter();
-  const [topic, setTopic] = useState("");
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const popoverWrapRef = useRef<HTMLDivElement | null>(null);
+
+  // Composer state
+  const [prompt, setPrompt] = useState("");
   const [selectedClassId, setSelectedClassId] = useState<string>("all");
+  const [selectedTemplateSlug, setSelectedTemplateSlug] =
+    useState<TeacherTemplateSlug | null>(null);
+  const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
+  const [pastedText, setPastedText] = useState("");
+  const [pasteDraft, setPasteDraft] = useState("");
+  const [showPasteBox, setShowPasteBox] = useState(false);
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+
+  // Generation & modal state
+  const [generating, setGenerating] = useState(false);
+  const [composerError, setComposerError] = useState<string | null>(null);
+  const [previewTemplate, setPreviewTemplate] =
+    useState<TeacherStudioTemplate | null>(null);
+  const [generatedPayload, setGeneratedPayload] =
+    useState<GeneratedStudioPayload | null>(null);
+
+  // Secondary tabs
   const [secondaryView, setSecondaryView] = useState<SecondaryView>("classes");
+
+  const firstName = useMemo(
+    () => teacherName.trim() || "Öğretmenim",
+    [teacherName]
+  );
 
   const totalStudents = useMemo(
     () => classStats.reduce((sum, cls) => sum + cls.studentCount, 0),
@@ -263,16 +148,199 @@ export default function TeacherDashboardTabs({
     [classStats, selectedClassId]
   );
 
-  const firstName = useMemo(() => {
-    const trimmed = teacherName.trim();
-    return trimmed || "Öğretmenim";
-  }, [teacherName]);
+  const selectedClassCode: "all" | "5A" | "5B" =
+    selectedClass?.classCode === "5A" || selectedClass?.classCode === "5B"
+      ? selectedClass.classCode
+      : "all";
 
-  const handleContinue = (e: React.FormEvent) => {
+  const selectedTemplate = useMemo(
+    () => getTeacherTemplateBySlug(selectedTemplateSlug),
+    [selectedTemplateSlug]
+  );
+
+  // Close "+ Ekle" popover on outside click or Escape
+  useEffect(() => {
+    if (!addMenuOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (
+        popoverWrapRef.current &&
+        !popoverWrapRef.current.contains(e.target as Node)
+      ) {
+        setAddMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAddMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [addMenuOpen]);
+
+  // Auto-grow textarea cleanly
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(Math.max(el.scrollHeight, 84), 220)}px`;
+  }, [prompt]);
+
+  const appendFiles = (incoming: FileList | File[]) => {
+    const list = Array.from(incoming).filter((f) => f.size > 0);
+    if (list.length === 0) return;
+    setComposerError(null);
+    setAttachedFiles((prev) => {
+      const merged = [...prev];
+      for (const file of list) {
+        if (merged.length >= MAX_FILES) break;
+        const exists = merged.some(
+          (f) => f.name === file.name && f.size === file.size
+        );
+        if (!exists) merged.push(file);
+      }
+      return merged;
+    });
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) appendFiles(e.target.files);
+    e.target.value = "";
+    setAddMenuOpen(false);
+  };
+
+  const handleRemoveFile = (index: number) => {
+    setAttachedFiles((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSavePaste = () => {
+    const trimmed = pasteDraft.trim();
+    if (!trimmed) {
+      setShowPasteBox(false);
+      return;
+    }
+    setPastedText(trimmed);
+    setShowPasteBox(false);
+    setComposerError(null);
+  };
+
+  const hasInputContent =
+    prompt.trim().length > 0 ||
+    attachedFiles.length > 0 ||
+    pastedText.trim().length > 0;
+
+  const runGenerate = async (overrideTemplateSlug?: TeacherTemplateSlug | null) => {
+    const tplSlug =
+      overrideTemplateSlug !== undefined
+        ? overrideTemplateSlug
+        : selectedTemplateSlug;
+
+    if (!hasInputContent) {
+      setComposerError(
+        "Başlamak için bir konu yazın, dosya yükleyin veya metin yapıştırın."
+      );
+      textareaRef.current?.focus();
+      return;
+    }
+
+    setGenerating(true);
+    setComposerError(null);
+
+    try {
+      const fd = new FormData();
+      fd.append("prompt", prompt.trim());
+      if (pastedText.trim()) fd.append("pastedText", pastedText.trim());
+      if (tplSlug) fd.append("selectedTemplate", tplSlug);
+      fd.append("classCode", selectedClassCode);
+      for (const file of attachedFiles) {
+        fd.append("files", file);
+      }
+
+      const res = await fetch("/api/teacher/studio/generate", {
+        method: "POST",
+        body: fd,
+      });
+
+      const data = (await res.json().catch(() => ({}))) as Partial<GeneratedStudioPayload> & {
+        error?: string;
+      };
+
+      if (!res.ok) {
+        setComposerError(
+          data.error ?? "İçerik hazırlanamadı. Lütfen tekrar deneyin."
+        );
+        return;
+      }
+
+      setGeneratedPayload({
+        title: data.title ?? "Yeni Etkinlik",
+        templateSlug: data.templateSlug ?? tplSlug ?? "matching",
+        mode: data.mode === "grammar_fill" ? "grammar_fill" : "vocab",
+        difficulty:
+          data.difficulty === "medium" || data.difficulty === "hard"
+            ? data.difficulty
+            : "easy",
+        targetClass:
+          data.targetClass === "5A" || data.targetClass === "5B"
+            ? data.targetClass
+            : selectedClassCode,
+        reason: data.reason ?? "",
+        words: Array.isArray(data.words) ? data.words : [],
+        grammarQuestions: Array.isArray(data.grammarQuestions)
+          ? data.grammarQuestions
+          : [],
+        fileCount: data.fileCount ?? attachedFiles.length,
+      });
+    } catch {
+      setComposerError("Bağlantı hatası oluştu. Lütfen tekrar deneyin.");
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleaned = topic.trim();
-    const gameTemplate = ACTIVITY_TEMPLATES[0];
-    router.push(gameTemplate.buildHref(cleaned, selectedClass));
+    if (!generating) void runGenerate();
+  };
+
+  const handleTextareaKeyDown = (
+    e: React.KeyboardEvent<HTMLTextAreaElement>
+  ) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (!generating) void runGenerate();
+    }
+  };
+
+  const handleCardClick = (tpl: TeacherStudioTemplate) => {
+    setSelectedTemplateSlug(tpl.slug);
+    setComposerError(null);
+    if (hasInputContent && !generating) {
+      void runGenerate(tpl.slug);
+      return;
+    }
+    textareaRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+    setTimeout(() => textareaRef.current?.focus(), 200);
+  };
+
+  const handleSelectFromPreview = (tpl: TeacherStudioTemplate) => {
+    setPreviewTemplate(null);
+    setSelectedTemplateSlug(tpl.slug);
+    setComposerError(null);
+    if (hasInputContent && !generating) {
+      void runGenerate(tpl.slug);
+      return;
+    }
+    textareaRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+    setTimeout(() => textareaRef.current?.focus(), 200);
   };
 
   return (
@@ -282,8 +350,8 @@ export default function TeacherDashboardTabs({
         <div className="yts-welcome-block">
           <h1 className="yts-title">Hoş geldiniz, {firstName}</h1>
           <p className="yts-subtitle">
-            Konuyu yazın, sınıfı seçin ve hazır bir şablonla etkinliğinizi
-            saniyeler içinde oluşturun.
+            Konunuzu yazın veya Word, PDF ya da fotoğraf ekleyin; oyun veya
+            ödeviniz anında hazırlansın.
           </p>
         </div>
 
@@ -293,131 +361,337 @@ export default function TeacherDashboardTabs({
         </div>
       </header>
 
-      {/* B + C. Central Creation Studio Composer */}
-      <section className="yts-composer" aria-label="Etkinlik oluşturma başlangıcı">
-        <form onSubmit={handleContinue} className="yts-composer-form">
-          <label htmlFor="yts-topic-input" className="yts-field-label">
-            Ne oluşturmak istiyorsunuz?
+      {/* B. Single-Box Prompt + File Composer (Padlet Arcade / Chat style) */}
+      <section className="yts-hero" aria-label="Tek kutudan etkinlik oluşturma">
+        <form
+          onSubmit={handleSubmit}
+          className={`yts-prompt-box ${isDragging ? "is-dragging" : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+              setIsDragging(false);
+            }
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            if (e.dataTransfer.files?.length) {
+              appendFiles(e.dataTransfer.files);
+            }
+          }}
+        >
+          {/* Active template & attachment chips */}
+          {(selectedTemplate || attachedFiles.length > 0 || pastedText) && (
+            <div className="yts-attachment-strip">
+              {selectedTemplate && (
+                <span className="yts-attach-chip is-template">
+                  <Check size={13} strokeWidth={2.6} />
+                  <span>Şablon: {selectedTemplate.shortName}</span>
+                  <button
+                    type="button"
+                    aria-label="Şablon seçimini kaldır"
+                    onClick={() => setSelectedTemplateSlug(null)}
+                  >
+                    <X size={13} />
+                  </button>
+                </span>
+              )}
+
+              {attachedFiles.map((file, idx) => (
+                <span
+                  key={`${file.name}-${file.size}-${idx}`}
+                  className="yts-attach-chip"
+                >
+                  <FileText size={13} />
+                  <span className="yts-chip-text">{file.name}</span>
+                  <button
+                    type="button"
+                    aria-label={`${file.name} dosyasını kaldır`}
+                    onClick={() => handleRemoveFile(idx)}
+                  >
+                    <X size={13} />
+                  </button>
+                </span>
+              ))}
+
+              {pastedText && (
+                <span className="yts-attach-chip">
+                  <Link2 size={13} />
+                  <span className="yts-chip-text">
+                    Eklenen metin ({pastedText.length} karakter)
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Eklenen metni kaldır"
+                    onClick={() => {
+                      setPastedText("");
+                      setPasteDraft("");
+                    }}
+                  >
+                    <X size={13} />
+                  </button>
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Main Prompt Textarea */}
+          <label htmlFor="yts-main-prompt" className="yts-sr-only">
+            Oluşturmak istediğiniz oyunu veya ödevi yazın
           </label>
+          <textarea
+            id="yts-main-prompt"
+            ref={textareaRef}
+            className="yts-prompt-textarea"
+            rows={2}
+            value={prompt}
+            onChange={(e) => {
+              setPrompt(e.target.value);
+              if (composerError) setComposerError(null);
+            }}
+            onKeyDown={handleTextareaKeyDown}
+            placeholder="Örn. Unit 5 Health kelimelerinden 5A için kolay bir oyun hazırla..."
+            disabled={generating}
+          />
 
-          <div className="yts-input-row">
-            <input
-              id="yts-topic-input"
-              type="text"
-              className="yts-topic-input"
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-              placeholder="Örn. Unit 5 – Health, günlük rutinler, İngilizce kelimeler..."
-              autoComplete="off"
-            />
-            <button type="submit" className="yts-continue-btn">
-              <span>Devam Et</span>
-              <ArrowRight size={18} strokeWidth={2.4} />
-            </button>
-          </div>
-
-          <div className="yts-composer-footer">
-            {/* C. Class Selector */}
-            <div className="yts-class-picker" role="group" aria-label="Sınıf seçimi">
-              <span className="yts-picker-label">Sınıf</span>
-              <div className="yts-segment">
+          {/* Inline Paste Link / Text Drawer */}
+          {showPasteBox && (
+            <div className="yts-paste-drawer">
+              <label htmlFor="yts-paste-input" className="yts-paste-label">
+                Bağlantı veya metin yapıştırın
+              </label>
+              <textarea
+                id="yts-paste-input"
+                rows={3}
+                value={pasteDraft}
+                onChange={(e) => setPasteDraft(e.target.value)}
+                placeholder="Kelime listesi, ders metni, paragraf veya kaynak notunu buraya yapıştırın..."
+                className="yts-paste-textarea"
+              />
+              <div className="yts-paste-actions">
                 <button
                   type="button"
-                  onClick={() => setSelectedClassId("all")}
-                  className={`yts-seg-btn ${
-                    selectedClassId === "all" ? "is-active" : ""
-                  }`}
+                  className="yts-btn-ghost"
+                  onClick={() => setShowPasteBox(false)}
                 >
-                  Tüm Sınıflar
-                  <span className="yts-seg-count">{totalStudents}</span>
+                  İptal
                 </button>
-                {classStats.map((cls) => (
-                  <button
-                    key={cls.id}
-                    type="button"
-                    onClick={() => setSelectedClassId(cls.id)}
-                    className={`yts-seg-btn ${
-                      selectedClassId === cls.id ? "is-active" : ""
-                    }`}
-                  >
-                    {cls.classCode} · {cls.gender}
-                    <span className="yts-seg-count">{cls.studentCount}</span>
-                  </button>
-                ))}
+                <button
+                  type="button"
+                  className="yts-btn-dark-sm"
+                  onClick={handleSavePaste}
+                >
+                  Metni Ekle
+                </button>
               </div>
+            </div>
+          )}
+
+          {/* Hidden File Input */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept={ACCEPTED_FILES}
+            onChange={handleFileChange}
+            className="yts-sr-only"
+          />
+
+          {/* Bottom Controls Row: + Ekle Popover & Round Send Arrow */}
+          <div className="yts-prompt-bar">
+            <div className="yts-prompt-left" ref={popoverWrapRef}>
+              <button
+                type="button"
+                className={`yts-add-btn ${addMenuOpen ? "is-open" : ""}`}
+                aria-expanded={addMenuOpen}
+                aria-haspopup="menu"
+                disabled={generating}
+                onClick={() => setAddMenuOpen((v) => !v)}
+              >
+                <Plus size={18} strokeWidth={2.4} />
+                <span>Ekle</span>
+              </button>
+
+              {addMenuOpen && (
+                <div className="yts-add-popover" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="yts-popover-item"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <span className="yts-popover-icon">
+                      <Upload size={17} />
+                    </span>
+                    <span className="yts-popover-copy">
+                      <strong>Bilgisayardan yükle</strong>
+                      <small>Word .docx, PDF, JPG/PNG fotoğraf</small>
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="yts-popover-item"
+                    onClick={() => {
+                      setAddMenuOpen(false);
+                      setPasteDraft(pastedText);
+                      setShowPasteBox(true);
+                    }}
+                  >
+                    <span className="yts-popover-icon">
+                      <Link2 size={17} />
+                    </span>
+                    <span className="yts-popover-copy">
+                      <strong>Bağlantı / metin yapıştır</strong>
+                      <small>Kelime listesi, paragraf veya not ekle</small>
+                    </span>
+                  </button>
+                </div>
+              )}
+
+              <span className="yts-prompt-hint">
+                {generating
+                  ? "İçerik analiz ediliyor ve hazırlanıyor..."
+                  : attachedFiles.length > 0
+                    ? `${attachedFiles.length} dosya hazır · Enter ile gönderin`
+                    : "Word, PDF veya fotoğraf sürükleyip bırakabilirsiniz"}
+              </span>
             </div>
 
-            {/* Quiet Sample Topic Shortcuts */}
-            <div className="yts-samples" aria-label="Örnek konular">
-              <span className="yts-picker-label">Örnekler</span>
-              <div className="yts-sample-list">
-                {SAMPLE_TOPICS.map((sample) => (
-                  <button
-                    key={sample}
-                    type="button"
-                    className="yts-sample-link"
-                    onClick={() => setTopic(sample)}
-                  >
-                    {sample}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <button
+              type="submit"
+              className="yts-send-btn"
+              aria-label="Oluştur ve önizle"
+              disabled={generating || !hasInputContent}
+            >
+              {generating ? (
+                <Loader2 size={20} className="yts-spin" />
+              ) : (
+                <ArrowRight size={20} strokeWidth={2.5} />
+              )}
+            </button>
           </div>
         </form>
-      </section>
 
-      {/* D. Ready Activity Templates Grid */}
-      <section className="yts-templates" aria-label="Hazır etkinlik şablonları">
-        <div className="yts-section-head">
-          <div>
-            <h2 className="yts-section-title">Hazır Şablonlar</h2>
-            <p className="yts-section-desc">
-              {topic.trim()
-                ? `"${topic.trim()}" konusu${
-                    selectedClass
-                      ? ` ve ${selectedClass.classCode} (${selectedClass.gender})`
-                      : " ve tüm sınıflar"
-                  } için bir şablon seçin.`
-                : "Bir şablon seçerek doğrudan mevcut oluşturma ekranına geçin."}
-            </p>
+        {composerError && (
+          <div className="yts-error-banner" role="alert">
+            {composerError}
+          </div>
+        )}
+
+        {/* Quiet Class Selector & Quick Prompt Links */}
+        <div className="yts-subbar">
+          <div className="yts-class-picker" role="group" aria-label="Hedef sınıf">
+            <span className="yts-picker-label">Sınıf</span>
+            <div className="yts-segment">
+              <button
+                type="button"
+                className={`yts-seg-btn ${selectedClassId === "all" ? "is-active" : ""}`}
+                onClick={() => setSelectedClassId("all")}
+              >
+                Tüm Sınıflar
+                <span className="yts-seg-count">{totalStudents}</span>
+              </button>
+              {classStats.map((cls) => (
+                <button
+                  key={cls.id}
+                  type="button"
+                  className={`yts-seg-btn ${selectedClassId === cls.id ? "is-active" : ""}`}
+                  onClick={() => setSelectedClassId(cls.id)}
+                >
+                  {cls.classCode} · {cls.gender}
+                  <span className="yts-seg-count">{cls.studentCount}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="yts-quick-prompts" aria-label="Örnek komutlar">
+            {SAMPLE_PROMPTS.slice(0, 3).map((sample) => (
+              <button
+                key={sample}
+                type="button"
+                className="yts-sample-btn"
+                onClick={() => {
+                  setPrompt(sample);
+                  setComposerError(null);
+                  textareaRef.current?.focus();
+                }}
+              >
+                {sample}
+              </button>
+            ))}
           </div>
         </div>
+      </section>
 
-        <div className="yts-template-grid">
-          {ACTIVITY_TEMPLATES.map((tpl) => {
-            const Icon = tpl.icon;
-            const targetHref = tpl.buildHref(topic.trim(), selectedClass);
+      {/* C. 14 Visual Template Cards Grid */}
+      <section className="yts-templates" aria-label="Şablonlar">
+        <div className="yts-section-head">
+          <div>
+            <h2 className="yts-section-title">Şablonlar</h2>
+            <p className="yts-section-desc">
+              {selectedTemplate
+                ? `${selectedTemplate.label} seçili. Komutunuzu veya dosyanızı göndererek önizlemeye geçin.`
+                : "Bir şablon seçin ya da büyütece basıp oyunun nasıl göründüğünü inceleyin."}
+            </p>
+          </div>
+          <span className="yts-tpl-total">
+            {TEACHER_STUDIO_TEMPLATES.length} şablon
+          </span>
+        </div>
+
+        <div className="yts-arcade-grid">
+          {TEACHER_STUDIO_TEMPLATES.map((tpl) => {
+            const isSelected = selectedTemplateSlug === tpl.slug;
             return (
-              <Link
-                key={tpl.id}
-                href={targetHref}
-                className={`yts-template-card is-${tpl.tone}`}
+              <article
+                key={tpl.slug}
+                className={`yts-arcade-card ${isSelected ? "is-selected" : ""}`}
               >
-                <div className="yts-template-visual">
-                  <div className="yts-template-icon">
-                    <Icon size={20} strokeWidth={2.2} />
+                <button
+                  type="button"
+                  className="yts-arcade-card-hit"
+                  onClick={() => handleCardClick(tpl)}
+                  aria-pressed={isSelected}
+                >
+                  <div className="yts-arcade-cover">
+                    <TemplateCoverImage template={tpl} />
+                    {isSelected && (
+                      <span className="yts-selected-mark" aria-hidden="true">
+                        <Check size={14} strokeWidth={3} />
+                      </span>
+                    )}
                   </div>
-                  <TemplatePreview kind={tpl.visualKind} />
-                </div>
+                  <div className="yts-arcade-meta">
+                    <h3 className="yts-arcade-title">{tpl.shortName}</h3>
+                    <span className="yts-arcade-cat">{tpl.categoryLabel}</span>
+                  </div>
+                </button>
 
-                <div className="yts-template-body">
-                  <span className="yts-template-kicker">{tpl.kicker}</span>
-                  <h3 className="yts-template-title">{tpl.title}</h3>
-                  <p className="yts-template-desc">{tpl.description}</p>
-                </div>
-
-                <div className="yts-template-action">
-                  <span>Oluşturmaya Geç</span>
-                  <ChevronRight size={16} strokeWidth={2.4} />
-                </div>
-              </Link>
+                <button
+                  type="button"
+                  className="yts-arcade-preview-btn"
+                  aria-label={`${tpl.label} önizle`}
+                  title="Önizle"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setPreviewTemplate(tpl);
+                  }}
+                >
+                  <Search size={15} strokeWidth={2.3} />
+                </button>
+              </article>
             );
           })}
         </div>
       </section>
 
-      {/* Secondary Quiet Management Area (Preserves 100% of existing dashboard views) */}
+      {/* D. Preserved Secondary Management Area */}
       <section className="yts-workspace" aria-label="Sınıf özeti ve yönetim araçları">
         <div className="yts-workspace-head">
           <nav
@@ -587,6 +861,22 @@ export default function TeacherDashboardTabs({
           </div>
         )}
       </section>
+
+      {/* Modals */}
+      <TemplatePreviewModal
+        template={previewTemplate}
+        topic={prompt}
+        selectedClassCode={selectedClassCode}
+        selectedClassId={selectedClass?.id}
+        onClose={() => setPreviewTemplate(null)}
+        onSelectForComposer={handleSelectFromPreview}
+      />
+
+      <GeneratedActivityModal
+        payload={generatedPayload}
+        classes={classStats}
+        onClose={() => setGeneratedPayload(null)}
+      />
     </main>
   );
 }
