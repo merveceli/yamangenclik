@@ -80,6 +80,7 @@ export default function GameSceneArt({
       {game.svgKey === "matching" && <MatchingSvg />}
       {game.svgKey === "quiz_marathon" && <QuizMarathonSvg />}
       {game.svgKey === "word_test" && <WordTestSvg />}
+      {game.svgKey === "short_answer" && <ShortAnswerSvg />}
     </svg>
   );
 }
@@ -291,6 +292,63 @@ function WordTestSvg() {
       <rect x="1090" y="477" width="165" height="36" rx="14" fill="#68665F" />
       <circle cx="1040" cy="600" r="24" fill="#FF7139" stroke="#202020" strokeWidth="8" />
       <rect x="1090" y="582" width="180" height="36" rx="14" fill="#68665F" />
+    </g>
+  );
+}
+
+function ShortAnswerSvg() {
+  return (
+    <g>
+      <defs>
+        <linearGradient id="saCoverSky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#94D2FA" />
+          <stop offset="62%" stopColor="#EBF7FF" />
+          <stop offset="100%" stopColor="#E4F5DE" />
+        </linearGradient>
+      </defs>
+      <rect width="1600" height="1000" fill="url(#saCoverSky)" />
+      {/* Sun & soft clouds */}
+      <circle cx="1310" cy="190" r="110" fill="#FFE89C" opacity="0.72" />
+      <g fill="#FFFFFF" opacity="0.88">
+        <ellipse cx="260" cy="210" rx="120" ry="44" />
+        <circle cx="220" cy="180" r="52" />
+        <circle cx="290" cy="175" r="46" />
+        <ellipse cx="1140" cy="300" rx="100" ry="36" />
+        <circle cx="1110" cy="272" r="42" />
+      </g>
+      {/* Rolling pastel hills */}
+      <ellipse cx="420" cy="980" rx="680" ry="260" fill="#A6DBA1" />
+      <ellipse cx="1220" cy="1000" rx="660" ry="290" fill="#8ECF92" />
+      {/* White question card */}
+      <rect
+        x="870"
+        y="210"
+        width="540"
+        height="390"
+        rx="48"
+        fill="#FFFFFF"
+        stroke="#B4DAF2"
+        strokeWidth="16"
+      />
+      <rect x="1030" y="270" width="220" height="165" rx="34" fill="#EAF6FF" stroke="#BAE0FA" strokeWidth="10" />
+      <circle cx="1140" cy="340" r="44" fill="#FF7139" />
+      <path d="M 1140 296 Q 1165 268 1190 278 Q 1170 302 1140 296 Z" fill="#4CAF50" />
+      <rect x="970" y="476" width="340" height="36" rx="18" fill="#1E2D3D" />
+      <rect x="1040" y="530" width="200" height="24" rx="12" fill="#768A9E" opacity="0.6" />
+      {/* Input card + Check button */}
+      <rect
+        x="870"
+        y="632"
+        width="540"
+        height="190"
+        rx="40"
+        fill="#FFFFFF"
+        stroke="#B4DAF2"
+        strokeWidth="14"
+      />
+      <rect x="915" y="666" width="450" height="58" rx="18" fill="#F4F9FF" stroke="#A6CCE8" strokeWidth="8" />
+      <rect x="915" y="742" width="450" height="54" rx="20" fill="#2F80ED" />
+      <rect x="1060" y="760" width="160" height="18" rx="9" fill="#FFFFFF" opacity="0.92" />
     </g>
   );
 }

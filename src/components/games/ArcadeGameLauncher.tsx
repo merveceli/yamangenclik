@@ -33,6 +33,10 @@ const KacisOdasiGame = dynamic(
   () => import("@/games/kacis-odasi/KacisOdasiGame"),
   { ssr: false }
 );
+const KisaCevapGame = dynamic(
+  () => import("@/games/kisa-cevap/KisaCevapGame"),
+  { ssr: false }
+);
 
 export type ArcadeGameSlug =
   | "balon-patlat"
@@ -40,7 +44,8 @@ export type ArcadeGameSlug =
   | "labirent-avcisi"
   | "ucak-yolculugu"
   | "hafiza-kartlari"
-  | "kacis-odasi";
+  | "kacis-odasi"
+  | "kisa-cevap";
 
 export interface ArcadeGameLauncherProps {
   slug: ArcadeGameSlug;
@@ -236,6 +241,15 @@ export default function ArcadeGameLauncher({
               key={`kacis-${gameKeySuffix}`}
               words={words}
               distractors={distractors}
+              difficulty={difficulty}
+              onBack={onBack}
+              onOtherGame={onOtherGame}
+            />
+          )}
+          {slug === "kisa-cevap" && (
+            <KisaCevapGame
+              key={`kisacevap-${gameKeySuffix}`}
+              words={words}
               difficulty={difficulty}
               onBack={onBack}
               onOtherGame={onOtherGame}

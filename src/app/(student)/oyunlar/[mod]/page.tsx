@@ -24,6 +24,7 @@ const ARCADE_MODES: ArcadeGameSlug[] = [
   "ucak-yolculugu",
   "hafiza-kartlari",
   "kacis-odasi",
+  "kisa-cevap",
 ];
 
 const VALID_MODES = [

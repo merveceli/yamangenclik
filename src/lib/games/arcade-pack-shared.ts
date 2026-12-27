@@ -11,6 +11,7 @@ export type ArcadeGameTargetSlug =
   | "ucak-yolculugu"
   | "hafiza-kartlari"
   | "kacis-odasi"
+  | "kisa-cevap"
   | "matching"
   | "quiz_marathon"
   | "bosluk-doldurma";
@@ -135,6 +136,7 @@ export const ARCADE_GAME_OPTIONS: Array<{
   { slug: "ucak-yolculugu", label: "Uçak Yolculuğu" },
   { slug: "hafiza-kartlari", label: "Hafıza Kartları" },
   { slug: "kacis-odasi", label: "Kaçış Odası" },
+  { slug: "kisa-cevap", label: "Kısa Cevap" },
   { slug: "matching", label: "Eşleştirme" },
   { slug: "quiz_marathon", label: "Quiz Maratonu" },
   { slug: "bosluk-doldurma", label: "Grammar Boşluk Doldurma" },

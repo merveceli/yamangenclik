@@ -41,7 +41,7 @@ export interface GameItem {
   desc: string;
   category: GameCategory;
   image?: string;
-  svgKey?: "listen_find" | "quick_fill" | "matching" | "quiz_marathon" | "word_test";
+  svgKey?: "listen_find" | "quick_fill" | "matching" | "quiz_marathon" | "word_test" | "short_answer";
   difficulty: 1 | 2 | 3;
   avgMinutes: string;
   rewardRange: string;
@@ -194,6 +194,30 @@ export const GAMES_CATALOG: GameItem[] = [
       "Odadaki 6 kilitli ipucu kartına dokunup bağlam sorusunu aç.",
       "İstersen ipucu kullanarak doğru İngilizce kelimeyi seç ve rakamı kazan.",
       "6 haneli şifreyi tamamla, 3 odanın kapısını aç ve ödülünü kap.",
+    ],
+    defaultStats: {
+      highScore: 0,
+      playCount: 0,
+      lastPlayedLabel: null,
+      lastPlayedTs: 0,
+    },
+  },
+  {
+    slug: "kisa-cevap",
+    title: "Kısa Cevap",
+    desc: "Görsele ve Türkçe anlama bakarak İngilizce kelimeyi yaz, ipucuyla kendini sına.",
+    category: "yaz",
+    svgKey: "short_answer",
+    difficulty: 2,
+    avgMinutes: "~3 dk",
+    rewardRange: "15 - 40 yıldız",
+    maxStars: 40,
+    isNew: true,
+    featured: true,
+    howToPlay: [
+      "Karttaki görseli ve Türkçe anlamı okuyup İngilizce karşılığını hatırla.",
+      "Metin kutusuna cevabını yaz ve Enter'a bas veya Kontrol Et butonuna dokun.",
+      "Takılırsan Yardım / İpucu ile ilk harfi ve harf sayısını aç; 10 soruyu tamamla.",
     ],
     defaultStats: {
       highScore: 0,
