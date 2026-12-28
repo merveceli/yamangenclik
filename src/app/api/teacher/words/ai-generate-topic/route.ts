@@ -2,10 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import {
   DEFAULT_GEMINI_MODEL,
+  FALLBACK_GEMINI_MODEL,
+  GEMINI_SINGLE_ATTEMPT_OPTIONS,
+  extractInteractionText,
   formatGeminiError,
   getGeminiClient,
+  isGeminiConfigured,
+  isGeminiFallbackEligibleError,
   parseJsonResponse,
-  withGeminiRetry,
+  sanitizeGeminiErrorMessage,
 } from "@/lib/ai/genai";
 import {
   WORD_LIST_JSON_SCHEMA,
@@ -13,10 +18,21 @@ import {
   type EnrichedWordOutput,
 } from "@/lib/ai/gemini-words";
 
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   const teacher = await getTeacherSession();
   if (!teacher) {
     return NextResponse.json({ error: "Yetkisiz erişim." }, { status: 401 });
+  }
+
+  if (!isGeminiConfigured()) {
+    console.error("[words/ai-generate-topic] GEMINI_API_KEY tanımlı değil.");
+    return NextResponse.json(
+      { error: "GEMINI_API_KEY tanımlı değil. Lütfen sunucu ortam değişkenlerini kontrol edin." },
+      { status: 500 }
+    );
   }
 
   let body: {
@@ -54,10 +70,8 @@ export async function POST(request: NextRequest) {
 
   try {
     const ai = getGeminiClient();
-    const interaction = await withGeminiRetry(() =>
-      ai.interactions.create({
-        model: DEFAULT_GEMINI_MODEL,
-        input: `5. sınıf (MEB İngilizce müfredatına uygun, 10-11 yaş) öğrencileri için "${topic}" konusu/ünitesi kapsamında tam ${count} adet faydalı İngilizce kelime veya kısa kalıp üret.
+    const baseParams = {
+      input: `5. sınıf (MEB İngilizce müfredatına uygun, 10-11 yaş) öğrencileri için "${topic}" konusu/ünitesi kapsamında tam ${count} adet faydalı İngilizce kelime veya kısa kalıp üret.
 ${diffHint}
 ${
   existing.length > 0
@@ -73,26 +87,58 @@ Her eleman için şu alanları doldur:
 - "example_sentence_tr": Örnek cümlenin Türkçe çevirisi
 - "memory_tip": Öğrencinin kolay hatırlaması için eğlenceli Türkçe hafıza ipucu
 - "difficulty": 1 (kolay), 2 (orta) veya 3 (zor)`,
-        system_instruction:
-          "Sen Türkiye'deki 5. sınıf İngilizce müfredatına hakim uzman bir öğretmensin. Sadece istenen JSON dizisini üret.",
-        generation_config: { thinking_level: "low" },
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: WORD_LIST_JSON_SCHEMA,
-        },
-        store: false,
-      })
-    );
+      system_instruction:
+        "Sen Türkiye'deki 5. sınıf İngilizce müfredatına hakim uzman bir öğretmensin. Sadece istenen JSON dizisini üret.",
+      response_format: {
+        type: "text" as const,
+        mime_type: "application/json" as const,
+        schema: WORD_LIST_JSON_SCHEMA,
+      },
+      store: false,
+    };
 
-    const parsed = parseJsonResponse<EnrichedWordOutput[]>(
-      interaction.output_text,
-      []
-    );
+    let interaction;
+    try {
+      interaction = await ai.interactions.create(
+        {
+          ...baseParams,
+          model: DEFAULT_GEMINI_MODEL,
+          generation_config: { thinking_level: "low" },
+        },
+        { ...GEMINI_SINGLE_ATTEMPT_OPTIONS, timeout_ms: 26_000 }
+      );
+    } catch (primaryErr) {
+      if (!isGeminiFallbackEligibleError(primaryErr)) {
+        throw primaryErr;
+      }
+      console.warn(
+        `[words/ai-generate-topic] Primary model (${DEFAULT_GEMINI_MODEL}) failed, trying fallback (${FALLBACK_GEMINI_MODEL}):`,
+        sanitizeGeminiErrorMessage(primaryErr)
+      );
+      interaction = await ai.interactions.create(
+        {
+          ...baseParams,
+          model: FALLBACK_GEMINI_MODEL,
+          generation_config: { thinking_level: "minimal" },
+        },
+        { ...GEMINI_SINGLE_ATTEMPT_OPTIONS, timeout_ms: 22_000 }
+      );
+    }
+
+    const rawOutputText = extractInteractionText(interaction);
+    if (!rawOutputText) {
+      return NextResponse.json(
+        { error: "Yapay zeka boş yanıt döndürdü (502). Lütfen tekrar deneyin." },
+        { status: 502 }
+      );
+    }
+
+    const parsed = parseJsonResponse<EnrichedWordOutput[]>(rawOutputText, []);
     const words = normalizeEnrichedWords(parsed);
 
     return NextResponse.json({ words });
   } catch (err) {
+    console.error("[words/ai-generate-topic] error:", sanitizeGeminiErrorMessage(err));
     const formatted = formatGeminiError(err);
     return NextResponse.json(
       { error: formatted.message },

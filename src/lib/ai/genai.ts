@@ -29,6 +29,51 @@ export function getGeminiClient(): GoogleGenAI {
   return cachedClient;
 }
 
+export const GEMINI_SINGLE_ATTEMPT_OPTIONS = {
+  timeout_ms: 24_000,
+  retries: { strategy: "none" as const },
+};
+
+export function sanitizeGeminiErrorMessage(input: unknown): string {
+  const raw = input instanceof Error ? input.message : String(input ?? "");
+  return raw
+    .replace(/AIza[0-9A-Za-z\-_]{20,}/g, "[REDACTED_KEY]")
+    .replace(/([?&]key=)[^&\s]+/gi, "$1[REDACTED]")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function extractInteractionText(interaction: unknown): string {
+  if (!interaction || typeof interaction !== "object") return "";
+  const obj = interaction as {
+    output_text?: unknown;
+    steps?: Array<{
+      type?: unknown;
+      content?: Array<{ type?: unknown; text?: unknown }>;
+    }>;
+  };
+  if (typeof obj.output_text === "string" && obj.output_text.trim()) {
+    return obj.output_text.trim();
+  }
+  if (Array.isArray(obj.steps)) {
+    const parts: string[] = [];
+    for (let i = obj.steps.length - 1; i >= 0; i--) {
+      const step = obj.steps[i];
+      if (!step || typeof step !== "object") continue;
+      if (step.type === "user_input") break;
+      if (Array.isArray(step.content)) {
+        for (const item of step.content) {
+          if (item?.type === "text" && typeof item.text === "string" && item.text.trim()) {
+            parts.push(item.text);
+          }
+        }
+      }
+    }
+    return parts.reverse().join("").trim();
+  }
+  return "";
+}
+
 function getErrorStatus(err: unknown): number | undefined {
   if (!err || typeof err !== "object") return undefined;
   const candidate = err as { status?: unknown; code?: unknown; statusCode?: unknown };
@@ -41,11 +86,12 @@ function getErrorStatus(err: unknown): number | undefined {
 
 export function isGeminiFallbackEligibleError(err: unknown): boolean {
   const status = getErrorStatus(err);
-  const raw = err instanceof Error ? err.message : String(err ?? "");
+  const raw = sanitizeGeminiErrorMessage(err);
   const lower = raw.toLowerCase();
 
   // Never fallback on missing/invalid API key or auth errors
   if (
+    status === 400 ||
     status === 401 ||
     status === 403 ||
     lower.includes("gemini_api_key") ||
@@ -59,6 +105,7 @@ export function isGeminiFallbackEligibleError(err: unknown): boolean {
 
   return (
     status === 404 ||
+    status === 429 ||
     status === 500 ||
     status === 502 ||
     status === 503 ||
@@ -68,6 +115,7 @@ export function isGeminiFallbackEligibleError(err: unknown): boolean {
     lower.includes("overloaded") ||
     lower.includes("internal") ||
     lower.includes("deadline") ||
+    lower.includes("timeout") ||
     lower.includes("model")
   );
 }
@@ -77,7 +125,7 @@ export function formatGeminiError(err: unknown): {
   status: number;
 } {
   const statusCode = getErrorStatus(err);
-  const raw = err instanceof Error ? err.message : String(err ?? "");
+  const raw = sanitizeGeminiErrorMessage(err);
   const lower = raw.toLowerCase();
 
   if (
@@ -86,27 +134,37 @@ export function formatGeminiError(err: unknown): {
     lower.includes("tanımlı değil")
   ) {
     return {
-      message:
-        "API anahtarı bulunamadı. Sunucu ayarlarında GEMINI_API_KEY tanımlı değil.",
-      status: 503,
+      message: "GEMINI_API_KEY tanımlı değil. Lütfen sunucu ortam değişkenlerini kontrol edin.",
+      status: 500,
     };
   }
 
   if (
+    statusCode === 401 ||
     statusCode === 403 ||
     lower.includes("api_key_invalid") ||
     lower.includes("api key not valid") ||
     lower.includes("permission_denied") ||
-    lower.includes("403")
+    lower.includes("unauthenticated")
   ) {
     return {
       message:
-        "Gemini API anahtarı geçersiz veya yetkisiz (403). Lütfen Settings > Secrets panelinden kontrol edin.",
-      status: 403,
+        "Gemini API anahtarı geçersiz veya yetkisiz. Lütfen sunucu ortam değişkenini kontrol edin.",
+      status: statusCode === 401 ? 401 : 403,
     };
   }
 
-  if (statusCode === 404 || lower.includes("not_found") || lower.includes("404")) {
+  if (statusCode === 400 || lower.includes("invalid_argument")) {
+    const detail = raw.slice(0, 180);
+    return {
+      message: detail
+        ? `Gemini isteği geçersiz (400): ${detail}`
+        : "Gemini isteği geçersiz (400). Gönderilen dosya veya metin formatını kontrol edin.",
+      status: 400,
+    };
+  }
+
+  if (statusCode === 404 || lower.includes("not_found")) {
     return {
       message:
         "Yapay zeka modeli bulunamadı (404). Lütfen model adını veya API sürümünü kontrol edin.",
@@ -117,7 +175,7 @@ export function formatGeminiError(err: unknown): {
   if (
     statusCode === 429 ||
     lower.includes("resource_exhausted") ||
-    lower.includes("429")
+    lower.includes("quota")
   ) {
     return {
       message:
@@ -129,8 +187,7 @@ export function formatGeminiError(err: unknown): {
   if (
     statusCode === 503 ||
     lower.includes("unavailable") ||
-    lower.includes("overloaded") ||
-    lower.includes("503")
+    lower.includes("overloaded")
   ) {
     return {
       message:
@@ -175,7 +232,7 @@ export function formatGeminiError(err: unknown): {
   }
 
   return {
-    message: raw || "Yapay zeka işlemi sırasında beklenmeyen bir hata oluştu.",
+    message: raw.slice(0, 240) || "Yapay zeka işlemi sırasında beklenmeyen bir hata oluştu.",
     status: statusCode && statusCode >= 400 && statusCode <= 599 ? statusCode : 500,
   };
 }
@@ -217,15 +274,12 @@ export async function withGeminiRetry<T>(
     } catch (err) {
       lastError = err;
       const status = getErrorStatus(err);
-      const msg = (err instanceof Error ? err.message : String(err ?? "")).toLowerCase();
+      const msg = sanitizeGeminiErrorMessage(err).toLowerCase();
       const isTransient =
         status === 503 ||
         status === 502 ||
         status === 500 ||
         status === 429 ||
-        msg.includes("503") ||
-        msg.includes("502") ||
-        msg.includes("429") ||
         msg.includes("unavailable") ||
         msg.includes("overloaded") ||
         msg.includes("econnreset") ||
@@ -233,7 +287,7 @@ export async function withGeminiRetry<T>(
       if (!isTransient || attempt === retries) {
         throw err;
       }
-      await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+      await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
     }
   }
   throw lastError;

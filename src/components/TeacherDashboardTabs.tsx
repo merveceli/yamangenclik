@@ -57,6 +57,31 @@ type SecondaryView = "classes" | "logs" | "modules";
 const ACCEPTED_FILES =
   ".docx,.doc,.pdf,.txt,.csv,image/jpeg,image/png,image/webp,image/heic,image/heif";
 const MAX_FILES = 5;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+function isSupportedComposerFile(file: File): boolean {
+  const name = (file.name || "").toLowerCase();
+  const mime = (file.type || "").toLowerCase();
+  if (
+    name.endsWith(".docx") ||
+    name.endsWith(".doc") ||
+    name.endsWith(".pdf") ||
+    name.endsWith(".txt") ||
+    name.endsWith(".csv") ||
+    /\.(jpg|jpeg|png|webp|heic|heif)$/i.test(name)
+  ) {
+    return true;
+  }
+  return (
+    mime === "application/pdf" ||
+    mime === "application/msword" ||
+    mime === "application/vnd.ms-word" ||
+    mime ===
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+    mime.startsWith("text/") ||
+    mime.startsWith("image/")
+  );
+}
 
 const SAMPLE_PROMPTS = [
   "Unit 5 Health kelimelerinden 5A için kolay bir eşleştirme oyunu hazırla",
@@ -109,6 +134,7 @@ export default function TeacherDashboardTabs({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const popoverWrapRef = useRef<HTMLDivElement | null>(null);
+  const submitLockRef = useRef(false);
 
   // Composer state
   const [prompt, setPrompt] = useState("");
@@ -189,20 +215,53 @@ export default function TeacherDashboardTabs({
   }, [prompt]);
 
   const appendFiles = (incoming: FileList | File[]) => {
-    const list = Array.from(incoming).filter((f) => f.size > 0);
-    if (list.length === 0) return;
-    setComposerError(null);
-    setAttachedFiles((prev) => {
-      const merged = [...prev];
-      for (const file of list) {
-        if (merged.length >= MAX_FILES) break;
-        const exists = merged.some(
-          (f) => f.name === file.name && f.size === file.size
-        );
-        if (!exists) merged.push(file);
+    const rawList = Array.from(incoming);
+    if (rawList.length === 0) return;
+
+    const validFiles: File[] = [];
+    const errors: string[] = [];
+
+    for (const file of rawList) {
+      if (file.size === 0) {
+        errors.push(`"${file.name}" boş bir dosya olduğu için eklenmedi.`);
+        continue;
       }
-      return merged;
-    });
+      if (file.size > MAX_FILE_BYTES) {
+        errors.push(`"${file.name}" 10 MB dosya boyutu sınırını aşıyor.`);
+        continue;
+      }
+      if (!isSupportedComposerFile(file)) {
+        errors.push(
+          `"${file.name}" desteklenmiyor. Word (.docx, .doc), PDF, TXT/CSV veya JPG/PNG/WEBP yükleyin.`
+        );
+        continue;
+      }
+      validFiles.push(file);
+    }
+
+    let overflowCount = 0;
+    if (validFiles.length > 0) {
+      setAttachedFiles((prev) => {
+        const merged = [...prev];
+        for (const file of validFiles) {
+          if (merged.length >= MAX_FILES) {
+            overflowCount += 1;
+            continue;
+          }
+          const exists = merged.some(
+            (f) => f.name === file.name && f.size === file.size
+          );
+          if (!exists) merged.push(file);
+        }
+        return merged;
+      });
+    }
+
+    if (overflowCount > 0) {
+      errors.push(`En fazla ${MAX_FILES} dosya eklenebilir.`);
+    }
+
+    setComposerError(errors.length > 0 ? errors.join(" ") : null);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -232,6 +291,8 @@ export default function TeacherDashboardTabs({
     pastedText.trim().length > 0;
 
   const runGenerate = async (overrideTemplateSlug?: TeacherTemplateSlug | null) => {
+    if (submitLockRef.current) return;
+
     const tplSlug =
       overrideTemplateSlug !== undefined
         ? overrideTemplateSlug
@@ -245,6 +306,7 @@ export default function TeacherDashboardTabs({
       return;
     }
 
+    submitLockRef.current = true;
     setGenerating(true);
     setComposerError(null);
 
@@ -295,30 +357,30 @@ export default function TeacherDashboardTabs({
 
         if (res.status === 413) {
           setComposerError(
-            "Dosya boyutu sunucu sınırını aşıyor (HTTP 413). Daha küçük bir dosya veya sıkıştırılmış fotoğraf yükleyin."
+            "API Hatası (413): Dosya boyutu sunucu sınırını aşıyor. Daha küçük bir dosya veya sıkıştırılmış fotoğraf yükleyin."
           );
         } else if (res.status === 404) {
           setComposerError(
             serverMessage
-              ? `${serverMessage} (HTTP 404)`
-              : "İçerik oluşturma servisi bulunamadı (HTTP 404: /api/teacher/studio/generate)."
+              ? `API Hatası (404): ${serverMessage}`
+              : "API Hatası (404): İlgili endpoint bulunamadı (/api/teacher/studio/generate)."
           );
         } else if (res.status === 401) {
           setComposerError(
             serverMessage
-              ? `${serverMessage} (HTTP 401)`
-              : "Oturumunuz geçersiz veya süresi dolmuş (HTTP 401). Lütfen tekrar giriş yapın."
+              ? `API Hatası (401): ${serverMessage}`
+              : "API Hatası (401): Oturumunuz geçersiz veya süresi dolmuş. Lütfen tekrar giriş yapın."
           );
         } else if (serverMessage) {
           setComposerError(
             serverMessage.includes(`(${res.status})`) ||
               serverMessage.includes(`HTTP ${res.status}`)
               ? serverMessage
-              : `${serverMessage} (HTTP ${res.status})`
+              : `API Hatası (${res.status}): ${serverMessage}`
           );
         } else {
           setComposerError(
-            `İçerik hazırlanamadı (HTTP ${res.status}). Lütfen tekrar deneyin.`
+            `API Hatası (${res.status}): İçerik hazırlanamadı. Lütfen tekrar deneyin.`
           );
         }
         return;
@@ -365,6 +427,7 @@ export default function TeacherDashboardTabs({
       }
     } finally {
       clearTimeout(timeoutId);
+      submitLockRef.current = false;
       setGenerating(false);
     }
   };

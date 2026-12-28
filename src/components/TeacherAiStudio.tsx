@@ -116,10 +116,63 @@ export default function TeacherAiStudio({
     }
   }
 
+  async function readApiResponse<T extends Record<string, unknown>>(
+    res: Response,
+    fallbackLabel: string
+  ): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
+    const rawText = await res.text();
+    let parsed: Partial<T> & { error?: unknown } = {};
+    let isJson = false;
+    if (rawText) {
+      try {
+        parsed = JSON.parse(rawText) as Partial<T> & { error?: unknown };
+        isJson = true;
+      } catch {
+        isJson = false;
+      }
+    }
+
+    if (!res.ok) {
+      const plain = rawText
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 180);
+      const serverMsg =
+        typeof parsed.error === "string" && parsed.error.trim()
+          ? parsed.error.trim()
+          : plain;
+      if (res.status === 413) {
+        return {
+          ok: false,
+          error: "API Hatası (413): Dosya boyutu sunucu sınırını aşıyor.",
+        };
+      }
+      return {
+        ok: false,
+        error: serverMsg
+          ? `API Hatası (${res.status}): ${serverMsg}`
+          : `API Hatası (${res.status}): ${fallbackLabel}`,
+      };
+    }
+
+    if (!isJson) {
+      return {
+        ok: false,
+        error: `API Hatası (${res.status}): Sunucudan geçersiz yanıt alındı (JSON değil).`,
+      };
+    }
+
+    return { ok: true, data: parsed as T };
+  }
+
   async function handleGenerateWorksheet(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setErr(null);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 55_000);
     try {
       const formData = new FormData();
       formData.append("mode", "worksheet");
@@ -133,24 +186,41 @@ export default function TeacherAiStudio({
       const res = await fetch("/api/teacher/ai/assistant", {
         method: "POST",
         body: formData,
+        signal: controller.signal,
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setErr(data.error ?? "Çalışma kağıdı üretilemedi.");
+      const parsed = await readApiResponse<{ worksheet?: WorksheetResult }>(
+        res,
+        "Çalışma kağıdı üretilemedi."
+      );
+      if (!parsed.ok) {
+        setErr(parsed.error);
         return;
       }
-      setWsResult(data.worksheet ?? null);
-    } catch {
-      setErr("Sunucuya bağlanılamadı.");
+      if (!parsed.data.worksheet) {
+        setErr("API Hatası (502): Çalışma kağıdı boş döndü. Lütfen tekrar deneyin.");
+        return;
+      }
+      setWsResult(parsed.data.worksheet);
+    } catch (error) {
+      console.error("[TeacherAiStudio] worksheet error:", error);
+      setErr(
+        error instanceof DOMException && error.name === "AbortError"
+          ? "İstek zaman aşımına uğradı (55 sn). Daha küçük bir dosya veya daha kısa metinle deneyin."
+          : `Sunucuya bağlanılamadı (${error instanceof Error ? error.message : "Ağ hatası"}).`
+      );
     } finally {
+      clearTimeout(timeoutId);
       setBusy(false);
     }
   }
 
   async function handleGenerateStory(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setErr(null);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 55_000);
     try {
       let res: Response;
       if (stFile) {
@@ -164,6 +234,7 @@ export default function TeacherAiStudio({
         res = await fetch("/api/teacher/ai/assistant", {
           method: "POST",
           body: formData,
+          signal: controller.signal,
         });
       } else {
         res = await fetch("/api/teacher/ai/assistant", {
@@ -176,25 +247,42 @@ export default function TeacherAiStudio({
             text: stText,
             storyFormat: stFormat,
           }),
+          signal: controller.signal,
         });
       }
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setErr(data.error ?? "Hikaye/diyalog üretilemedi.");
+      const parsed = await readApiResponse<{ story?: StoryResult }>(
+        res,
+        "Hikaye/diyalog üretilemedi."
+      );
+      if (!parsed.ok) {
+        setErr(parsed.error);
         return;
       }
-      setStResult(data.story ?? null);
-    } catch {
-      setErr("Sunucuya bağlanılamadı.");
+      if (!parsed.data.story) {
+        setErr("API Hatası (502): Hikaye/diyalog boş döndü. Lütfen tekrar deneyin.");
+        return;
+      }
+      setStResult(parsed.data.story);
+    } catch (error) {
+      console.error("[TeacherAiStudio] story error:", error);
+      setErr(
+        error instanceof DOMException && error.name === "AbortError"
+          ? "İstek zaman aşımına uğradı (55 sn). Daha kısa bir metinle deneyin."
+          : `Sunucuya bağlanılamadı (${error instanceof Error ? error.message : "Ağ hatası"}).`
+      );
     } finally {
+      clearTimeout(timeoutId);
       setBusy(false);
     }
   }
 
   async function handleAnalyzeClasses(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setErr(null);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 55_000);
     try {
       const res = await fetch("/api/teacher/ai/assistant", {
         method: "POST",
@@ -203,17 +291,31 @@ export default function TeacherAiStudio({
           mode: "class_insights",
           topic: inQuestion,
         }),
+        signal: controller.signal,
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setErr(data.error ?? "Sınıf analizi oluşturulamadı.");
+      const parsed = await readApiResponse<{
+        insights?: InsightsResult;
+        stats?: InsightsStats;
+      }>(res, "Sınıf analizi oluşturulamadı.");
+      if (!parsed.ok) {
+        setErr(parsed.error);
         return;
       }
-      setInResult(data.insights ?? null);
-      setInStats(data.stats ?? null);
-    } catch {
-      setErr("Sunucuya bağlanılamadı.");
+      if (!parsed.data.insights) {
+        setErr("API Hatası (502): Sınıf analizi boş döndü. Lütfen tekrar deneyin.");
+        return;
+      }
+      setInResult(parsed.data.insights);
+      setInStats(parsed.data.stats ?? null);
+    } catch (error) {
+      console.error("[TeacherAiStudio] class_insights error:", error);
+      setErr(
+        error instanceof DOMException && error.name === "AbortError"
+          ? "İstek zaman aşımına uğradı (55 sn). Lütfen tekrar deneyin."
+          : `Sunucuya bağlanılamadı (${error instanceof Error ? error.message : "Ağ hatası"}).`
+      );
     } finally {
+      clearTimeout(timeoutId);
       setBusy(false);
     }
   }
@@ -417,9 +519,10 @@ export default function TeacherAiStudio({
                       type="file"
                       accept="image/*,.pdf,.docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
                       className="hidden"
-                      onChange={(e) =>
-                        setWsFile(e.target.files?.[0] ?? null)
-                      }
+                      onChange={(e) => {
+                        setWsFile(e.target.files?.[0] ?? null);
+                        e.target.value = "";
+                      }}
                     />
                   </label>
                   {wsFile && (

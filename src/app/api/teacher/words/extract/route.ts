@@ -2,10 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import {
   DEFAULT_GEMINI_MODEL,
+  FALLBACK_GEMINI_MODEL,
+  GEMINI_SINGLE_ATTEMPT_OPTIONS,
+  extractInteractionText,
   formatGeminiError,
   getGeminiClient,
+  isGeminiConfigured,
+  isGeminiFallbackEligibleError,
   parseJsonResponse,
-  withGeminiRetry,
+  sanitizeGeminiErrorMessage,
 } from "@/lib/ai/genai";
 import {
   WORD_LIST_JSON_SCHEMA,
@@ -27,6 +32,9 @@ export interface ExtractedWord {
   memory_tip?: string;
   difficulty?: 1 | 2 | 3;
 }
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_FILES = 5;
@@ -74,7 +82,11 @@ function getAllowedMime(file: File): { kind: "text" | "word" | "image" | "docume
         ? "image/png"
         : name.endsWith(".webp")
           ? "image/webp"
-          : "image/jpeg";
+          : name.endsWith(".heic")
+            ? "image/heic"
+            : name.endsWith(".heif")
+              ? "image/heif"
+              : "image/jpeg";
     return { kind: "image", mime: resolved };
   }
   return null;
@@ -151,6 +163,14 @@ export async function POST(request: NextRequest) {
   }
 
   // Multimodal AI path (supports multiple textbook photos / PDF pages at once)
+  if (!isGeminiConfigured()) {
+    console.error("[words/extract] GEMINI_API_KEY tanımlı değil.");
+    return NextResponse.json(
+      { error: "GEMINI_API_KEY tanımlı değil. Lütfen sunucu ortam değişkenlerini kontrol edin." },
+      { status: 500 }
+    );
+  }
+
   try {
     const ai = getGeminiClient();
     const contentBlocks: Array<
@@ -206,26 +226,55 @@ Tekrarlanan kelimeleri birleştir. 5. sınıf (10-11 yaş) öğrencileri için h
 ${customNote ? `\nÖğretmenin ek notu: ${customNote}` : ""}`,
     });
 
-    const interaction = await withGeminiRetry(() =>
-      ai.interactions.create({
-        model: DEFAULT_GEMINI_MODEL,
-        input: contentBlocks,
-        system_instruction:
-          "Sen Türkiye'deki 5. sınıf İngilizce öğretmeninin OCR ve müfredat asistanısın. Görsel, PDF ve Word belgelerinden eksiksiz kelime çıkarır, yalnızca istenen JSON dizisini döndürürsün.",
-        generation_config: { thinking_level: "low" },
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: WORD_LIST_JSON_SCHEMA,
-        },
-        store: false,
-      })
-    );
+    const baseParams = {
+      input: contentBlocks,
+      system_instruction:
+        "Sen Türkiye'deki 5. sınıf İngilizce öğretmeninin OCR ve müfredat asistanısın. Görsel, PDF ve Word belgelerinden eksiksiz kelime çıkarır, yalnızca istenen JSON dizisini döndürürsün.",
+      response_format: {
+        type: "text" as const,
+        mime_type: "application/json" as const,
+        schema: WORD_LIST_JSON_SCHEMA,
+      },
+      store: false,
+    };
 
-    const parsed = parseJsonResponse<EnrichedWordOutput[]>(
-      interaction.output_text,
-      []
-    );
+    let interaction;
+    try {
+      interaction = await ai.interactions.create(
+        {
+          ...baseParams,
+          model: DEFAULT_GEMINI_MODEL,
+          generation_config: { thinking_level: "low" },
+        },
+        { ...GEMINI_SINGLE_ATTEMPT_OPTIONS, timeout_ms: 26_000 }
+      );
+    } catch (primaryErr) {
+      if (!isGeminiFallbackEligibleError(primaryErr)) {
+        throw primaryErr;
+      }
+      console.warn(
+        `[words/extract] Primary model (${DEFAULT_GEMINI_MODEL}) failed, trying fallback (${FALLBACK_GEMINI_MODEL}):`,
+        sanitizeGeminiErrorMessage(primaryErr)
+      );
+      interaction = await ai.interactions.create(
+        {
+          ...baseParams,
+          model: FALLBACK_GEMINI_MODEL,
+          generation_config: { thinking_level: "minimal" },
+        },
+        { ...GEMINI_SINGLE_ATTEMPT_OPTIONS, timeout_ms: 22_000 }
+      );
+    }
+
+    const rawOutputText = extractInteractionText(interaction);
+    if (!rawOutputText) {
+      return NextResponse.json(
+        { error: "Yapay zeka boş yanıt döndürdü (502). Lütfen daha net bir dosya ile tekrar deneyin." },
+        { status: 502 }
+      );
+    }
+
+    const parsed = parseJsonResponse<EnrichedWordOutput[]>(rawOutputText, []);
     const cleaned = normalizeEnrichedWords(parsed);
 
     return NextResponse.json({
@@ -239,6 +288,7 @@ ${customNote ? `\nÖğretmenin ek notu: ${customNote}` : ""}`,
         { status: err.status }
       );
     }
+    console.error("[words/extract] error:", sanitizeGeminiErrorMessage(err));
     const formatted = formatGeminiError(err);
     return NextResponse.json(
       { error: formatted.message },
