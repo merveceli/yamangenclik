@@ -41,7 +41,7 @@ export interface GameItem {
   desc: string;
   category: GameCategory;
   image?: string;
-  svgKey?: "listen_find" | "quick_fill" | "matching" | "quiz_marathon" | "word_test" | "short_answer";
+  svgKey?: "listen_find" | "quick_fill" | "matching" | "quiz_marathon" | "word_test" | "short_answer" | "pull_block";
   difficulty: 1 | 2 | 3;
   avgMinutes: string;
   rewardRange: string;
@@ -218,6 +218,30 @@ export const GAMES_CATALOG: GameItem[] = [
       "Karttaki görseli ve Türkçe anlamı okuyup İngilizce karşılığını hatırla.",
       "Metin kutusuna cevabını yaz ve Enter'a bas veya Kontrol Et butonuna dokun.",
       "Takılırsan Yardım / İpucu ile ilk harfi ve harf sayısını aç; 10 soruyu tamamla.",
+    ],
+    defaultStats: {
+      highScore: 0,
+      playCount: 0,
+      lastPlayedLabel: null,
+      lastPlayedTs: 0,
+    },
+  },
+  {
+    slug: "blok-cek",
+    title: "Blok Çek",
+    desc: "Jenga kulesindeki 3 yazılıştan doğru olan bloğu çek, dengeyi koru ve tepeye ekle.",
+    category: "yaz",
+    svgKey: "pull_block",
+    difficulty: 3,
+    avgMinutes: "~3 dk",
+    rewardRange: "20 - 45 yıldız",
+    maxStars: 45,
+    isNew: true,
+    featured: true,
+    howToPlay: [
+      "Üstteki krem kartta verilen Türkçe anlam veya ipucunu dikkatlice oku.",
+      "Kulede parlayan 3 ahşap bloktan doğru İngilizce yazılışı olanı çek.",
+      "Doğru blok tepeye eklenir (+10 puan); 3 yanlış çekişte kule devrilir!",
     ],
     defaultStats: {
       highScore: 0,

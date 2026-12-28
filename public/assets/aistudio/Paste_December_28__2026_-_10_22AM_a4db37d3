@@ -1,0 +1,863 @@
+PS C:\Users\kahra\english> npm run build
+
+> english@0.1.0 build
+> next build
+
+▲ Next.js 16.5.1 (Turbopack)
+- Environments: .env.local
+✓ Running next.config.ts took 540ms
+- Experiments (use with caution):
+  · turbopackPluginRuntimeStrategy: "workerThreads"
+
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+
+  To migrate automatically, run:
+  npx @next/codemod@canary middleware-to-proxy .
+
+  Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+  Creating an optimized production build ...
+Turbopack build encountered 2 warnings:
+./src/app/api/og/game/[id]/route.tsx:26:34
+Warning: Dynamic filesystem access causes tracing of the whole project
+  24 |   const readBuffer = async (relPath: string): Promise<ArrayBuffer | null> => {
+  25 |     try {
+> 26 |       const buf = await readFile(path.join(cwd, relPath));
+     |                                  ^^^^^^^^^^^^^^^^^^^^^^^
+  27 |       return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  28 |     } catch {
+  29 |       return null;
+
+Static analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+This is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+This can slow down deployments or lead to failures when size limits are exceeded.
+To resolve this, you can
+- make sure the path is statically scoped to some subfolder, for example path.join(process.cwd(), 'data', bar), or
+- only use them in development, or
+- opt out by adding an ignore comment to the highlighted call: path.join(/*turbopackIgnore: true*/ ...), or
+- remove them.
+
+Import trace:
+  App Route:
+    ./src/app/api/og/game/[id]/route.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+
+./src/app/api/og/game/[id]/route.tsx:38:34
+Warning: Dynamic filesystem access causes tracing of the whole project
+  36 |   ): Promise<string | null> => {
+  37 |     try {
+> 38 |       const buf = await readFile(path.join(cwd, relPath));
+     |                                  ^^^^^^^^^^^^^^^^^^^^^^^
+  39 |       return `data:${mime};base64,${buf.toString("base64")}`;
+  40 |     } catch {
+  41 |       return null;
+
+Static analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+This is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+This can slow down deployments or lead to failures when size limits are exceeded.
+To resolve this, you can
+- make sure the path is statically scoped to some subfolder, for example path.join(process.cwd(), 'data', bar), or
+- only use them in development, or
+- opt out by adding an ignore comment to the highlighted call: path.join(/*turbopackIgnore: true*/ ...), or
+- remove them.
+
+Import trace:
+  App Route:
+    ./src/app/api/og/game/[id]/route.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+
+
+> Build error occurred
+Error: Turbopack build failed with 32 errors:
+./src/components/FlashcardsClient.tsx:421:2
+Error: Expression expected
+  419 |         }}
+  420 |       >
+> 421 | <<<<<<< HEAD
+      |  ^^
+  422 |         <div
+  423 |           className="relative min-h-[clamp(270px,46dvh,420px)] w-full transition-transfor...
+  424 |           style={{
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/FlashcardsClient.tsx:421:4
+Error: Expression expected
+  419 |         }}
+  420 |       >
+> 421 | <<<<<<< HEAD
+      |    ^^
+  422 |         <div
+  423 |           className="relative min-h-[clamp(270px,46dvh,420px)] w-full transition-transfor...
+  424 |           style={{
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/StudentActivityRunner.tsx:147:2
+Error: Expression expected
+  145 |           </div>
+  146 |         </div>
+> 147 | <<<<<<< HEAD
+      |  ^^
+  148 |         <h2 className="text-2xl font-black text-slate-900">
+  149 |           Etkinlik Tamamlandı!
+  150 |         </h2>
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/StudentActivityRunner.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/StudentActivityRunner.tsx
+    ./src/app/(student)/etkinlikler/[id]/page.tsx
+
+
+./src/components/StudentActivityRunner.tsx:147:4
+Error: Expression expected
+  145 |           </div>
+  146 |         </div>
+> 147 | <<<<<<< HEAD
+      |    ^^
+  148 |         <h2 className="text-2xl font-black text-slate-900">
+  149 |           Etkinlik Tamamlandı!
+  150 |         </h2>
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/StudentActivityRunner.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/StudentActivityRunner.tsx
+    ./src/app/(student)/etkinlikler/[id]/page.tsx
+
+
+./src/components/games/ArcadeGameLauncher.tsx:162:2
+Error: Expression expected
+  160 |   return (
+  161 |     <ArcadeGameWordsProvider words={words}>
+> 162 | <<<<<<< HEAD
+      |  ^^
+  163 |       <div className="space-y-2 sm:space-y-3 game-touch-stage">
+  164 |         {/* Active Word Source + Unit Switcher + Difficulty */}
+  165 |         <div className="rounded-2xl bg-[#202020] text-[#F6F3EA] border border-black/20 px...
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/games/ArcadeGameLauncher.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/games/ArcadeGameLauncher.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/games/ArcadeGameLauncher.tsx:162:4
+Error: Expression expected
+  160 |   return (
+  161 |     <ArcadeGameWordsProvider words={words}>
+> 162 | <<<<<<< HEAD
+      |    ^^
+  163 |       <div className="space-y-2 sm:space-y-3 game-touch-stage">
+  164 |         {/* Active Word Source + Unit Switcher + Difficulty */}
+  165 |         <div className="rounded-2xl bg-[#202020] text-[#F6F3EA] border border-black/20 px...
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/games/ArcadeGameLauncher.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/games/ArcadeGameLauncher.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/FlashcardsClient.tsx:152:1
+Error: Merge conflict marker encountered.
+  150 |     });
+  151 |     setLearnedIds((prev) => new Set(prev).add(currentCard.id));
+> 152 | <<<<<<< HEAD
+      | ^^^^^^^
+  153 |     setFeedback(`"${currentCard.word}" öğrenildi olarak işaretlendi.`);
+  154 |     if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
+  155 |     feedbackTimerRef.current = window.setTimeout(() => setFeedback(null), 1600);
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/FlashcardsClient.tsx:156:1
+Error: Merge conflict marker encountered.
+  154 |     if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
+  155 |     feedbackTimerRef.current = window.setTimeout(() => setFeedback(null), 1600);
+> 156 | =======
+      | ^^^^^^^
+  157 |     setFeedback(`"${currentCard.word}" öğrenildi!`);
+  158 |     setTimeout(() => setFeedback(null), 1300);
+  159 | >>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/FlashcardsClient.tsx:159:1
+Error: Merge conflict marker encountered.
+  157 |     setFeedback(`"${currentCard.word}" öğrenildi!`);
+  158 |     setTimeout(() => setFeedback(null), 1300);
+> 159 | >>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
+      | ^^^^^^^
+  160 |     goNext();
+  161 |   }
+  162 |
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/FlashcardsClient.tsx:176:1
+Error: Merge conflict marker encountered.
+  174 |     );
+  175 |     pendingReviewIdsRef.current.add(wordId);
+> 176 | <<<<<<< HEAD
+      | ^^^^^^^
+  177 |     setFeedback(`"${currentCard.word}" Kelime Defterim'e (Tekrar Et) eklendi.`);
+  178 |     if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
+  179 |     feedbackTimerRef.current = window.setTimeout(() => setFeedback(null), 1800);
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/FlashcardsClient.tsx:180:1
+Error: Merge conflict marker encountered.
+  178 |     if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
+  179 |     feedbackTimerRef.current = window.setTimeout(() => setFeedback(null), 1800);
+> 180 | =======
+      | ^^^^^^^
+  181 |     setFeedback(`"${currentCard.word}" tekrar listesine eklendi.`);
+  182 |     setTimeout(() => setFeedback(null), 1500);
+  183 | >>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/FlashcardsClient.tsx:183:1
+Error: Merge conflict marker encountered.
+  181 |     setFeedback(`"${currentCard.word}" tekrar listesine eklendi.`);
+  182 |     setTimeout(() => setFeedback(null), 1500);
+> 183 | >>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
+      | ^^^^^^^
+  184 |     goNext();
+  185 |   }
+  186 |
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/FlashcardsClient.tsx:297:1
+Error: Merge conflict marker encountered.
+  295 |
+  296 |   return (
+> 297 | <<<<<<< HEAD
+      | ^^^^^^^
+  298 |     <div className="game-touch-stage game-stage-viewport relative mx-auto max-w-2xl space...
+  299 | =======
+  300 |     <div className="game-table-wood game-stage-viewport game-touch-stage relative mx-auto...
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/FlashcardsClient.tsx:393:1
+Error: Merge conflict marker encountered.
+  391 |       {/* Smooth 3D Flip Card */}
+  392 |       <div
+> 393 | <<<<<<< HEAD
+      | ^^^^^^^
+  394 |         className={`cursor-pointer select-none touch-manipulation ${cardAnimClass}`}
+  395 |         style={{ perspective: "1200px" }}
+  396 | =======
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/FlashcardsClient.tsx:396:1
+Error: Merge conflict marker encountered.
+  394 |         className={`cursor-pointer select-none touch-manipulation ${cardAnimClass}`}
+  395 |         style={{ perspective: "1200px" }}
+> 396 | =======
+      | ^^^^^^^
+  397 |         key={`fc-${currentCard.id}-${feedbackKey}`}
+  398 |         className={`flex-1 min-h-[260px] game-flip-scene cursor-pointer select-none touch...
+  399 |           feedbackAnim === "correct"
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/FlashcardsClient.tsx:405:1
+Error: Merge conflict marker encountered.
+  403 |               : ""
+  404 |         }`}
+> 405 | >>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
+      | ^^^^^^^
+  406 |         role="button"
+  407 |         tabIndex={0}
+  408 |         onPointerDown={(e) => {
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/games/SharedGamePlayerClient.tsx:47:1
+Error: Merge conflict marker encountered.
+  45 | type VocabSlug =
+  46 |   | "balon-patlat"
+> 47 | <<<<<<< HEAD
+     | ^^^^^^^
+  48 |   | "kostebek-yakala"
+  49 | =======
+  50 |   | "hafiza-kartlari"
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/games/SharedGamePlayerClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/games/SharedGamePlayerClient.tsx
+    ./src/app/oyun/[id]/page.tsx
+
+
+./src/components/games/SharedGamePlayerClient.tsx:49:1
+Error: Merge conflict marker encountered.
+  47 | <<<<<<< HEAD
+  48 |   | "kostebek-yakala"
+> 49 | =======
+     | ^^^^^^^
+  50 |   | "hafiza-kartlari"
+  51 |   | "kacis-odasi"
+  52 |   | "kisa-cevap"
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/games/SharedGamePlayerClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/games/SharedGamePlayerClient.tsx
+    ./src/app/oyun/[id]/page.tsx
+
+
+./src/components/games/SharedGamePlayerClient.tsx:55:1
+Error: Merge conflict marker encountered.
+  53 |   | "matching"
+  54 |   | "quiz_marathon"
+> 55 | >>>>>>> 7c8cf1bfa0c5f6d0d272343ae9a6b6a5bf585db3
+     | ^^^^^^^
+  56 |   | "labirent-avcisi"
+  57 |   | "ucak-yolculugu"
+  58 |   | "hafiza-kartlari";
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/games/SharedGamePlayerClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/games/SharedGamePlayerClient.tsx
+    ./src/app/oyun/[id]/page.tsx
+
+
+./src/components/games/SharedGamePlayerClient.tsx:62:1
+Error: Merge conflict marker encountered.
+  60 | const VOCAB_MODES: Array<{ slug: VocabSlug; label: string }> = [
+  61 |   { slug: "balon-patlat", label: "Balon Patlat" },
+> 62 | <<<<<<< HEAD
+     | ^^^^^^^
+  63 |   { slug: "kostebek-yakala", label: "Köstebek" },
+  64 | =======
+  65 |   { slug: "hafiza-kartlari", label: "Hafıza" },
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/games/SharedGamePlayerClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/games/SharedGamePlayerClient.tsx
+    ./src/app/oyun/[id]/page.tsx
+
+
+./src/components/games/SharedGamePlayerClient.tsx:64:1
+Error: Merge conflict marker encountered.
+  62 | <<<<<<< HEAD
+  63 |   { slug: "kostebek-yakala", label: "Köstebek" },
+> 64 | =======
+     | ^^^^^^^
+  65 |   { slug: "hafiza-kartlari", label: "Hafıza" },
+  66 |   { slug: "kacis-odasi", label: "Kaçış Odası" },
+  67 |   { slug: "kisa-cevap", label: "Kısa Cevap" },
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/games/SharedGamePlayerClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/games/SharedGamePlayerClient.tsx
+    ./src/app/oyun/[id]/page.tsx
+
+
+./src/components/games/SharedGamePlayerClient.tsx:70:1
+Error: Merge conflict marker encountered.
+  68 |   { slug: "matching", label: "Eşleştirme" },
+  69 |   { slug: "quiz_marathon", label: "Quiz" },
+> 70 | >>>>>>> 7c8cf1bfa0c5f6d0d272343ae9a6b6a5bf585db3
+     | ^^^^^^^
+  71 |   { slug: "labirent-avcisi", label: "Labirent" },
+  72 |   { slug: "ucak-yolculugu", label: "Uçak" },
+  73 |   { slug: "hafiza-kartlari", label: "Hafıza" },
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/games/SharedGamePlayerClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/games/SharedGamePlayerClient.tsx
+    ./src/app/oyun/[id]/page.tsx
+
+
+./src/components/FlashcardsClient.tsx:301:1
+Error: Unexpected token. Did you mean `{'>'}` or `&gt;`?
+  299 | =======
+  300 |     <div className="game-table-wood game-stage-viewport game-touch-stage relative mx-auto...
+> 301 | >>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
+      | ^
+  302 |       {xpBurst && (
+  303 |         <div
+  304 |           key={xpBurst.key}
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/FlashcardsClient.tsx:301:2
+Error: Unexpected token. Did you mean `{'>'}` or `&gt;`?
+  299 | =======
+  300 |     <div className="game-table-wood game-stage-viewport game-touch-stage relative mx-auto...
+> 301 | >>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
+      |  ^
+  302 |       {xpBurst && (
+  303 |         <div
+  304 |           key={xpBurst.key}
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/FlashcardsClient.tsx:301:3
+Error: Unexpected token. Did you mean `{'>'}` or `&gt;`?
+  299 | =======
+  300 |     <div className="game-table-wood game-stage-viewport game-touch-stage relative mx-auto...
+> 301 | >>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
+      |   ^
+  302 |       {xpBurst && (
+  303 |         <div
+  304 |           key={xpBurst.key}
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/FlashcardsClient.tsx:301:4
+Error: Unexpected token. Did you mean `{'>'}` or `&gt;`?
+  299 | =======
+  300 |     <div className="game-table-wood game-stage-viewport game-touch-stage relative mx-auto...
+> 301 | >>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
+      |    ^
+  302 |       {xpBurst && (
+  303 |         <div
+  304 |           key={xpBurst.key}
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/FlashcardsClient.tsx:301:5
+Error: Unexpected token. Did you mean `{'>'}` or `&gt;`?
+  299 | =======
+  300 |     <div className="game-table-wood game-stage-viewport game-touch-stage relative mx-auto...
+> 301 | >>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
+      |     ^
+  302 |       {xpBurst && (
+  303 |         <div
+  304 |           key={xpBurst.key}
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/FlashcardsClient.tsx:301:6
+Error: Unexpected token. Did you mean `{'>'}` or `&gt;`?
+  299 | =======
+  300 |     <div className="game-table-wood game-stage-viewport game-touch-stage relative mx-auto...
+> 301 | >>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
+      |      ^
+  302 |       {xpBurst && (
+  303 |         <div
+  304 |           key={xpBurst.key}
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/components/FlashcardsClient.tsx:301:7
+Error: Unexpected token. Did you mean `{'>'}` or `&gt;`?
+  299 | =======
+  300 |     <div className="game-table-wood game-stage-viewport game-touch-stage relative mx-auto...
+> 301 | >>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
+      |       ^
+  302 |       {xpBurst && (
+  303 |         <div
+  304 |           key={xpBurst.key}
+
+Parsing ecmascript source code failed
+
+Import traces:
+  App Route:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/api/og/game/[id]/route.tsx
+
+  Server Component:
+    ./src/components/FlashcardsClient.tsx
+    ./src/app/(student)/oyunlar/[mod]/page.tsx
+
+
+./src/lib/ai/genai.ts:1:1
+Error: Module not found: Can't resolve '@google/genai'
+> 1 | import { GoogleGenAI } from "@google/genai";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  2 |
+  3 | export const DEFAULT_GEMINI_MODEL = "gemini-helium";
+  4 | export const FALLBACK_GEMINI_MODEL = "gemini-3.5-flash-lite";
+
+
+
+Import traces:
+  #1 [App Route]:
+    ./src/lib/ai/genai.ts
+    ./src/app/api/og/game/[id]/route.tsx
+
+  #2 [App Route]:
+    ./src/lib/ai/genai.ts
+    ./src/app/api/teacher/words/extract/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./src/lib/files/word-document.ts:1:1
+Error: Module not found: Can't resolve 'mammoth'
+> 1 | import mammoth from "mammoth";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  2 | import WordExtractor from "word-extractor";
+  3 |
+  4 | export const WORD_MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+
+
+
+Import traces:
+  #1 [App Route]:
+    ./src/lib/files/word-document.ts
+    ./src/app/api/og/game/[id]/route.tsx
+
+  #2 [App Route]:
+    ./src/lib/files/word-document.ts
+    ./src/app/api/teacher/words/extract/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./src/lib/files/word-document.ts:2:1
+Error: Module not found: Can't resolve 'word-extractor'
+  1 | import mammoth from "mammoth";
+> 2 | import WordExtractor from "word-extractor";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  3 |
+  4 | export const WORD_MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+  5 | export const WORD_MAX_TEXT_CHARS = 24_000;
+
+
+
+Import traces:
+  #1 [App Route]:
+    ./src/lib/files/word-document.ts
+    ./src/app/api/og/game/[id]/route.tsx
+
+  #2 [App Route]:
+    ./src/lib/files/word-document.ts
+    ./src/app/api/teacher/words/extract/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+    at printBuildErrors (C:\Users\kahra\english\node_modules\next\dist\build\print-build-errors.js:134:15)
+    at turbopackBuild (C:\Users\kahra\english\node_modules\next\dist\build\turbopack-build\impl.js:160:69)
+    at async Span.traceAsyncFn (C:\Users\kahra\english\node_modules\next\dist\trace\trace.js:168:20)
+    at async C:\Users\kahra\english\node_modules\next\dist\build\index.js:994:99
+    at async Span.traceAsyncFn (C:\Users\kahra\english\node_modules\next\dist\trace\trace.js:168:20)
+    at async build (C:\Users\kahra\english\node_modules\next\dist\build\index.js:491:16)
+PS C:\Users\kahra\english> npm install @google/genai mammoth word-extractor
+npm warn ERESOLVE overriding peer dependency
+npm warn While resolving: eslint-plugin-import@2.32.0
+npm warn Found: eslint@10.17.0
+npm warn node_modules/eslint
+npm warn   peer eslint@"^6.0.0 || ^7.0.0 || >=8.0.0" from @eslint-community/eslint-utils@4.10.1
+npm warn   node_modules/@eslint-community/eslint-utils
+npm warn     @eslint-community/eslint-utils@"^4.9.1" from @typescript-eslint/utils@8.75.0
+npm warn     node_modules/@typescript-eslint/utils
+npm warn     1 more (eslint)
+npm warn   10 more (@eslint-community/eslint-utils, ...)
+npm warn
+npm warn Could not resolve dependency:
+npm warn peer eslint@"^2 || ^3 || ^4 || ^5 || ^6 || ^7.2.0 || ^8 || ^9" from eslint-plugin-import@2.32.0
+npm warn node_modules/eslint-config-next/node_modules/eslint-plugin-import
+npm warn   eslint-plugin-import@"^2.32.0" from eslint-config-next@16.5.1
+npm warn   node_modules/eslint-config-next
+npm warn   1 more (eslint-import-resolver-typescript)
+npm warn
+npm warn Conflicting peer dependency: eslint@9.39.5
+npm warn node_modules/eslint
+npm warn   peer eslint@"^2 || ^3 || ^4 || ^5 || ^6 || ^7.2.0 || ^8 || ^9" from eslint-plugin-import@2.32.0
+npm warn   node_modules/eslint-config-next/node_modules/eslint-plugin-import
+npm warn     eslint-plugin-import@"^2.32.0" from eslint-config-next@16.5.1
+npm warn     node_modules/eslint-config-next
+npm warn     1 more (eslint-import-resolver-typescript)
+npm warn ERESOLVE overriding peer dependency
+npm warn While resolving: eslint-plugin-jsx-a11y@6.10.2
+npm warn Found: eslint@10.17.0
+npm warn node_modules/eslint
+npm warn   peer eslint@"^6.0.0 || ^7.0.0 || >=8.0.0" from @eslint-community/eslint-utils@4.10.1
+npm warn   node_modules/@eslint-community/eslint-utils
+npm warn     @eslint-community/eslint-utils@"^4.9.1" from @typescript-eslint/utils@8.75.0
+npm warn     node_modules/@typescript-eslint/utils
+npm warn     1 more (eslint)
+npm warn   10 more (@eslint-community/eslint-utils, ...)
+npm warn
+npm warn Could not resolve dependency:
+npm warn peer eslint@"^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9" from eslint-plugin-jsx-a11y@6.10.2
+npm warn node_modules/eslint-config-next/node_modules/eslint-plugin-jsx-a11y
+npm warn   eslint-plugin-jsx-a11y@"^6.10.0" from eslint-config-next@16.5.1
+npm warn   node_modules/eslint-config-next
+npm warn
+npm warn Conflicting peer dependency: eslint@9.39.5
+npm warn node_modules/eslint
+npm warn   peer eslint@"^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9" from eslint-plugin-jsx-a11y@6.10.2
+npm warn   node_modules/eslint-config-next/node_modules/eslint-plugin-jsx-a11y
+npm warn     eslint-plugin-jsx-a11y@"^6.10.0" from eslint-config-next@16.5.1
+npm warn     node_modules/eslint-config-next
+npm warn ERESOLVE overriding peer dependency
+npm warn While resolving: eslint-plugin-react@7.37.5
+npm warn Found: eslint@10.17.0
+npm warn node_modules/eslint
+npm warn   peer eslint@"^6.0.0 || ^7.0.0 || >=8.0.0" from @eslint-community/eslint-utils@4.10.1
+npm warn   node_modules/@eslint-community/eslint-utils
+npm warn     @eslint-community/eslint-utils@"^4.9.1" from @typescript-eslint/utils@8.75.0
+npm warn     node_modules/@typescript-eslint/utils
+npm warn     1 more (eslint)
+npm warn   10 more (@eslint-community/eslint-utils, ...)
+npm warn
+npm warn Could not resolve dependency:
+npm warn peer eslint@"^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9.7" from eslint-plugin-react@7.37.5
+npm warn node_modules/eslint-config-next/node_modules/eslint-plugin-react
+npm warn   eslint-plugin-react@"^7.37.0" from eslint-config-next@16.5.1
+npm warn   node_modules/eslint-config-next
+npm warn
+npm warn Conflicting peer dependency: eslint@9.39.5
+npm warn node_modules/eslint
+npm warn   peer eslint@"^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9.7" from eslint-plugin-react@7.37.5
+npm warn   node_modules/eslint-config-next/node_modules/eslint-plugin-react
+npm warn     eslint-plugin-react@"^7.37.0" from eslint-config-next@16.5.1
+npm warn     node_modules/eslint-config-next
+npm error code ENOENT
+npm error syscall getaddrinfo
+npm error errno ENOENT
+npm error enoent request to https://registry.npmjs.org/@google%2fgenai failed, reason: getaddrinfo ENOENT registry.npmjs.org
+npm error enoent This is related to npm not being able to find a file.
+npm error enoent
+npm error A complete log of this run can be found in: C:\Users\kahra\AppData\Local\npm-cache\_logs\2026-12-28T07_18_28_470Z-debug-0.log
+PS C:\Users\kahra\english> 
