@@ -82,6 +82,7 @@ export default function GameSceneArt({
       {game.svgKey === "word_test" && <WordTestSvg />}
       {game.svgKey === "short_answer" && <ShortAnswerSvg />}
       {game.svgKey === "pull_block" && <PullBlockSvg />}
+      {game.svgKey === "kart_race" && <KartRaceSvg />}
     </svg>
   );
 }
@@ -382,3 +383,56 @@ function PullBlockSvg() {
     </g>
   );
 }
+
+function KartRaceSvg() {
+  return (
+    <g>
+      <defs>
+        <linearGradient id="krCoverSky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#1E78D6" />
+          <stop offset="55%" stopColor="#69BDFF" />
+          <stop offset="100%" stopColor="#C8EEFF" />
+        </linearGradient>
+      </defs>
+      <rect width="1600" height="1000" fill="url(#krCoverSky)" />
+      {/* Sun & Clouds */}
+      <circle cx="1320" cy="180" r="95" fill="#FFF3B0" opacity="0.85" />
+      <g fill="#FFFFFF" opacity="0.9">
+        <ellipse cx="980" cy="175" rx="95" ry="34" />
+        <circle cx="945" cy="150" r="42" />
+        <circle cx="1010" cy="145" r="36" />
+      </g>
+      {/* Hills & Grass */}
+      <ellipse cx="1150" cy="430" rx="680" ry="110" fill="#4ADE80" />
+      <rect x="0" y="420" width="1600" height="580" fill="#22A94F" />
+      {/* Perspective Road */}
+      <polygon points="1090,420 1230,420 1590,1000 730,1000" fill="#373F4E" />
+      {/* Red/White curbs */}
+      <polygon points="1072,420 1090,420 730,1000 680,1000" fill="#EF4444" />
+      <polygon points="1230,420 1248,420 1640,1000 1590,1000" fill="#EF4444" />
+      {/* Dashed 3-lane dividers */}
+      <polygon points="1136,440 1140,440 1030,960 1010,960" fill="#FFFFFF" opacity="0.9" />
+      <polygon points="1182,440 1186,440 1310,960 1290,960" fill="#FFFFFF" opacity="0.9" />
+      {/* Overhead 3-lane Answer Signboards */}
+      <rect x="820" y="250" width="210" height="90" rx="22" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="10" />
+      <rect x="1055" y="250" width="210" height="90" rx="22" fill="#10B981" stroke="#047857" strokeWidth="10" />
+      <rect x="1290" y="250" width="210" height="90" rx="22" fill="#FEF08A" stroke="#CA8A04" strokeWidth="10" />
+      <rect x="870" y="284" width="110" height="22" rx="11" fill="#334155" opacity="0.6" />
+      <rect x="1105" y="284" width="110" height="22" rx="11" fill="#FFFFFF" opacity="0.9" />
+      <rect x="1340" y="284" width="110" height="22" rx="11" fill="#713F12" opacity="0.6" />
+      {/* Rival blue kart */}
+      <rect x="1005" y="540" width="90" height="56" rx="18" fill="#2563EB" stroke="#0F172A" strokeWidth="10" />
+      <circle cx="1050" cy="526" r="24" fill="#FDE047" stroke="#0F172A" strokeWidth="8" />
+      {/* Player pink/red kart with turbo flames */}
+      <polygon points="1115,895 1138,975 1160,895" fill="#38BDF8" />
+      <polygon points="1162,895 1185,975 1208,895" fill="#38BDF8" />
+      <rect x="1052" y="810" width="38" height="82" rx="12" fill="#111827" />
+      <rect x="1232" y="810" width="38" height="82" rx="12" fill="#111827" />
+      <rect x="1078" y="775" width="166" height="120" rx="34" fill="#EC4899" stroke="#1E293B" strokeWidth="12" />
+      <rect x="1142" y="775" width="38" height="120" rx="8" fill="#FFFFFF" />
+      <rect x="1070" y="795" width="182" height="28" rx="12" fill="#F472B6" stroke="#1E293B" strokeWidth="10" />
+      <circle cx="1161" cy="738" r="44" fill="#FDE047" stroke="#1E293B" strokeWidth="12" />
+    </g>
+  );
+}
+

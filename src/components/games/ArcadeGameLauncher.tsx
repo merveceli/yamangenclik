@@ -41,6 +41,10 @@ const BlokCekGame = dynamic(
   () => import("@/games/blok-cek/BlokCekGame"),
   { ssr: false }
 );
+const KartYarisiGame = dynamic(
+  () => import("@/games/kart-yarisi/KartYarisiGame"),
+  { ssr: false }
+);
 
 export type ArcadeGameSlug =
   | "balon-patlat"
@@ -50,7 +54,8 @@ export type ArcadeGameSlug =
   | "hafiza-kartlari"
   | "kacis-odasi"
   | "kisa-cevap"
-  | "blok-cek";
+  | "blok-cek"
+  | "kart-yarisi";
 
 export interface ArcadeGameLauncherProps {
   slug: ArcadeGameSlug;
@@ -264,6 +269,16 @@ export default function ArcadeGameLauncher({
             <BlokCekGame
               key={`blokcek-${gameKeySuffix}`}
               words={words}
+              difficulty={difficulty}
+              onBack={onBack}
+              onOtherGame={onOtherGame}
+            />
+          )}
+          {slug === "kart-yarisi" && (
+            <KartYarisiGame
+              key={`kartyarisi-${gameKeySuffix}`}
+              words={words}
+              distractors={distractors}
               difficulty={difficulty}
               onBack={onBack}
               onOtherGame={onOtherGame}

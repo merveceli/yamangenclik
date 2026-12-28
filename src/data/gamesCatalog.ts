@@ -41,7 +41,7 @@ export interface GameItem {
   desc: string;
   category: GameCategory;
   image?: string;
-  svgKey?: "listen_find" | "quick_fill" | "matching" | "quiz_marathon" | "word_test" | "short_answer" | "pull_block";
+  svgKey?: "listen_find" | "quick_fill" | "matching" | "quiz_marathon" | "word_test" | "short_answer" | "pull_block" | "kart_race";
   difficulty: 1 | 2 | 3;
   avgMinutes: string;
   rewardRange: string;
@@ -242,6 +242,30 @@ export const GAMES_CATALOG: GameItem[] = [
       "Üstteki krem kartta verilen Türkçe anlam veya ipucunu dikkatlice oku.",
       "Kulede parlayan 3 ahşap bloktan doğru İngilizce yazılışı olanı çek.",
       "Doğru blok tepeye eklenir (+10 puan); 3 yanlış çekişte kule devrilir!",
+    ],
+    defaultStats: {
+      highScore: 0,
+      playCount: 0,
+      lastPlayedLabel: null,
+      lastPlayedTs: 0,
+    },
+  },
+  {
+    slug: "kart-yarisi",
+    title: "Kart Yarışı",
+    desc: "3 şeritli pistte doğru cevaba sür, Turbo bas ve rakipleri sollayıp 3 turu tamamla.",
+    category: "hizli",
+    svgKey: "kart_race",
+    difficulty: 2,
+    avgMinutes: "~3 dk",
+    rewardRange: "20 - 50 yıldız",
+    maxStars: 50,
+    isNew: true,
+    featured: true,
+    howToPlay: [
+      "Üstteki krem kartta sorulan kelimeyi oku ve A, B veya C şeridini seç.",
+      "Sol/Sağ ok butonlarıyla (veya doğrudan tabelaya dokunarak) şerit değiştir.",
+      "Doğru şeritten geçince +10 XP ve Turbo kazan; 10 doğruda bir tur tamamlanır!",
     ],
     defaultStats: {
       highScore: 0,
