@@ -62,7 +62,6 @@ export default function FlashcardsClient() {
   const [feedbackKey, setFeedbackKey] = useState(0);
   const [xpBurst, setXpBurst] = useState<{ key: number; label: string } | null>(null);
   const pendingReviewIdsRef = useRef<Set<string>>(new Set());
-  const feedbackTimerRef = useRef<number | null>(null);
 
   const flushReviewQueue = useCallback(() => {
     const ids = Array.from(pendingReviewIdsRef.current);
@@ -82,13 +81,7 @@ export default function FlashcardsClient() {
 
   useEffect(() => {
     warmUpSpeechSynthesis();
-    const handlePageHide = () => flushReviewQueue();
-    window.addEventListener("pagehide", handlePageHide);
     return () => {
-      window.removeEventListener("pagehide", handlePageHide);
-      if (feedbackTimerRef.current !== null) {
-        window.clearTimeout(feedbackTimerRef.current);
-      }
       flushReviewQueue();
       stopAllPronunciation();
     };
@@ -149,14 +142,8 @@ export default function FlashcardsClient() {
       label: nextCombo >= 2 ? `+10 · ${nextCombo}x` : "+10",
     });
     setLearnedIds((prev) => new Set(prev).add(currentCard.id));
-<<<<<<< HEAD
-    setFeedback(`"${currentCard.word}" öğrenildi olarak işaretlendi.`);
-    if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
-    feedbackTimerRef.current = window.setTimeout(() => setFeedback(null), 1600);
-=======
     setFeedback(`"${currentCard.word}" öğrenildi!`);
     setTimeout(() => setFeedback(null), 1300);
->>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
     goNext();
   }
 
@@ -173,14 +160,8 @@ export default function FlashcardsClient() {
       prev.includes(wordId) ? prev : [...prev, wordId]
     );
     pendingReviewIdsRef.current.add(wordId);
-<<<<<<< HEAD
-    setFeedback(`"${currentCard.word}" Kelime Defterim'e (Tekrar Et) eklendi.`);
-    if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
-    feedbackTimerRef.current = window.setTimeout(() => setFeedback(null), 1800);
-=======
     setFeedback(`"${currentCard.word}" tekrar listesine eklendi.`);
     setTimeout(() => setFeedback(null), 1500);
->>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
     goNext();
   }
 
@@ -282,23 +263,8 @@ export default function FlashcardsClient() {
   const progressPct =
     deck.length > 0 ? Math.round(((currentIndex + 1) / deck.length) * 100) : 0;
 
-  const cardAnimClass =
-    feedbackAnim === "correct"
-      ? feedbackKey % 2 === 0
-        ? "game-pop-glow-a"
-        : "game-pop-glow-b"
-      : feedbackAnim === "wrong"
-        ? feedbackKey % 2 === 0
-          ? "game-shake-a"
-          : "game-shake-b"
-        : "";
-
   return (
-<<<<<<< HEAD
-    <div className="game-touch-stage game-stage-viewport relative mx-auto max-w-2xl space-y-3 sm:space-y-5">
-=======
     <div className="game-table-wood game-stage-viewport game-touch-stage relative mx-auto max-w-2xl sm:rounded-3xl sm:border-2 sm:border-[#D6BA8A] sm:shadow-[0_10px_28px_rgba(74,48,18,0.12)] p-2.5 sm:p-5 gap-2.5 sm:gap-3.5">
->>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
       {xpBurst && (
         <div
           key={xpBurst.key}
@@ -390,10 +356,6 @@ export default function FlashcardsClient() {
 
       {/* Smooth 3D Flip Card */}
       <div
-<<<<<<< HEAD
-        className={`cursor-pointer select-none touch-manipulation ${cardAnimClass}`}
-        style={{ perspective: "1200px" }}
-=======
         key={`fc-${currentCard.id}-${feedbackKey}`}
         className={`flex-1 min-h-[260px] game-flip-scene cursor-pointer select-none touch-manipulation ${
           feedbackAnim === "correct"
@@ -402,7 +364,6 @@ export default function FlashcardsClient() {
               ? "game-shake"
               : ""
         }`}
->>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
         role="button"
         tabIndex={0}
         onPointerDown={(e) => {
@@ -418,33 +379,11 @@ export default function FlashcardsClient() {
           }
         }}
       >
-<<<<<<< HEAD
-        <div
-          className="relative min-h-[clamp(270px,46dvh,420px)] w-full transition-transform duration-200"
-          style={{
-            transformStyle: "preserve-3d",
-            WebkitTransformStyle: "preserve-3d",
-            transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
-          }}
-        >
-          {/* Front Face: English word + AI image */}
-          <div
-            className="absolute inset-0 flex flex-col justify-between rounded-3xl border border-[#DDD7C8] bg-[#FFFDF7] p-6 shadow-md"
-            style={{
-              backfaceVisibility: "hidden",
-              WebkitBackfaceVisibility: "hidden",
-              transform: "rotateY(0deg)",
-            }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="rounded-full bg-[#F2EDE2] px-3 py-1 text-[11px] font-extrabold text-[#4A463E]">
-=======
         <div className={`game-flip-inner min-h-[260px] ${isFlipped ? "is-flipped" : ""}`}>
           {/* Front Face */}
           <div className="game-flip-face justify-between rounded-[26px] border-[3px] border-[#C9A36B] bg-gradient-to-b from-[#FFFDF7] to-[#F7ECD6] p-4 sm:p-6 shadow-[0_8px_0_#B48D56,0_16px_30px_rgba(74,40,14,0.16)]">
             <div className="w-full flex items-center justify-between gap-2">
               <span className="rounded-xl bg-[#E9F4D4] border border-[#9DC065] px-2.5 py-1 text-[11px] font-extrabold text-[#2F5511]">
->>>>>>> e17ad3f289b75e1b1468e9fca1e56db95f8d441e
                 {THEME_LABELS_TR[currentCard.theme]}
               </span>
               <button
@@ -466,7 +405,6 @@ export default function FlashcardsClient() {
               <FlashcardImage
                 english={currentCard.word}
                 turkish={currentCard.turkishMeaning}
-                category={THEME_LABELS_TR[currentCard.theme]}
                 exampleSentence={currentCard.contextSentence}
               />
               <div
