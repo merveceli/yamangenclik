@@ -3,13 +3,16 @@ import type { Difficulty, Word } from "@/games/types";
 export const ROUND_SIZE = 12;
 export const MAX_WOBBLE = 3;
 export const POINTS_PER_CORRECT = 10;
+export const BASE_TOWER_LAYERS = 8;
 
 export interface BlockOption {
   id: string;
   label: string;
   isCorrect: boolean;
-  /** Which highlighted block row on the tower displays this option */
+  /** Which horizontal tower layer displays all three selectable blocks */
   rowIndex: number;
+  /** Horizontal slot on that layer (0 = left, 1 = center, 2 = right) */
+  colIndex: 0 | 1 | 2;
 }
 
 export interface PullBlockClue {
@@ -17,6 +20,8 @@ export interface PullBlockClue {
   word: Word;
   clueText: string;
   correctSpelling: string;
+  /** The single front-facing even layer holding all 3 answer blocks */
+  activeRowIndex: number;
   options: [BlockOption, BlockOption, BlockOption];
 }
 
@@ -245,15 +250,10 @@ export function buildMisspellings(word: string): [string, string] {
 }
 
 /**
- * Picks 3 distinct vertical tower row indices spaced nicely across the Jenga tower
- * so the glowing options are visually separated and comfortable to tap on mobile.
+ * Even (front-facing) tower layers that keep all 3 selectable blocks
+ * oriented directly toward the viewer with layers both above and below.
  */
-const HIGHLIGHT_ROW_SETS: Array<[number, number, number]> = [
-  [1, 3, 5],
-  [2, 4, 6],
-  [1, 4, 6],
-  [2, 5, 7],
-];
+const ACTIVE_LAYER_SEQUENCE: number[] = [4, 2, 4, 2, 4, 6];
 
 export function getInitialSeed(words: Word[], difficulty: Difficulty): number {
   const sig = words
@@ -337,7 +337,7 @@ export function buildBlokCekClues(
     const cleanCorrect = word.en.trim().toLowerCase().replace(/\s+/g, " ");
     const curated = CURATED_BY_KEY.get(cleanCorrect);
     const [wrong1, wrong2] = buildMisspellings(cleanCorrect);
-    const rowSet = HIGHLIGHT_ROW_SETS[idx % HIGHLIGHT_ROW_SETS.length];
+    const activeRowIndex = ACTIVE_LAYER_SEQUENCE[idx % ACTIVE_LAYER_SEQUENCE.length];
 
     const rawOptions = seededShuffle(
       [
@@ -349,9 +349,9 @@ export function buildBlokCekClues(
     );
 
     const options: [BlockOption, BlockOption, BlockOption] = [
-      { id: `${word.id}_opt_0`, label: rawOptions[0].label, isCorrect: rawOptions[0].isCorrect, rowIndex: rowSet[0] },
-      { id: `${word.id}_opt_1`, label: rawOptions[1].label, isCorrect: rawOptions[1].isCorrect, rowIndex: rowSet[1] },
-      { id: `${word.id}_opt_2`, label: rawOptions[2].label, isCorrect: rawOptions[2].isCorrect, rowIndex: rowSet[2] },
+      { id: `${word.id}_opt_0`, label: rawOptions[0].label, isCorrect: rawOptions[0].isCorrect, rowIndex: activeRowIndex, colIndex: 0 },
+      { id: `${word.id}_opt_1`, label: rawOptions[1].label, isCorrect: rawOptions[1].isCorrect, rowIndex: activeRowIndex, colIndex: 1 },
+      { id: `${word.id}_opt_2`, label: rawOptions[2].label, isCorrect: rawOptions[2].isCorrect, rowIndex: activeRowIndex, colIndex: 2 },
     ];
 
     const clueText = curated?.clue ?? word.tr.trim();
@@ -365,6 +365,7 @@ export function buildBlokCekClues(
       },
       clueText,
       correctSpelling: cleanCorrect,
+      activeRowIndex,
       options,
     };
   });
