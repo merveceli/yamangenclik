@@ -81,6 +81,7 @@ export default function GameSceneArt({
       {game.svgKey === "quiz_marathon" && <QuizMarathonSvg />}
       {game.svgKey === "word_test" && <WordTestSvg />}
       {game.svgKey === "short_answer" && <ShortAnswerSvg />}
+      {game.svgKey === "pull_block" && <PullBlockSvg />}
     </svg>
   );
 }
@@ -349,6 +350,35 @@ function ShortAnswerSvg() {
       <rect x="915" y="666" width="450" height="58" rx="18" fill="#F4F9FF" stroke="#A6CCE8" strokeWidth="8" />
       <rect x="915" y="742" width="450" height="54" rx="20" fill="#2F80ED" />
       <rect x="1060" y="760" width="160" height="18" rx="9" fill="#FFFFFF" opacity="0.92" />
+    </g>
+  );
+}
+
+function PullBlockSvg() {
+  return (
+    <g>
+      <defs>
+        <linearGradient id="bcCoverSky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#1B3F6B" />
+          <stop offset="55%" stopColor="#3574B0" />
+          <stop offset="100%" stopColor="#1E4670" />
+        </linearGradient>
+      </defs>
+      <rect width="1600" height="1000" fill="url(#bcCoverSky)" />
+      <ellipse cx="1140" cy="830" rx="340" ry="70" fill="#B97B39" stroke="#6E3F14" strokeWidth="14" />
+      {/* Wooden tower stack */}
+      <rect x="970" y="710" width="340" height="72" rx="14" fill="#E3B675" stroke="#7A4C1F" strokeWidth="12" />
+      <rect x="970" y="618" width="340" height="72" rx="14" fill="#FFE070" stroke="#C9880C" strokeWidth="12" />
+      <rect x="970" y="526" width="340" height="72" rx="14" fill="#D49E5A" stroke="#7A4C1F" strokeWidth="12" />
+      <rect x="1030" y="434" width="340" height="72" rx="14" fill="#FFE580" stroke="#C9880C" strokeWidth="12" />
+      <rect x="970" y="342" width="340" height="72" rx="14" fill="#E3B675" stroke="#7A4C1F" strokeWidth="12" />
+      <rect x="970" y="250" width="340" height="72" rx="14" fill="#52D186" stroke="#186E3B" strokeWidth="12" />
+      {/* Clue card top-left */}
+      <rect x="820" y="120" width="600" height="90" rx="28" fill="#FFF8E8" stroke="#DEC79D" strokeWidth="12" />
+      <rect x="950" y="152" width="340" height="26" rx="13" fill="#2A3A4A" opacity="0.78" />
+      {/* Block highlights */}
+      <rect x="1050" y="644" width="180" height="20" rx="10" fill="#4E3107" opacity="0.65" />
+      <rect x="1110" y="460" width="180" height="20" rx="10" fill="#4E3107" opacity="0.65" />
     </g>
   );
 }

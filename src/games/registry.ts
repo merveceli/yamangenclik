@@ -20,6 +20,7 @@ export const GAME_REGISTRY: GameRegistryEntry[] = [
   { id: "hafiza-kartlari", name: "Hafıza Kartları", needs: "words", minItems: 6, loader: () => import("@/games/hafiza-kartlari") },
   { id: "kacis-odasi", name: "Kaçış Odası", needs: "words", minItems: 6, loader: () => import("@/games/kacis-odasi") },
   { id: "kisa-cevap", name: "Kısa Cevap", needs: "words", minItems: 1, loader: () => import("@/games/kisa-cevap") },
+  { id: "blok-cek", name: "Blok Çek", needs: "words", minItems: 1, loader: () => import("@/games/blok-cek") },
 ];
 
 export async function loadGameById(id: string): Promise<GameDefinition | null> {
