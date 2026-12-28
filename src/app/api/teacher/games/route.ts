@@ -29,6 +29,7 @@ const VALID_GAME_SLUGS = new Set<ArcadeGameTargetSlug>([
   "kisa-cevap",
   "blok-cek",
   "kart-yarisi",
+  "patron-savasi",
   "matching",
   "quiz_marathon",
   "bosluk-doldurma",

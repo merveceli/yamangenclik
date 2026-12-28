@@ -30,6 +30,7 @@ const MODE_LABELS: Record<ArcadeGameTargetSlug, { label: string; badge: string; 
   "kisa-cevap": { label: "Kısa Cevap", badge: "Kısa Cevap", accent: "#2F80ED" },
   "blok-cek": { label: "Blok Çek", badge: "Blok Çek", accent: "#C9880C" },
   "kart-yarisi": { label: "Kart Yarışı", badge: "Kart Yarışı", accent: "#EC4899" },
+  "patron-savasi": { label: "Patron Savaşı", badge: "Boss Battle", accent: "#9333EA" },
   matching: { label: "Eşleştirme", badge: "Eşleştirme", accent: "#1D4ED8" },
   quiz_marathon: { label: "Quiz Maratonu", badge: "Quiz Maratonu", accent: "#7C3AED" },
   "bosluk-doldurma": { label: "Grammar Boşluk Doldurma", badge: "Grammar Testi", accent: "#FF7139" },
