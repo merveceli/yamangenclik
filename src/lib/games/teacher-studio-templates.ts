@@ -6,18 +6,176 @@ export type TeacherTemplateSlug =
   | "labirent-avcisi"
   | "ucak-yolculugu"
   | "hafiza-kartlari"
+  | "bilgi-kartlari"
   | "flashcards"
   | "listen_find"
   | "word_hunt"
+  | "word_search"
   | "quick_fill"
   | "matching"
   | "letter_order"
   | "quiz_marathon"
   | "word_test"
-  | "bosluk-doldurma";
+  | "bosluk-doldurma"
+  | "true_false"
+  | "ordering"
+  | "grouping"
+  | "crossword";
 
 export type TemplateSaveTarget = "games" | "activities" | "flashcards";
-export type TemplateContentMode = "vocab" | "grammar_fill";
+export type TemplateContentMode =
+  | "vocab"
+  | "grammar_fill"
+  | "true_false"
+  | "ordering"
+  | "grouping"
+  | "crossword";
+
+export interface PadletArcadeGameType {
+  slug: TeacherTemplateSlug | "auto";
+  label: string;
+  shortLabel: string;
+  description: string;
+  accentColor: string;
+  surfaceBg: string;
+  contentMode: TemplateContentMode | "auto";
+  apiGameSlug?: ArcadeGameTargetSlug;
+  iconKey:
+    | "auto"
+    | "quiz"
+    | "matching"
+    | "word_search"
+    | "memory"
+    | "flashcard"
+    | "fill_blank"
+    | "true_false"
+    | "ordering"
+    | "grouping"
+    | "crossword";
+}
+
+export const PADLET_ARCADE_GAME_TYPES: PadletArcadeGameType[] = [
+  {
+    slug: "auto",
+    label: "Yapay Zekâ Seçsin",
+    shortLabel: "AI Seçsin",
+    description: "İçeriği analiz edip en uygun oyun türünü otomatik belirler.",
+    accentColor: "#F26E35",
+    surfaceBg: "#FFF1E6",
+    contentMode: "auto",
+    iconKey: "auto",
+  },
+  {
+    slug: "quiz_marathon",
+    label: "Çoktan Seçmeli Test",
+    shortLabel: "Çoktan Seçmeli",
+    description: "Hızlı 4 şıklı sorularla anında değerlendirme ve puanlama.",
+    accentColor: "#C2410C",
+    surfaceBg: "#FFEDD5",
+    contentMode: "vocab",
+    apiGameSlug: "quiz_marathon",
+    iconKey: "quiz",
+  },
+  {
+    slug: "matching",
+    label: "Kelime Eşleştirme",
+    shortLabel: "Eşleştirme",
+    description: "İngilizce kelimelerle Türkçe anlamlarını birbirine bağla.",
+    accentColor: "#B45309",
+    surfaceBg: "#FEF3C7",
+    contentMode: "vocab",
+    apiGameSlug: "matching",
+    iconKey: "matching",
+  },
+  {
+    slug: "word_search",
+    label: "Kelime Avı",
+    shortLabel: "Kelime Avı",
+    description: "Harf tablosuna gizlenmiş kelimeleri ipuçlarıyla bul.",
+    accentColor: "#3F6212",
+    surfaceBg: "#ECFCCB",
+    contentMode: "vocab",
+    apiGameSlug: "word_search",
+    iconKey: "word_search",
+  },
+  {
+    slug: "hafiza-kartlari",
+    label: "Hafıza Kartları",
+    shortLabel: "Hafıza Kartları",
+    description: "Kapalı kartları çevirerek aynı çiftleri en az hamlede bul.",
+    accentColor: "#15803D",
+    surfaceBg: "#DCFCE7",
+    contentMode: "vocab",
+    apiGameSlug: "hafiza-kartlari",
+    iconKey: "memory",
+  },
+  {
+    slug: "bilgi-kartlari",
+    label: "Bilgi Kartları",
+    shortLabel: "Bilgi Kartları",
+    description: "Çevirmeli kartlarla kelime, okunuş ve anlam tekrarı yap.",
+    accentColor: "#4D7C0F",
+    surfaceBg: "#F0F7E6",
+    contentMode: "vocab",
+    apiGameSlug: "bilgi-kartlari",
+    iconKey: "flashcard",
+  },
+  {
+    slug: "bosluk-doldurma",
+    label: "Boşluk Doldurma",
+    shortLabel: "Boşluk Doldurma",
+    description: "Cümledeki boşluğa doğru kelime veya dil bilgisini yerleştir.",
+    accentColor: "#D9480F",
+    surfaceBg: "#FFE8DF",
+    contentMode: "grammar_fill",
+    apiGameSlug: "bosluk-doldurma",
+    iconKey: "fill_blank",
+  },
+  {
+    slug: "true_false",
+    label: "Doğru / Yanlış",
+    shortLabel: "Doğru / Yanlış",
+    description: "Verilen İngilizce ifadelerin doğru mu yanlış mı olduğunu seç.",
+    accentColor: "#0F766E",
+    surfaceBg: "#E6F4F1",
+    contentMode: "true_false",
+    apiGameSlug: "true_false",
+    iconKey: "true_false",
+  },
+  {
+    slug: "ordering",
+    label: "Sıralama Oyunu",
+    shortLabel: "Sıralama",
+    description: "Karışık kelimeleri veya olay adımlarını doğru sıraya diz.",
+    accentColor: "#9A3412",
+    surfaceBg: "#FCEBE3",
+    contentMode: "ordering",
+    apiGameSlug: "ordering",
+    iconKey: "ordering",
+  },
+  {
+    slug: "grouping",
+    label: "Kelime Gruplandırma",
+    shortLabel: "Gruplandırma",
+    description: "Kelimeleri ait oldukları kategori başlıkları altına taşı.",
+    accentColor: "#65A30D",
+    surfaceBg: "#EFF7DF",
+    contentMode: "grouping",
+    apiGameSlug: "grouping",
+    iconKey: "grouping",
+  },
+  {
+    slug: "crossword",
+    label: "Bulmaca",
+    shortLabel: "Bulmaca",
+    description: "Türkçe ipuçlarıyla çengel bulmaca karelerini tamamla.",
+    accentColor: "#A16207",
+    surfaceBg: "#FEF5DB",
+    contentMode: "crossword",
+    apiGameSlug: "crossword",
+    iconKey: "crossword",
+  },
+];
 
 export interface TeacherStudioTemplate {
   slug: TeacherTemplateSlug;

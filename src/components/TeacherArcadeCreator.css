@@ -1,0 +1,661 @@
+.tac-wrap {
+  background: #ffffff;
+  border: 2px solid #e2dac9;
+  border-radius: 22px;
+  padding: 24px;
+  color: #232120;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.tac-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #ece5d7;
+}
+
+.tac-step:last-of-type {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.tac-step-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.tac-step-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #232120;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tac-step-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: #232120;
+  color: #c5ef54;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.tac-step-hint {
+  font-size: 13px;
+  font-weight: 600;
+  color: #6b6355;
+}
+
+.tac-field-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tac-input,
+.tac-textarea,
+.tac-select {
+  width: 100%;
+  border: 1.5px solid #d9d0be;
+  border-radius: 12px;
+  background: #faf5ee;
+  color: #232120;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  padding: 11px 14px;
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.tac-input:focus,
+.tac-textarea:focus,
+.tac-select:focus {
+  border-color: #f26e35;
+  background: #ffffff;
+}
+
+.tac-textarea {
+  resize: vertical;
+  min-height: 92px;
+  line-height: 1.5;
+}
+
+.tac-dropzone {
+  border: 2px dashed #d4cab7;
+  border-radius: 14px;
+  padding: 14px;
+  background: #fcfaf6;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.tac-dropzone.is-dragging {
+  border-color: #f26e35;
+  background: #fff5ee;
+}
+
+.tac-source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tac-source-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 11px;
+  border: 1.5px solid #d9d0be;
+  background: #ffffff;
+  color: #232120;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.tac-source-btn:hover:not(:disabled) {
+  border-color: #232120;
+  background: #faf5ee;
+}
+
+.tac-source-btn.is-active {
+  border-color: #f26e35;
+  background: #fff1e6;
+  color: #9a3412;
+}
+
+.tac-source-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tac-attachments {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tac-file-card {
+  border: 1px solid #e2dac9;
+  border-radius: 11px;
+  background: #ffffff;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tac-file-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.tac-file-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tac-file-status {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #5c5448;
+}
+
+.tac-file-status.is-ok {
+  color: #15803d;
+}
+
+.tac-file-status.is-err {
+  color: #b91c1c;
+}
+
+.tac-extract-preview {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #4f483d;
+  background: #faf5ee;
+  border-radius: 8px;
+  padding: 8px 10px;
+  max-height: 92px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.tac-remove-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid #e2dac9;
+  background: #faf5ee;
+  color: #5c5448;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.tac-remove-btn:hover {
+  color: #b91c1c;
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+/* Word picker drawer */
+.tac-picker-drawer {
+  border: 1.5px solid #e2dac9;
+  border-radius: 14px;
+  background: #faf5ee;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tac-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tac-picker-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #232120;
+}
+
+.tac-picker-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tac-picker-filters .tac-input {
+  flex: 1;
+  min-width: 180px;
+  background: #ffffff;
+}
+
+.tac-picker-filters .tac-select {
+  width: auto;
+  min-width: 150px;
+  background: #ffffff;
+}
+
+.tac-word-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.tac-word-opt {
+  text-align: left;
+  border: 1.5px solid #ded5c3;
+  border-radius: 10px;
+  background: #ffffff;
+  padding: 9px 11px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.tac-word-opt.is-selected {
+  border-color: #f26e35;
+  background: #fff3e9;
+}
+
+.tac-word-en {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #232120;
+}
+
+.tac-word-tr {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #5c5448;
+}
+
+/* Selected word summary row */
+.tac-selected-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 700;
+  color: #3f382e;
+  padding: 8px 12px;
+  background: #f0f9d4;
+  border: 1px solid #c5e373;
+  border-radius: 10px;
+}
+
+/* Step 2: Class selector */
+.tac-class-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+
+.tac-class-btn {
+  min-height: 52px;
+  border: 2px solid #dfd6c5;
+  border-radius: 13px;
+  background: #faf5ee;
+  color: #232120;
+  padding: 10px 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14.5px;
+  font-weight: 800;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.tac-class-btn.is-active {
+  background: #232120;
+  border-color: #232120;
+  color: #ffffff;
+}
+
+.tac-class-count {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #6b6355;
+  font-variant-numeric: tabular-nums;
+}
+
+.tac-class-btn.is-active .tac-class-count {
+  color: #c5ef54;
+}
+
+/* Step 3: Padlet Arcade game type cards */
+.tac-games-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 10px;
+}
+
+.tac-game-card {
+  position: relative;
+  text-align: left;
+  border: 2px solid #e4dccd;
+  border-radius: 15px;
+  background: #ffffff;
+  padding: 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 118px;
+  transition: border-color 130ms ease, transform 120ms ease, background-color 130ms ease;
+}
+
+.tac-game-card:hover:not(:disabled) {
+  border-color: #b7ad9a;
+  transform: translateY(-1px);
+}
+
+.tac-game-card.is-selected {
+  border-color: #f26e35;
+  background: #fff7f1;
+}
+
+.tac-game-card.is-auto {
+  border-style: dashed;
+  border-color: #f26e35;
+  background: #fffaf5;
+}
+
+.tac-game-card.is-auto.is-selected {
+  border-style: solid;
+  background: #fff1e6;
+}
+
+.tac-game-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tac-game-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #232120;
+  line-height: 1.25;
+}
+
+.tac-game-desc {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #635b4e;
+  line-height: 1.4;
+}
+
+.tac-game-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #f26e35;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Step 4: Optional settings */
+.tac-settings-toggle {
+  width: 100%;
+  min-height: 48px;
+  border: 1.5px solid #dfd6c5;
+  border-radius: 12px;
+  background: #faf5ee;
+  color: #232120;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.tac-settings-meta {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #6b6355;
+}
+
+.tac-settings-panel {
+  border: 1px solid #e2dac9;
+  border-radius: 14px;
+  background: #fcfaf6;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+}
+
+.tac-setting-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tac-setting-label {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #4f483d;
+}
+
+.tac-toggle-btn {
+  min-height: 44px;
+  border: 1.5px solid #d9d0be;
+  border-radius: 11px;
+  background: #ffffff;
+  color: #232120;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.tac-toggle-btn.is-on {
+  border-color: #15803d;
+  background: #ecfdf3;
+  color: #14532d;
+}
+
+/* Step 5: CTA + Progressive Status */
+.tac-submit-row {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tac-create-btn {
+  width: 100%;
+  min-height: 54px;
+  border: none;
+  border-radius: 14px;
+  background: #f26e35;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: background-color 140ms ease, opacity 140ms ease;
+}
+
+.tac-create-btn:hover:not(:disabled) {
+  background: #dc5b24;
+}
+
+.tac-create-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tac-draft-note {
+  margin: 0;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #6b6355;
+}
+
+.tac-progress-box {
+  border: 1.5px solid #e2dac9;
+  border-radius: 14px;
+  background: #faf5ee;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tac-progress-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #82796a;
+}
+
+.tac-progress-step.is-active {
+  color: #232120;
+  font-weight: 800;
+}
+
+.tac-progress-step.is-done {
+  color: #15803d;
+  font-weight: 700;
+}
+
+.tac-error {
+  border: 1.5px solid #fca5a5;
+  background: #fef2f2;
+  color: #991b1b;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.tac-samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.tac-sample-link {
+  border: none;
+  background: none;
+  padding: 4px 0;
+  color: #b45309;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.tac-sample-link:hover {
+  color: #9a3412;
+}
+
+.tac-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.tac-spin {
+  animation: tac-spin 0.9s linear infinite;
+}
+
+@keyframes tac-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 680px) {
+  .tac-wrap {
+    padding: 16px;
+    border-radius: 16px;
+  }
+  .tac-games-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tac-game-card {
+    padding: 11px;
+    min-height: 108px;
+  }
+}

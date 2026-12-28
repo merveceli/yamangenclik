@@ -1,28 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   BarChart3,
   BookOpen,
-  Check,
   ClipboardCheck,
   Clock,
-  FileText,
+  FolderKanban,
   Gamepad2,
   LayoutGrid,
   Layers,
-  Link2,
-  Loader2,
   Mic,
-  Plus,
+  PlusCircle,
   Radio,
-  Search,
   Sparkles,
-  Upload,
   Users,
-  X,
 } from "lucide-react";
 import TeacherLogoutButton from "@/components/TeacherLogoutButton";
 import TeacherSessionsPanel, {
@@ -30,17 +24,12 @@ import TeacherSessionsPanel, {
 } from "@/components/TeacherSessionsPanel";
 import TeacherTributeNote from "@/components/TeacherTributeNote";
 import PWAInstallButton from "@/components/PWAInstallButton";
-import {
-  TEACHER_STUDIO_TEMPLATES,
-  getTeacherTemplateBySlug,
-  type TeacherStudioTemplate,
-  type TeacherTemplateSlug,
-} from "@/lib/games/teacher-studio-templates";
-import {
-  GeneratedActivityModal,
-  TemplatePreviewModal,
-  type GeneratedStudioPayload,
-} from "@/components/TeacherStudioPreviewModal";
+import TeacherArcadeCreator, {
+  type CreationMeta,
+} from "@/components/TeacherArcadeCreator";
+import TeacherMyActivities from "@/components/TeacherMyActivities";
+import TeacherGameWorkspace from "@/components/TeacherGameWorkspace";
+import type { ArcadeGamePack } from "@/lib/games/arcade-pack-shared";
 import "./TeacherDashboardTabs.css";
 
 export interface DashboardClassStat {
@@ -52,71 +41,8 @@ export interface DashboardClassStat {
   totalPoints: number;
 }
 
+type PrimaryView = "create" | "activities";
 type SecondaryView = "classes" | "logs" | "modules";
-
-const ACCEPTED_FILES =
-  ".docx,.doc,.pdf,.txt,.csv,image/jpeg,image/png,image/webp,image/heic,image/heif";
-const MAX_FILES = 5;
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
-
-function isSupportedComposerFile(file: File): boolean {
-  const name = (file.name || "").toLowerCase();
-  const mime = (file.type || "").toLowerCase();
-  if (
-    name.endsWith(".docx") ||
-    name.endsWith(".doc") ||
-    name.endsWith(".pdf") ||
-    name.endsWith(".txt") ||
-    name.endsWith(".csv") ||
-    /\.(jpg|jpeg|png|webp|heic|heif)$/i.test(name)
-  ) {
-    return true;
-  }
-  return (
-    mime === "application/pdf" ||
-    mime === "application/msword" ||
-    mime === "application/vnd.ms-word" ||
-    mime ===
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
-    mime.startsWith("text/") ||
-    mime.startsWith("image/")
-  );
-}
-
-const SAMPLE_PROMPTS = [
-  "Unit 5 Health kelimelerinden 5A için kolay bir eşleştirme oyunu hazırla",
-  "Daily Routines konusunda 10 kelimelik quiz yarışması oluştur",
-  "School Life ünitesi için can / can't boşluk doldurma soruları hazırla",
-  "My Town yer isimleriyle flash kart destesi yap",
-] as const;
-
-function TemplateCoverImage({ template }: { template: TeacherStudioTemplate }) {
-  const [failed, setFailed] = useState(false);
-
-  if (failed) {
-    return (
-      <div
-        className="yts-tpl-fallback"
-        style={{
-          background: `linear-gradient(135deg, ${template.accentColor}26, #f2ede2)`,
-        }}
-      >
-        <span>{template.shortName}</span>
-      </div>
-    );
-  }
-
-  return (
-    <img
-      src={template.coverImage}
-      alt={template.label}
-      loading="lazy"
-      decoding="async"
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-    />
-  );
-}
 
 export default function TeacherDashboardTabs({
   teacherName,
@@ -124,366 +50,68 @@ export default function TeacherDashboardTabs({
   sessions,
   rosterTotals,
   loadError,
+  initialPacks = [],
+  initialSubmissionCounts = {},
 }: {
   teacherName: string;
   classStats: DashboardClassStat[];
   sessions: StudentSessionRecord[];
   rosterTotals: { total5A: number; total5B: number };
   loadError: string | null;
+  initialPacks?: ArcadeGamePack[];
+  initialSubmissionCounts?: Record<string, number>;
 }) {
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const popoverWrapRef = useRef<HTMLDivElement | null>(null);
-  const submitLockRef = useRef(false);
-
-  // Composer state
-  const [prompt, setPrompt] = useState("");
-  const [selectedClassId, setSelectedClassId] = useState<string>("all");
-  const [selectedTemplateSlug, setSelectedTemplateSlug] =
-    useState<TeacherTemplateSlug | null>(null);
-  const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
-  const [pastedText, setPastedText] = useState("");
-  const [pasteDraft, setPasteDraft] = useState("");
-  const [showPasteBox, setShowPasteBox] = useState(false);
-  const [addMenuOpen, setAddMenuOpen] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
-
-  // Generation & modal state
-  const [generating, setGenerating] = useState(false);
-  const [composerError, setComposerError] = useState<string | null>(null);
-  const [previewTemplate, setPreviewTemplate] =
-    useState<TeacherStudioTemplate | null>(null);
-  const [generatedPayload, setGeneratedPayload] =
-    useState<GeneratedStudioPayload | null>(null);
-
-  // Secondary tabs
+  const [primaryView, setPrimaryView] = useState<PrimaryView>("create");
   const [secondaryView, setSecondaryView] = useState<SecondaryView>("classes");
+
+  const [packs, setPacks] = useState<ArcadeGamePack[]>(initialPacks);
+  const [submissionCounts] = useState<Record<string, number>>(
+    initialSubmissionCounts
+  );
+
+  const [workspacePack, setWorkspacePack] = useState<ArcadeGamePack | null>(null);
+  const [workspaceTab, setWorkspaceTab] = useState<"preview" | "edit" | "ai">(
+    "preview"
+  );
+  const [creationMeta, setCreationMeta] = useState<CreationMeta | null>(null);
 
   const firstName = useMemo(
     () => teacherName.trim() || "Öğretmenim",
     [teacherName]
   );
 
-  const totalStudents = useMemo(
-    () => classStats.reduce((sum, cls) => sum + cls.studentCount, 0),
-    [classStats]
-  );
-
-  const selectedClass = useMemo(
-    () => classStats.find((cls) => cls.id === selectedClassId) ?? null,
-    [classStats, selectedClassId]
-  );
-
-  const selectedClassCode: "all" | "5A" | "5B" =
-    selectedClass?.classCode === "5A" || selectedClass?.classCode === "5B"
-      ? selectedClass.classCode
-      : "all";
-
-  const selectedTemplate = useMemo(
-    () => getTeacherTemplateBySlug(selectedTemplateSlug),
-    [selectedTemplateSlug]
-  );
-
-  // Close "+ Ekle" popover on outside click or Escape
-  useEffect(() => {
-    if (!addMenuOpen) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (
-        popoverWrapRef.current &&
-        !popoverWrapRef.current.contains(e.target as Node)
-      ) {
-        setAddMenuOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setAddMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onDocClick);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDocClick);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [addMenuOpen]);
-
-  // Auto-grow textarea cleanly
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(Math.max(el.scrollHeight, 84), 220)}px`;
-  }, [prompt]);
-
-  const appendFiles = (incoming: FileList | File[]) => {
-    const rawList = Array.from(incoming);
-    if (rawList.length === 0) return;
-
-    const validFiles: File[] = [];
-    const errors: string[] = [];
-
-    for (const file of rawList) {
-      if (file.size === 0) {
-        errors.push(`"${file.name}" boş bir dosya olduğu için eklenmedi.`);
-        continue;
-      }
-      if (file.size > MAX_FILE_BYTES) {
-        errors.push(`"${file.name}" 10 MB dosya boyutu sınırını aşıyor.`);
-        continue;
-      }
-      if (!isSupportedComposerFile(file)) {
-        errors.push(
-          `"${file.name}" desteklenmiyor. Word (.docx, .doc), PDF, TXT/CSV veya JPG/PNG/WEBP yükleyin.`
-        );
-        continue;
-      }
-      validFiles.push(file);
-    }
-
-    let overflowCount = 0;
-    if (validFiles.length > 0) {
-      setAttachedFiles((prev) => {
-        const merged = [...prev];
-        for (const file of validFiles) {
-          if (merged.length >= MAX_FILES) {
-            overflowCount += 1;
-            continue;
-          }
-          const exists = merged.some(
-            (f) => f.name === file.name && f.size === file.size
-          );
-          if (!exists) merged.push(file);
-        }
-        return merged;
-      });
-    }
-
-    if (overflowCount > 0) {
-      errors.push(`En fazla ${MAX_FILES} dosya eklenebilir.`);
-    }
-
-    setComposerError(errors.length > 0 ? errors.join(" ") : null);
+  const handleCreated = (pack: ArcadeGamePack, meta: CreationMeta) => {
+    setPacks((prev) => [pack, ...prev]);
+    setCreationMeta(meta);
+    setWorkspaceTab("preview");
+    setWorkspacePack(pack);
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) appendFiles(e.target.files);
-    e.target.value = "";
-    setAddMenuOpen(false);
-  };
-
-  const handleRemoveFile = (index: number) => {
-    setAttachedFiles((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const handleSavePaste = () => {
-    const trimmed = pasteDraft.trim();
-    if (!trimmed) {
-      setShowPasteBox(false);
-      return;
-    }
-    setPastedText(trimmed);
-    setShowPasteBox(false);
-    setComposerError(null);
-  };
-
-  const hasInputContent =
-    prompt.trim().length > 0 ||
-    attachedFiles.length > 0 ||
-    pastedText.trim().length > 0;
-
-  const runGenerate = async (overrideTemplateSlug?: TeacherTemplateSlug | null) => {
-    if (submitLockRef.current) return;
-
-    const tplSlug =
-      overrideTemplateSlug !== undefined
-        ? overrideTemplateSlug
-        : selectedTemplateSlug;
-
-    if (!hasInputContent) {
-      setComposerError(
-        "Başlamak için bir konu yazın, dosya yükleyin veya metin yapıştırın."
-      );
-      textareaRef.current?.focus();
-      return;
-    }
-
-    submitLockRef.current = true;
-    setGenerating(true);
-    setComposerError(null);
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 55_000);
-
-    try {
-      const fd = new FormData();
-      fd.append("prompt", prompt.trim());
-      if (pastedText.trim()) fd.append("pastedText", pastedText.trim());
-      if (tplSlug) fd.append("selectedTemplate", tplSlug);
-      fd.append("classCode", selectedClassCode);
-      for (const file of attachedFiles) {
-        fd.append("files", file);
-      }
-
-      // FormData: tarayıcı multipart boundary başlığını otomatik ekler (Content-Type elle verilmez).
-      const res = await fetch("/api/teacher/studio/generate", {
-        method: "POST",
-        body: fd,
-        signal: controller.signal,
-      });
-
-      const rawText = await res.text();
-      let data: Partial<GeneratedStudioPayload> & { error?: string } = {};
-      let parsedOk = false;
-      if (rawText) {
-        try {
-          data = JSON.parse(rawText) as Partial<GeneratedStudioPayload> & {
-            error?: string;
-          };
-          parsedOk = true;
-        } catch {
-          parsedOk = false;
-        }
-      }
-
-      if (!res.ok) {
-        const plainBody = rawText
-          .replace(/<[^>]+>/g, " ")
-          .replace(/\s+/g, " ")
-          .trim()
-          .slice(0, 180);
-        const serverMessage =
-          typeof data.error === "string" && data.error.trim()
-            ? data.error.trim()
-            : plainBody;
-
-        if (res.status === 413) {
-          setComposerError(
-            "API Hatası (413): Dosya boyutu sunucu sınırını aşıyor. Daha küçük bir dosya veya sıkıştırılmış fotoğraf yükleyin."
-          );
-        } else if (res.status === 404) {
-          setComposerError(
-            serverMessage
-              ? `API Hatası (404): ${serverMessage}`
-              : "API Hatası (404): İlgili endpoint bulunamadı (/api/teacher/studio/generate)."
-          );
-        } else if (res.status === 401) {
-          setComposerError(
-            serverMessage
-              ? `API Hatası (401): ${serverMessage}`
-              : "API Hatası (401): Oturumunuz geçersiz veya süresi dolmuş. Lütfen tekrar giriş yapın."
-          );
-        } else if (serverMessage) {
-          setComposerError(
-            serverMessage.includes(`(${res.status})`) ||
-              serverMessage.includes(`HTTP ${res.status}`)
-              ? serverMessage
-              : `API Hatası (${res.status}): ${serverMessage}`
-          );
-        } else {
-          setComposerError(
-            `API Hatası (${res.status}): İçerik hazırlanamadı. Lütfen tekrar deneyin.`
-          );
-        }
-        return;
-      }
-
-      if (!parsedOk) {
-        setComposerError(
-          `Sunucudan beklenmeyen yanıt alındı (JSON değil, HTTP ${res.status}). Lütfen tekrar deneyin.`
-        );
-        return;
-      }
-
-      setGeneratedPayload({
-        title: data.title ?? "Yeni Etkinlik",
-        templateSlug: data.templateSlug ?? tplSlug ?? "matching",
-        mode: data.mode === "grammar_fill" ? "grammar_fill" : "vocab",
-        difficulty:
-          data.difficulty === "medium" || data.difficulty === "hard"
-            ? data.difficulty
-            : "easy",
-        targetClass:
-          data.targetClass === "5A" || data.targetClass === "5B"
-            ? data.targetClass
-            : selectedClassCode,
-        reason: data.reason ?? "",
-        words: Array.isArray(data.words) ? data.words : [],
-        grammarQuestions: Array.isArray(data.grammarQuestions)
-          ? data.grammarQuestions
-          : [],
-        fileCount: data.fileCount ?? attachedFiles.length,
-      });
-    } catch (err) {
-      console.error("[TeacherStudio] /api/teacher/studio/generate hatası:", err);
-      if (err instanceof DOMException && err.name === "AbortError") {
-        setComposerError(
-          "İstek zaman aşımına uğradı (55 sn). Daha küçük bir dosya veya daha kısa metinle tekrar deneyin."
-        );
-      } else {
-        const detail =
-          err instanceof Error && err.message ? err.message : "Bilinmeyen ağ hatası";
-        setComposerError(
-          `Sunucuya ulaşılamadı (${detail}). Sayfayı yenileyip tekrar deneyin.`
-        );
-      }
-    } finally {
-      clearTimeout(timeoutId);
-      submitLockRef.current = false;
-      setGenerating(false);
-    }
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!generating) void runGenerate();
-  };
-
-  const handleTextareaKeyDown = (
-    e: React.KeyboardEvent<HTMLTextAreaElement>
+  const handleOpenWorkspace = (
+    pack: ArcadeGamePack,
+    tab: "preview" | "edit" | "ai"
   ) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      if (!generating) void runGenerate();
-    }
+    setCreationMeta(null);
+    setWorkspaceTab(tab);
+    setWorkspacePack(pack);
   };
 
-  const handleCardClick = (tpl: TeacherStudioTemplate) => {
-    setSelectedTemplateSlug(tpl.slug);
-    setComposerError(null);
-    if (hasInputContent && !generating) {
-      void runGenerate(tpl.slug);
-      return;
-    }
-    textareaRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "center",
-    });
-    setTimeout(() => textareaRef.current?.focus(), 200);
-  };
-
-  const handleSelectFromPreview = (tpl: TeacherStudioTemplate) => {
-    setPreviewTemplate(null);
-    setSelectedTemplateSlug(tpl.slug);
-    setComposerError(null);
-    if (hasInputContent && !generating) {
-      void runGenerate(tpl.slug);
-      return;
-    }
-    textareaRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "center",
-    });
-    setTimeout(() => textareaRef.current?.focus(), 200);
+  const handlePackUpdated = (updated: ArcadeGamePack) => {
+    setPacks((prev) =>
+      prev.map((item) => (item.id === updated.id ? updated : item))
+    );
+    setWorkspacePack(updated);
   };
 
   return (
     <main className="yts-page">
-      {/* A. Calm Welcome Header */}
+      {/* A. Welcome Header */}
       <header className="yts-header">
         <div className="yts-welcome-block">
           <h1 className="yts-title">Hoş geldiniz, {firstName}</h1>
           <p className="yts-subtitle">
-            Konunuzu yazın veya Word, PDF ya da fotoğraf ekleyin; oyun veya
-            ödeviniz anında hazırlansın.
+            İçeriği verin, sınıfı ve oyunu seçin; oluşturup önizleyin ve hazır
+            olduğunda öğrencilerinize yayınlayın.
           </p>
         </div>
 
@@ -493,338 +121,68 @@ export default function TeacherDashboardTabs({
         </div>
       </header>
 
-      {/* B. Single-Box Prompt + File Composer (Padlet Arcade / Chat style) */}
-      <section className="yts-hero" aria-label="Tek kutudan etkinlik oluşturma">
-        <form
-          onSubmit={handleSubmit}
-          className={`yts-prompt-box ${isDragging ? "is-dragging" : ""}`}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragging(true);
-          }}
-          onDragLeave={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-              setIsDragging(false);
-            }
-          }}
-          onDrop={(e) => {
-            e.preventDefault();
-            setIsDragging(false);
-            if (e.dataTransfer.files?.length) {
-              appendFiles(e.dataTransfer.files);
-            }
-          }}
-        >
-          {/* Active template & attachment chips */}
-          {(selectedTemplate || attachedFiles.length > 0 || pastedText) && (
-            <div className="yts-attachment-strip">
-              {selectedTemplate && (
-                <span className="yts-attach-chip is-template">
-                  <Check size={13} strokeWidth={2.6} />
-                  <span>Şablon: {selectedTemplate.shortName}</span>
-                  <button
-                    type="button"
-                    aria-label="Şablon seçimini kaldır"
-                    onClick={() => setSelectedTemplateSlug(null)}
-                  >
-                    <X size={13} />
-                  </button>
-                </span>
-              )}
-
-              {attachedFiles.map((file, idx) => (
-                <span
-                  key={`${file.name}-${file.size}-${idx}`}
-                  className="yts-attach-chip"
-                >
-                  <FileText size={13} />
-                  <span className="yts-chip-text">{file.name}</span>
-                  <button
-                    type="button"
-                    aria-label={`${file.name} dosyasını kaldır`}
-                    onClick={() => handleRemoveFile(idx)}
-                  >
-                    <X size={13} />
-                  </button>
-                </span>
-              ))}
-
-              {pastedText && (
-                <span className="yts-attach-chip">
-                  <Link2 size={13} />
-                  <span className="yts-chip-text">
-                    Eklenen metin ({pastedText.length} karakter)
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Eklenen metni kaldır"
-                    onClick={() => {
-                      setPastedText("");
-                      setPasteDraft("");
-                    }}
-                  >
-                    <X size={13} />
-                  </button>
-                </span>
-              )}
-            </div>
-          )}
-
-          {/* Main Prompt Textarea */}
-          <label htmlFor="yts-main-prompt" className="yts-sr-only">
-            Oluşturmak istediğiniz oyunu veya ödevi yazın
-          </label>
-          <textarea
-            id="yts-main-prompt"
-            ref={textareaRef}
-            className="yts-prompt-textarea"
-            rows={2}
-            value={prompt}
-            onChange={(e) => {
-              setPrompt(e.target.value);
-              if (composerError) setComposerError(null);
-            }}
-            onKeyDown={handleTextareaKeyDown}
-            placeholder="Örn. Unit 5 Health kelimelerinden 5A için kolay bir oyun hazırla..."
-            disabled={generating}
-          />
-
-          {/* Inline Paste Link / Text Drawer */}
-          {showPasteBox && (
-            <div className="yts-paste-drawer">
-              <label htmlFor="yts-paste-input" className="yts-paste-label">
-                Bağlantı veya metin yapıştırın
-              </label>
-              <textarea
-                id="yts-paste-input"
-                rows={3}
-                value={pasteDraft}
-                onChange={(e) => setPasteDraft(e.target.value)}
-                placeholder="Kelime listesi, ders metni, paragraf veya kaynak notunu buraya yapıştırın..."
-                className="yts-paste-textarea"
-              />
-              <div className="yts-paste-actions">
-                <button
-                  type="button"
-                  className="yts-btn-ghost"
-                  onClick={() => setShowPasteBox(false)}
-                >
-                  İptal
-                </button>
-                <button
-                  type="button"
-                  className="yts-btn-dark-sm"
-                  onClick={handleSavePaste}
-                >
-                  Metni Ekle
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Hidden File Input */}
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            accept={ACCEPTED_FILES}
-            onChange={handleFileChange}
-            className="yts-sr-only"
-          />
-
-          {/* Bottom Controls Row: + Ekle Popover & Round Send Arrow */}
-          <div className="yts-prompt-bar">
-            <div className="yts-prompt-left" ref={popoverWrapRef}>
-              <button
-                type="button"
-                className={`yts-add-btn ${addMenuOpen ? "is-open" : ""}`}
-                aria-expanded={addMenuOpen}
-                aria-haspopup="menu"
-                disabled={generating}
-                onClick={() => setAddMenuOpen((v) => !v)}
-              >
-                <Plus size={18} strokeWidth={2.4} />
-                <span>Ekle</span>
-              </button>
-
-              {addMenuOpen && (
-                <div className="yts-add-popover" role="menu">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="yts-popover-item"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <span className="yts-popover-icon">
-                      <Upload size={17} />
-                    </span>
-                    <span className="yts-popover-copy">
-                      <strong>Bilgisayardan yükle</strong>
-                      <small>Word .docx, PDF, JPG/PNG fotoğraf</small>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="yts-popover-item"
-                    onClick={() => {
-                      setAddMenuOpen(false);
-                      setPasteDraft(pastedText);
-                      setShowPasteBox(true);
-                    }}
-                  >
-                    <span className="yts-popover-icon">
-                      <Link2 size={17} />
-                    </span>
-                    <span className="yts-popover-copy">
-                      <strong>Bağlantı / metin yapıştır</strong>
-                      <small>Kelime listesi, paragraf veya not ekle</small>
-                    </span>
-                  </button>
-                </div>
-              )}
-
-              <span className="yts-prompt-hint">
-                {generating
-                  ? "İçerik analiz ediliyor ve hazırlanıyor..."
-                  : attachedFiles.length > 0
-                    ? `${attachedFiles.length} dosya hazır · Enter ile gönderin`
-                    : "Word, PDF veya fotoğraf sürükleyip bırakabilirsiniz"}
-              </span>
-            </div>
-
+      {/* B. Primary Padlet Arcade Switch: Yeni Etkinlik Oluştur | Etkinliklerim */}
+      <section aria-label="Etkinlik oluşturma ve yönetim">
+        <div className="yts-workspace-head" style={{ marginBottom: 16 }}>
+          <nav
+            className="yts-secondary-tabs"
+            aria-label="Ana görünüm"
+            role="tablist"
+          >
             <button
-              type="submit"
-              className="yts-send-btn"
-              aria-label="Oluştur ve önizle"
-              disabled={generating || !hasInputContent}
+              type="button"
+              role="tab"
+              aria-selected={primaryView === "create"}
+              className={`yts-tab-btn ${
+                primaryView === "create" ? "is-active" : ""
+              }`}
+              onClick={() => setPrimaryView("create")}
             >
-              {generating ? (
-                <Loader2 size={20} className="yts-spin" />
-              ) : (
-                <ArrowRight size={20} strokeWidth={2.5} />
-              )}
+              <PlusCircle size={15} />
+              <span>Yeni Etkinlik Oluştur</span>
             </button>
-          </div>
-        </form>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={primaryView === "activities"}
+              className={`yts-tab-btn ${
+                primaryView === "activities" ? "is-active" : ""
+              }`}
+              onClick={() => setPrimaryView("activities")}
+            >
+              <FolderKanban size={15} />
+              <span>Etkinliklerim ({packs.length})</span>
+            </button>
+          </nav>
 
-        {composerError && (
-          <div className="yts-error-banner" role="alert">
-            {composerError}
-          </div>
+          <Link href="/ogretmen/raporlar" className="yts-reports-link">
+            <BarChart3 size={15} />
+            <span>Sınıf Raporları</span>
+          </Link>
+        </div>
+
+        {primaryView === "create" ? (
+          <TeacherArcadeCreator
+            classStats={classStats}
+            onCreated={handleCreated}
+          />
+        ) : (
+          <TeacherMyActivities
+            packs={packs}
+            submissionCounts={submissionCounts}
+            classStats={classStats}
+            onOpenWorkspace={handleOpenWorkspace}
+            onGoCreate={() => setPrimaryView("create")}
+            onPacksChange={setPacks}
+          />
         )}
-
-        {/* Quiet Class Selector & Quick Prompt Links */}
-        <div className="yts-subbar">
-          <div className="yts-class-picker" role="group" aria-label="Hedef sınıf">
-            <span className="yts-picker-label">Sınıf</span>
-            <div className="yts-segment">
-              <button
-                type="button"
-                className={`yts-seg-btn ${selectedClassId === "all" ? "is-active" : ""}`}
-                onClick={() => setSelectedClassId("all")}
-              >
-                Tüm Sınıflar
-                <span className="yts-seg-count">{totalStudents}</span>
-              </button>
-              {classStats.map((cls) => (
-                <button
-                  key={cls.id}
-                  type="button"
-                  className={`yts-seg-btn ${selectedClassId === cls.id ? "is-active" : ""}`}
-                  onClick={() => setSelectedClassId(cls.id)}
-                >
-                  {cls.classCode} · {cls.gender}
-                  <span className="yts-seg-count">{cls.studentCount}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="yts-quick-prompts" aria-label="Örnek komutlar">
-            {SAMPLE_PROMPTS.slice(0, 3).map((sample) => (
-              <button
-                key={sample}
-                type="button"
-                className="yts-sample-btn"
-                onClick={() => {
-                  setPrompt(sample);
-                  setComposerError(null);
-                  textareaRef.current?.focus();
-                }}
-              >
-                {sample}
-              </button>
-            ))}
-          </div>
-        </div>
       </section>
 
-      {/* C. 14 Visual Template Cards Grid */}
-      <section className="yts-templates" aria-label="Şablonlar">
-        <div className="yts-section-head">
-          <div>
-            <h2 className="yts-section-title">Şablonlar</h2>
-            <p className="yts-section-desc">
-              {selectedTemplate
-                ? `${selectedTemplate.label} seçili. Komutunuzu veya dosyanızı göndererek önizlemeye geçin.`
-                : "Bir şablon seçin ya da büyütece basıp oyunun nasıl göründüğünü inceleyin."}
-            </p>
-          </div>
-          <span className="yts-tpl-total">
-            {TEACHER_STUDIO_TEMPLATES.length} şablon
-          </span>
-        </div>
-
-        <div className="yts-arcade-grid">
-          {TEACHER_STUDIO_TEMPLATES.map((tpl) => {
-            const isSelected = selectedTemplateSlug === tpl.slug;
-            return (
-              <article
-                key={tpl.slug}
-                className={`yts-arcade-card ${isSelected ? "is-selected" : ""}`}
-              >
-                <button
-                  type="button"
-                  className="yts-arcade-card-hit"
-                  onClick={() => handleCardClick(tpl)}
-                  aria-pressed={isSelected}
-                >
-                  <div className="yts-arcade-cover">
-                    <TemplateCoverImage template={tpl} />
-                    {isSelected && (
-                      <span className="yts-selected-mark" aria-hidden="true">
-                        <Check size={14} strokeWidth={3} />
-                      </span>
-                    )}
-                  </div>
-                  <div className="yts-arcade-meta">
-                    <h3 className="yts-arcade-title">{tpl.shortName}</h3>
-                    <span className="yts-arcade-cat">{tpl.categoryLabel}</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="yts-arcade-preview-btn"
-                  aria-label={`${tpl.label} önizle`}
-                  title="Önizle"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPreviewTemplate(tpl);
-                  }}
-                >
-                  <Search size={15} strokeWidth={2.3} />
-                </button>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* D. Preserved Secondary Management Area */}
-      <section className="yts-workspace" aria-label="Sınıf özeti ve yönetim araçları">
+      {/* C. Preserved Secondary Management Area */}
+      <section
+        className="yts-workspace"
+        aria-label="Sınıf özeti ve yönetim araçları"
+      >
         <div className="yts-workspace-head">
           <nav
             className="yts-secondary-tabs"
@@ -868,11 +226,6 @@ export default function TeacherDashboardTabs({
               <span>Tüm Modüller</span>
             </button>
           </nav>
-
-          <Link href="/ogretmen/raporlar" className="yts-reports-link">
-            <BarChart3 size={15} />
-            <span>Sınıf Raporları</span>
-          </Link>
         </div>
 
         {secondaryView === "classes" && (
@@ -994,21 +347,20 @@ export default function TeacherDashboardTabs({
         )}
       </section>
 
-      {/* Modals */}
-      <TemplatePreviewModal
-        template={previewTemplate}
-        topic={prompt}
-        selectedClassCode={selectedClassCode}
-        selectedClassId={selectedClass?.id}
-        onClose={() => setPreviewTemplate(null)}
-        onSelectForComposer={handleSelectFromPreview}
-      />
-
-      <GeneratedActivityModal
-        payload={generatedPayload}
-        classes={classStats}
-        onClose={() => setGeneratedPayload(null)}
-      />
+      {/* D. Preview, Inline Edit & AI Chat Workspace */}
+      {workspacePack && (
+        <TeacherGameWorkspace
+          pack={workspacePack}
+          classStats={classStats}
+          creationMeta={creationMeta}
+          initialTab={workspaceTab}
+          onClose={() => {
+            setWorkspacePack(null);
+            setCreationMeta(null);
+          }}
+          onPackUpdated={handlePackUpdated}
+        />
+      )}
     </main>
   );
 }

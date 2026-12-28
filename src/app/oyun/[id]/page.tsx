@@ -4,7 +4,11 @@ import Link from "next/link";
 import {
   getCrossUnitDistractorsForPack,
   getPublishedArcadePackById,
+  parseArcadePackRow,
 } from "@/lib/games/arcade-packs";
+import { getStudentSession } from "@/lib/auth/student-session";
+import { getTeacherSession } from "@/lib/auth/teacher-session";
+import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
   getArcadeGameShareMeta,
   resolvePublicOriginFromHeaders,
@@ -116,12 +120,37 @@ export default async function SharedPublicGamePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const pack = await getPublishedArcadePackById(id);
+  const [publishedPack, teacher, student] = await Promise.all([
+    getPublishedArcadePackById(id),
+    getTeacherSession(),
+    getStudentSession(),
+  ]);
+
+  let pack = publishedPack;
+  if (!pack && teacher) {
+    try {
+      const admin = createSupabaseAdminClient();
+      const { data: draftRow } = await admin
+        .from("activities")
+        .select(
+          "id, title, description, type, target_class_ids, question_count, is_published, created_at, due_date, time_limit_sec"
+        )
+        .eq("id", id)
+        .eq("school_id", teacher.school_id)
+        .eq("type", "game")
+        .maybeSingle();
+      if (draftRow) {
+        pack = parseArcadePackRow(draftRow);
+      }
+    } catch {
+      pack = null;
+    }
+  }
 
   if (!pack) {
     return (
-      <main className="min-h-screen bg-gradient-to-b from-[#FFF7E8] to-[#EFF6E8] flex items-center justify-center p-6">
-        <div className="max-w-md w-full yg-scene-quiz p-8 text-center space-y-4">
+      <main className="min-h-screen bg-[#FAF5EE] flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-3xl bg-white border-2 border-[#E2DAC9] p-8 text-center space-y-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/images/school/logo.png"
@@ -129,15 +158,46 @@ export default async function SharedPublicGamePage({
             referrerPolicy="no-referrer"
             className="w-16 h-16 mx-auto object-contain"
           />
-          <h1 className="text-xl font-black text-[#2B2118]">
+          <h1 className="text-xl font-black text-[#232120]">
             Oyun Bulunamadı veya Gizlenmiş
           </h1>
           <p className="text-sm font-semibold text-[#6E5A46]">
-            Öğretmeniniz bu oyunu yayından kaldırmış veya bağlantı hatalı
+            Öğretmeniniz bu oyunu yayından kaldırmış veya henüz yayınlamamış
             olabilir.
           </p>
           <Link href="/" className="yg-toy-btn yg-toy-btn--orange text-sm">
             Ana Sayfaya Dön
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  // Soft class authorization check for logged-in students (never blocks teachers)
+  if (
+    !teacher &&
+    student &&
+    pack.targetClassIds.length > 0 &&
+    !pack.targetClassIds.includes(student.classId)
+  ) {
+    return (
+      <main className="min-h-screen bg-[#FAF5EE] flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-3xl bg-white border-2 border-[#E2DAC9] p-8 text-center space-y-4">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/school/logo.png"
+            alt="Yaman Dede İmam Hatip Ortaokulu"
+            referrerPolicy="no-referrer"
+            className="w-16 h-16 mx-auto object-contain"
+          />
+          <h1 className="text-xl font-black text-[#232120]">
+            Bu Etkinlik Sınıfınıza Atanmamış
+          </h1>
+          <p className="text-sm font-semibold text-[#6E5A46]">
+            Bu etkinlik yalnızca öğretmeninizin seçtiği sınıf için yayınlandı.
+          </p>
+          <Link href="/oyunlar" className="yg-toy-btn yg-toy-btn--orange text-sm">
+            Oyunlarıma Dön
           </Link>
         </div>
       </main>

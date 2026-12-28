@@ -18,8 +18,16 @@ import {
   isWordFile,
 } from "@/lib/files/word-document";
 import {
+  type ArcadeGameTargetSlug,
+  type ArcadePackMode,
+  type CrosswordItem,
+  type GroupingItem,
+  type OrderingItem,
+  type TrueFalseItem,
+} from "@/lib/games/arcade-pack-shared";
+import {
   ALL_TEMPLATE_SLUGS,
-  TEACHER_STUDIO_TEMPLATES,
+  PADLET_ARCADE_GAME_TYPES,
   getTeacherTemplateBySlug,
   type TeacherTemplateSlug,
 } from "@/lib/games/teacher-studio-templates";
@@ -29,7 +37,20 @@ export const maxDuration = 60;
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_FILES = 5;
-const GEMINI_TIMEOUT_MS = 48_000;
+const GEMINI_TIMEOUT_MS = 50_000;
+
+const AUTO_ALLOWED_SLUGS = new Set<ArcadeGameTargetSlug>([
+  "quiz_marathon",
+  "matching",
+  "word_search",
+  "hafiza-kartlari",
+  "bilgi-kartlari",
+  "bosluk-doldurma",
+  "true_false",
+  "ordering",
+  "grouping",
+  "crossword",
+]);
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -47,11 +68,16 @@ const STUDIO_GENERATE_SCHEMA = {
   type: "object",
   properties: {
     title: { type: "string" },
+    topic: { type: "string" },
     suggestedTemplate: { type: "string" },
-    mode: { type: "string", enum: ["vocab", "grammar_fill"] },
+    mode: {
+      type: "string",
+      enum: ["vocab", "grammar_fill", "true_false", "ordering", "grouping", "crossword"],
+    },
     difficulty: { type: "string", enum: ["easy", "medium", "hard"] },
     targetClass: { type: "string", enum: ["all", "5A", "5B"] },
     reason: { type: "string" },
+    extractedSummary: { type: "string" },
     words: {
       type: "array",
       items: {
@@ -80,26 +106,73 @@ const STUDIO_GENERATE_SCHEMA = {
         required: ["sentence", "answer", "options"],
       },
     },
+    trueFalseItems: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          statement: { type: "string" },
+          isTrue: { type: "boolean" },
+          explanation: { type: "string" },
+        },
+        required: ["statement", "isTrue"],
+      },
+    },
+    orderingItems: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          prompt: { type: "string" },
+          items: { type: "array", items: { type: "string" } },
+          hint: { type: "string" },
+        },
+        required: ["prompt", "items"],
+      },
+    },
+    groupingItems: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          words: { type: "array", items: { type: "string" } },
+        },
+        required: ["name", "words"],
+      },
+    },
+    crosswordItems: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          answer: { type: "string" },
+          clue: { type: "string" },
+        },
+        required: ["answer", "clue"],
+      },
+    },
   },
-  required: [
-    "title",
-    "suggestedTemplate",
-    "mode",
-    "difficulty",
-    "targetClass",
-    "reason",
-    "words",
-    "grammarQuestions",
-  ],
+  required: ["title", "suggestedTemplate", "mode", "difficulty", "reason"],
 } as const;
+
+interface SelectedWordInput {
+  en: string;
+  tr: string;
+  category?: string;
+  exampleSentence?: string;
+  imageUrl?: string;
+}
 
 interface RawStudioOutput {
   title?: string;
+  topic?: string;
   suggestedTemplate?: string;
   mode?: string;
   difficulty?: string;
   targetClass?: string;
   reason?: string;
+  extractedSummary?: string;
   words?: Array<{
     en?: string;
     tr?: string;
@@ -113,6 +186,24 @@ interface RawStudioOutput {
     options?: string[];
     explanation?: string;
     grammarTopic?: string;
+  }>;
+  trueFalseItems?: Array<{
+    statement?: string;
+    isTrue?: boolean;
+    explanation?: string;
+  }>;
+  orderingItems?: Array<{
+    prompt?: string;
+    items?: string[];
+    hint?: string;
+  }>;
+  groupingItems?: Array<{
+    name?: string;
+    words?: string[];
+  }>;
+  crosswordItems?: Array<{
+    answer?: string;
+    clue?: string;
   }>;
 }
 
@@ -160,10 +251,20 @@ function getAllowedMime(
   return null;
 }
 
+function resolveModeForSlug(slug: string): ArcadePackMode {
+  if (slug === "bosluk-doldurma") return "grammar_fill";
+  if (slug === "true_false") return "true_false";
+  if (slug === "ordering") return "ordering";
+  if (slug === "grouping") return "grouping";
+  if (slug === "crossword") return "crossword";
+  return "vocab";
+}
+
 function inferClassFromPrompt(
   prompt: string,
   explicit: string
 ): "all" | "5A" | "5B" {
+  // Explicit non-default choice from teacher UI always wins
   if (explicit === "5A" || explicit === "5B") return explicit;
   const upper = prompt.toUpperCase();
   const has5A = /\b5\s*[-/]?\s*A\b/.test(upper);
@@ -189,6 +290,37 @@ function inferDifficultyFromPrompt(
   return null;
 }
 
+function parseSelectedWords(raw: string): SelectedWordInput[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    const out: SelectedWordInput[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== "object") continue;
+      const obj = item as Partial<SelectedWordInput>;
+      const en = String(obj.en ?? "").trim();
+      const tr = String(obj.tr ?? "").trim();
+      if (!en || !tr) continue;
+      const key = en.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({
+        en,
+        tr,
+        category: typeof obj.category === "string" ? obj.category.trim() : undefined,
+        exampleSentence:
+          typeof obj.exampleSentence === "string" ? obj.exampleSentence.trim() : undefined,
+        imageUrl: typeof obj.imageUrl === "string" ? obj.imageUrl.trim() : undefined,
+      });
+    }
+    return out.slice(0, 30);
+  } catch {
+    return [];
+  }
+}
+
 export async function POST(request: NextRequest) {
   const teacher = await getTeacherSession();
   if (!teacher) {
@@ -199,7 +331,8 @@ export async function POST(request: NextRequest) {
     console.error("[studio/generate] GEMINI_API_KEY tanımlı değil.");
     return NextResponse.json(
       {
-        error: "GEMINI_API_KEY tanımlı değil. Lütfen sunucu ortam değişkenlerini kontrol edin.",
+        error:
+          "Yapay zekâ servisi şu anda yapılandırılmamış. Lütfen yöneticinizle iletişime geçin.",
       },
       { status: 500 }
     );
@@ -209,20 +342,41 @@ export async function POST(request: NextRequest) {
   try {
     formData = await request.formData();
   } catch (err) {
-    console.error("[studio/generate] formData parse error:", sanitizeGeminiErrorMessage(err));
+    console.error(
+      "[studio/generate] formData parse error:",
+      sanitizeGeminiErrorMessage(err)
+    );
     return NextResponse.json(
       { error: "Gönderilen veriler okunamadı." },
       { status: 400 }
     );
   }
 
-  const prompt = String(formData.get("prompt") ?? "").trim().slice(0, 1200);
+  const topic = String(formData.get("topic") ?? "").trim().slice(0, 200);
+  const prompt = String(formData.get("prompt") ?? "").trim().slice(0, 1500);
   const pastedText = String(formData.get("pastedText") ?? "")
     .trim()
     .slice(0, 16000);
   const selectedTemplateRaw = String(formData.get("selectedTemplate") ?? "")
     .trim();
   const explicitClassRaw = String(formData.get("classCode") ?? "").trim();
+  const explicitDifficultyRaw = String(formData.get("difficulty") ?? "").trim();
+  const questionCountRaw = Number(formData.get("questionCount") ?? "10");
+  const questionCount = Number.isFinite(questionCountRaw)
+    ? Math.max(2, Math.min(20, Math.round(questionCountRaw)))
+    : 10;
+  const timeLimitRaw = String(formData.get("timeLimitSec") ?? "").trim();
+  const timeLimitSec =
+    timeLimitRaw === "" || timeLimitRaw === "null" || timeLimitRaw === "0"
+      ? null
+      : Number.isFinite(Number(timeLimitRaw)) && Number(timeLimitRaw) > 0
+        ? Math.min(600, Math.round(Number(timeLimitRaw)))
+        : null;
+  const useImagesRaw = String(formData.get("useImages") ?? "true").trim();
+  const useImages = useImagesRaw !== "false";
+  const selectedWords = parseSelectedWords(
+    String(formData.get("selectedWords") ?? "")
+  );
 
   const collectedFiles: File[] = [];
   const seenFileKeys = new Set<string>();
@@ -237,11 +391,17 @@ export async function POST(request: NextRequest) {
   pushFile(formData.get("file"));
   const files = collectedFiles.slice(0, MAX_FILES);
 
-  if (!prompt && !pastedText && files.length === 0) {
+  if (
+    !topic &&
+    !prompt &&
+    !pastedText &&
+    files.length === 0 &&
+    selectedWords.length === 0
+  ) {
     return NextResponse.json(
       {
         error:
-          "Lütfen bir konu/komut yazın, dosya yükleyin veya metin yapıştırın.",
+          "Lütfen bir konu başlığı, açıklama, dosya, metin veya kelime seçimi ekleyin.",
       },
       { status: 400 }
     );
@@ -264,10 +424,40 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const selectedTemplate = getTeacherTemplateBySlug(selectedTemplateRaw);
-  const templateListSummary = TEACHER_STUDIO_TEMPLATES.map(
-    (t) => `- ${t.slug}: ${t.label} (${t.categoryLabel}, mode=${t.contentMode})`
-  ).join("\n");
+  const isAuto = !selectedTemplateRaw || selectedTemplateRaw === "auto";
+  const selectedPadletType = !isAuto
+    ? PADLET_ARCADE_GAME_TYPES.find((t) => t.slug === selectedTemplateRaw) ?? null
+    : null;
+  const selectedLegacyTemplate =
+    !isAuto && !selectedPadletType
+      ? getTeacherTemplateBySlug(selectedTemplateRaw)
+      : null;
+  const forcedSlug = selectedPadletType
+    ? String(selectedPadletType.slug)
+    : selectedLegacyTemplate
+      ? selectedLegacyTemplate.slug
+      : null;
+  const forcedLabel =
+    selectedPadletType?.label ?? selectedLegacyTemplate?.label ?? null;
+  const forcedMode: ArcadePackMode | null = forcedSlug
+    ? resolveModeForSlug(forcedSlug)
+    : null;
+
+  const padletCatalogText = PADLET_ARCADE_GAME_TYPES.filter(
+    (t) => t.slug !== "auto"
+  )
+    .map(
+      (t) =>
+        `- ${t.slug}: ${t.label} (mode=${t.contentMode}) — ${t.description}`
+    )
+    .join("\n");
+
+  const requestedDifficulty: "easy" | "medium" | "hard" | null =
+    explicitDifficultyRaw === "easy" ||
+    explicitDifficultyRaw === "medium" ||
+    explicitDifficultyRaw === "hard"
+      ? explicitDifficultyRaw
+      : inferDifficultyFromPrompt(prompt);
 
   try {
     const ai = getGeminiClient();
@@ -313,33 +503,66 @@ export async function POST(request: NextRequest) {
     if (pastedText) {
       contentBlocks.push({
         type: "text",
-        text: `Öğretmenin yapıştırdığı metin / bağlantı notu:\n${pastedText}`,
+        text: `Öğretmenin eklediği / dosyadan çıkarılan metin:\n${pastedText}`,
+      });
+    }
+
+    if (selectedWords.length > 0) {
+      const listText = selectedWords
+        .map(
+          (w) =>
+            `- ${w.en} = ${w.tr}${w.category ? ` [${w.category}]` : ""}${w.exampleSentence ? ` (Örnek: ${w.exampleSentence})` : ""}`
+        )
+        .join("\n");
+      contentBlocks.push({
+        type: "text",
+        text: `Öğretmenin kelime havuzundan / kelime defterinden SEÇTİĞİ kelimeler (öncelikle bunları kullan):\n${listText}`,
       });
     }
 
     contentBlocks.push({
       type: "text",
-      text: `Öğretmenin isteği: ${prompt || "Eklenen içerikten 5. sınıf için uygun bir İngilizce etkinlik hazırla."}
+      text: `Konu başlığı: ${topic || "Belirtilmedi"}
+Öğretmenin isteği: ${prompt || "Verilen içerikten 5. sınıf İngilizce dersi için uygun ve eğlenceli bir etkinlik hazırla."}
+Hedef soru / kelime sayısı: yaklaşık ${questionCount} (en az 2, en fazla 20).
+Zorluk tercihi: ${requestedDifficulty ?? "easy (5. sınıf düzeyine uygun)"}
 ${
-  selectedTemplate
-    ? `Öğretmenin SEÇTİĞİ şablon (bunu koru): ${selectedTemplate.slug} (${selectedTemplate.label}, mode=${selectedTemplate.contentMode})`
-    : `Uygun şablonu aşağıdaki listeden seç:\n${templateListSummary}`
+  forcedSlug && forcedMode
+    ? `Öğretmenin SEÇTİĞİ oyun türü (bunu AYNEN kullan): suggestedTemplate="${forcedSlug}", mode="${forcedMode}" (${forcedLabel}).`
+    : `Öğretmen "Yapay Zekâ Seçsin" dedi. İçeriği analiz edip aşağıdaki 10 oyun türünden EN UYGUN olanını seç:\n${padletCatalogText}`
 }
 
-Görev:
-1. Eklenen dosya (Word/PDF/fotoğraf/metin) varsa içindeki İngilizce kelimeleri/soruları eksiksiz çıkar; yoksa öğretmenin konusuna uygun 5. sınıf (10-11 yaş, MEB müfredatı) düzeyinde 8-12 kaliteli kelime veya soru üret.
-2. "mode" alanı "grammar_fill" ise (ör. şablon "bosluk-doldurma" ise ya da istek grammar/boşluk doldurma sorusuysa) en az 6 adet boşluklu cümle (___ içeren) ve 3-4 şıklı soru üret ("grammarQuestions"). "words" dizisini boş bırakabilirsin.
-3. "mode" alanı "vocab" ise "words" dizisine en az 6, en fazla 15 adet İngilizce-Türkçe kelime çifti ("en", "tr", "category", kısa "example_sentence", "example_sentence_tr") ekle. "grammarQuestions" dizisini boş bırak.
-4. "title": Kısa, net Türkçe/İngilizce etkinlik başlığı (ör. "Unit 5 Health – Kolay Eşleştirme").
-5. "difficulty": "easy" | "medium" | "hard".
-6. "targetClass": "5A" | "5B" | "all".
-7. "reason": Öğretmene 1 kısa Türkçe cümleyle ne hazırlandığını ve neden bu şablonun seçildiğini açıkla.`,
+Çıktı kuralları (seçilen mode'a göre ilgili diziyi doldur):
+- mode="vocab" (quiz_marathon, matching, word_search, hafiza-kartlari, bilgi-kartlari, balon-patlat, kostebek-yakala):
+  "words" dizisine hedef sayı kadar (~${questionCount}) İngilizce-Türkçe çifti ekle ("en", "tr", "category", kısa "example_sentence", "example_sentence_tr"). word_search için kelimeler tek kelime ve mümkünse harf ağırlıklı olsun.
+- mode="grammar_fill" (bosluk-doldurma):
+  "grammarQuestions" dizisine hedef sayı kadar (~${questionCount}) boşluklu cümle ekle ("sentence" içinde tam olarak "___" olsun, "answer", 4 benzersiz "options", kısa Türkçe "explanation", "grammarTopic").
+- mode="true_false" (true_false):
+  "trueFalseItems" dizisine hedef sayı kadar (~${questionCount}) dengeli Doğru ve Yanlış İngilizce/Türkçe bilgi ifadesi ekle ("statement", "isTrue": true/false, kısa Türkçe "explanation").
+- mode="ordering" (ordering):
+  "orderingItems" dizisine en az 2, tercihen ${Math.min(Math.max(3, Math.round(questionCount / 2)), 10)} adet sıralama sorusu ekle. Her soruda "prompt" (Türkçe yönerge), "items" (DOĞRU SIRADAKİ 3-6 kelime veya olay adımı) ve kısa Türkçe "hint" olsun.
+- mode="grouping" (grouping):
+  "groupingItems" dizisine 2-4 kategori grubu ekle. Her grupta "name" (Türkçe veya İngilizce kısa başlık) ve "words" (o kategoriye ait en az 3, toplamda ~${questionCount} kelime/ifade) olsun.
+- mode="crossword" (crossword):
+  "crosswordItems" dizisine ${Math.min(Math.max(4, questionCount), 12)} adet tek kelimelik (boşluksuz, sadece İngilizce A-Z harfleri) "answer" ve net Türkçe "clue" (ipucu) ekle. Kelimeler birbirleriyle ortak harf paylaşacak şekilde seçilsin.
+
+Genel kurallar:
+- "title": Kısa, anlaşılır başlık (ör. "Sağlık Kelimeleri — Kelime Eşleştirme").
+- "topic": Konu başlığı (ör. "Health & Illnesses").
+- "difficulty": "${requestedDifficulty ?? "easy"}".
+- "targetClass": "${explicitClassRaw === "5A" || explicitClassRaw === "5B" ? explicitClassRaw : "all"}".
+- "reason": Öğretmene 1-2 kısa Türkçe cümleyle ne hazırlandığını ve neden bu oyun türünün seçildiğini açıkla.
+- "extractedSummary": Eğer dosya/metin/kelime seçimi varsa neler kullanıldığını 1 kısa Türkçe cümleyle özetle.`,
     });
 
     const systemInstruction =
-      "Sen Türkiye'deki 5. sınıf İngilizce öğretmeninin içerik oluşturma stüdyosu asistanısın. Yüklenen fotoğraf, PDF ve Word belgelerini dikkatle okur; yalnızca istenen JSON şemasını döndürürsün.";
+      "Sen Türkiye'deki 5. sınıf (10-11 yaş, MEB müfredatı) İngilizce öğretmeninin Padlet Arcade tarzı etkinlik oluşturma asistanısın. Yüklenen PDF, Word, fotoğraf ve metinleri dikkatle okur; yalnızca istenen JSON şemasını eksiksiz ve pedagojik açıdan doğru biçimde döndürürsün.";
 
-    const runInteraction = (model: string, thinkingLevel: "low" | "minimal", timeoutMs: number) =>
+    const runInteraction = (
+      model: string,
+      thinkingLevel: "low" | "minimal",
+      timeoutMs: number
+    ) =>
       withTimeout(
         ai.interactions.create(
           {
@@ -361,7 +584,7 @@ Görev:
 
     let interaction;
     try {
-      interaction = await runInteraction(DEFAULT_GEMINI_MODEL, "low", 26_000);
+      interaction = await runInteraction(DEFAULT_GEMINI_MODEL, "low", 28_000);
     } catch (primaryErr) {
       if (!isGeminiFallbackEligibleError(primaryErr)) {
         throw primaryErr;
@@ -383,7 +606,7 @@ Görev:
       return NextResponse.json(
         {
           error:
-            "Yapay zeka boş yanıt döndürdü (502). Lütfen komutu biraz daha netleştirip tekrar deneyin.",
+            "Yapay zekâ boş yanıt döndürdü. Lütfen konuyu biraz daha netleştirip tekrar deneyin.",
         },
         { status: 502 }
       );
@@ -392,28 +615,43 @@ Görev:
     const parsed = parseJsonResponse<RawStudioOutput>(rawOutputText, {});
 
     const rawSuggested = String(parsed.suggestedTemplate ?? "").trim();
-    const resolvedSlug: TeacherTemplateSlug = selectedTemplate
-      ? selectedTemplate.slug
-      : ALL_TEMPLATE_SLUGS.has(rawSuggested as TeacherTemplateSlug)
-        ? (rawSuggested as TeacherTemplateSlug)
-        : "matching";
+    const resolvedSlug: ArcadeGameTargetSlug = forcedSlug
+      ? (forcedSlug as ArcadeGameTargetSlug)
+      : AUTO_ALLOWED_SLUGS.has(rawSuggested as ArcadeGameTargetSlug)
+        ? (rawSuggested as ArcadeGameTargetSlug)
+        : ALL_TEMPLATE_SLUGS.has(rawSuggested as TeacherTemplateSlug)
+          ? (rawSuggested as ArcadeGameTargetSlug)
+          : "quiz_marathon";
 
-    const resolvedMeta = getTeacherTemplateBySlug(resolvedSlug)!;
-    const isGrammar =
-      resolvedMeta.contentMode === "grammar_fill" ||
-      (!selectedTemplate && parsed.mode === "grammar_fill");
+    const resolvedMode: ArcadePackMode = forcedMode ?? resolveModeForSlug(resolvedSlug);
+
+    // Build imageUrl lookup from selectedWords so user's pool images stay attached
+    const imageMap = new Map<string, string>();
+    if (useImages) {
+      for (const sw of selectedWords) {
+        if (sw.imageUrl) {
+          imageMap.set(sw.en.toLowerCase(), sw.imageUrl);
+        }
+      }
+    }
 
     const seenWords = new Set<string>();
     const words = (Array.isArray(parsed.words) ? parsed.words : [])
-      .map((w, idx) => ({
-        id: `ai_w_${idx + 1}`,
-        en: String(w.en ?? "").trim(),
-        tr: String(w.tr ?? "").trim(),
-        category: String(w.category ?? "").trim() || "Genel",
-        example_sentence: String(w.example_sentence ?? "").trim() || undefined,
-        example_sentence_tr:
-          String(w.example_sentence_tr ?? "").trim() || undefined,
-      }))
+      .map((w, idx) => {
+        const en = String(w.en ?? "").trim();
+        const tr = String(w.tr ?? "").trim();
+        const matchedImg = en ? imageMap.get(en.toLowerCase()) : undefined;
+        return {
+          id: `ai_w_${idx + 1}`,
+          en,
+          tr,
+          category: String(w.category ?? "").trim() || topic || "Genel",
+          example_sentence: String(w.example_sentence ?? "").trim() || undefined,
+          example_sentence_tr:
+            String(w.example_sentence_tr ?? "").trim() || undefined,
+          ...(matchedImg ? { imageUrl: matchedImg } : {}),
+        };
+      })
       .filter((w) => {
         if (!w.en || !w.tr) return false;
         const key = w.en.toLowerCase();
@@ -421,7 +659,7 @@ Görev:
         seenWords.add(key);
         return true;
       })
-      .slice(0, 20);
+      .slice(0, 25);
 
     const grammarQuestions = (
       Array.isArray(parsed.grammarQuestions) ? parsed.grammarQuestions : []
@@ -442,7 +680,7 @@ Görev:
         return {
           id: `ai_gq_${idx + 1}`,
           unitSlug: "general",
-          grammarTopic: String(q.grammarTopic ?? "Grammar").trim() || "Grammar",
+          grammarTopic: String(q.grammarTopic ?? topic ?? "Grammar").trim() || "Grammar",
           sentence: sentenceRaw.includes("___")
             ? sentenceRaw
             : sentenceRaw.replace(/_+/, "___"),
@@ -454,19 +692,119 @@ Görev:
       .filter(
         (q) => q.sentence.length > 0 && q.answer.length > 0 && q.options.length >= 2
       )
+      .slice(0, 20);
+
+    const trueFalseItems: TrueFalseItem[] = (
+      Array.isArray(parsed.trueFalseItems) ? parsed.trueFalseItems : []
+    )
+      .map((item, idx) => ({
+        id: `ai_tf_${idx + 1}`,
+        statement: String(item.statement ?? "").trim(),
+        isTrue: Boolean(item.isTrue),
+        explanation: String(item.explanation ?? "").trim(),
+      }))
+      .filter((item) => item.statement.length > 0)
+      .slice(0, 20);
+
+    const orderingItems: OrderingItem[] = (
+      Array.isArray(parsed.orderingItems) ? parsed.orderingItems : []
+    )
+      .map((item, idx) => ({
+        id: `ai_ord_${idx + 1}`,
+        prompt: String(item.prompt ?? "").trim() || "Öğeleri doğru sıraya dizin",
+        items: (Array.isArray(item.items) ? item.items : [])
+          .map((x) => String(x).trim())
+          .filter(Boolean)
+          .slice(0, 10),
+        hint: String(item.hint ?? "").trim(),
+      }))
+      .filter((item) => item.items.length >= 2)
+      .slice(0, 12);
+
+    const groupingItems: GroupingItem[] = (
+      Array.isArray(parsed.groupingItems) ? parsed.groupingItems : []
+    )
+      .map((item, idx) => ({
+        id: `ai_grp_${idx + 1}`,
+        name: String(item.name ?? "").trim(),
+        words: Array.from(
+          new Set(
+            (Array.isArray(item.words) ? item.words : [])
+              .map((x) => String(x).trim())
+              .filter(Boolean)
+          )
+        ).slice(0, 12),
+      }))
+      .filter((item) => item.name.length > 0 && item.words.length >= 1)
+      .slice(0, 6);
+
+    const seenCw = new Set<string>();
+    const crosswordItems: CrosswordItem[] = (
+      Array.isArray(parsed.crosswordItems) ? parsed.crosswordItems : []
+    )
+      .map((item, idx) => ({
+        id: `ai_cw_${idx + 1}`,
+        answer: String(item.answer ?? "")
+          .trim()
+          .replace(/[^a-zA-Z]/g, "")
+          .toUpperCase(),
+        clue: String(item.clue ?? "").trim(),
+      }))
+      .filter((item) => {
+        if (item.answer.length < 2 || !item.clue) return false;
+        const key = item.answer.toLowerCase();
+        if (seenCw.has(key)) return false;
+        seenCw.add(key);
+        return true;
+      })
       .slice(0, 15);
 
-    if (isGrammar && grammarQuestions.length < 2) {
+    // Validate minimum items for the resolved mode
+    if (resolvedMode === "grammar_fill" && grammarQuestions.length < 2) {
       return NextResponse.json(
         {
           error:
-            "Yeterli boşluk doldurma sorusu çıkarılamadı. Lütfen komutu biraz daha detaylandırın veya örnek ekleyin.",
+            "Yeterli boşluk doldurma sorusu üretilemedi. Lütfen konuyu biraz daha detaylandırıp tekrar deneyin.",
         },
         { status: 422 }
       );
     }
-
-    if (!isGrammar && words.length < 2) {
+    if (resolvedMode === "true_false" && trueFalseItems.length < 2) {
+      return NextResponse.json(
+        {
+          error:
+            "Yeterli Doğru / Yanlış ifadesi üretilemedi. Lütfen tekrar deneyin.",
+        },
+        { status: 422 }
+      );
+    }
+    if (resolvedMode === "ordering" && orderingItems.length < 1) {
+      return NextResponse.json(
+        {
+          error: "Yeterli sıralama sorusu üretilemedi. Lütfen tekrar deneyin.",
+        },
+        { status: 422 }
+      );
+    }
+    if (resolvedMode === "grouping" && groupingItems.length < 2) {
+      return NextResponse.json(
+        {
+          error:
+            "En az 2 kategori grubu üretilemedi. Daha kapsamlı bir konu veya kelime listesi girin.",
+        },
+        { status: 422 }
+      );
+    }
+    if (resolvedMode === "crossword" && crosswordItems.length < 2) {
+      return NextResponse.json(
+        {
+          error:
+            "Bulmaca için yeterli tek kelimelik ifade üretilemedi. Lütfen tekrar deneyin.",
+        },
+        { status: 422 }
+      );
+    }
+    if (resolvedMode === "vocab" && words.length < 2) {
       return NextResponse.json(
         {
           error:
@@ -476,9 +814,8 @@ Görev:
       );
     }
 
-    const inferredDiff = inferDifficultyFromPrompt(prompt);
     const difficulty: "easy" | "medium" | "hard" =
-      inferredDiff ??
+      requestedDifficulty ??
       (parsed.difficulty === "medium" || parsed.difficulty === "hard"
         ? parsed.difficulty
         : "easy");
@@ -488,31 +825,46 @@ Görev:
       explicitClassRaw || String(parsed.targetClass ?? "")
     );
 
+    const padletMeta = PADLET_ARCADE_GAME_TYPES.find((t) => t.slug === resolvedSlug);
+    const resolvedTopic = String(parsed.topic ?? "").trim() || topic || "";
     const title =
       String(parsed.title ?? "").trim() ||
-      (prompt ? prompt.slice(0, 56) : `${resolvedMeta.label} Etkinliği`);
+      (topic
+        ? `${topic} — ${padletMeta?.shortLabel ?? "Etkinlik"}`
+        : prompt
+          ? prompt.slice(0, 56)
+          : `${padletMeta?.label ?? "İngilizce"} Etkinliği`);
 
     const reason =
       String(parsed.reason ?? "").trim() ||
-      `${resolvedMeta.label} şablonu ile içeriğiniz hazırlandı.`;
+      `${padletMeta?.label ?? "Seçilen oyun"} türüyle içeriğiniz hazırlandı.`;
 
     return NextResponse.json({
       title,
-      templateSlug: isGrammar ? "bosluk-doldurma" : resolvedSlug,
-      mode: isGrammar ? "grammar_fill" : "vocab",
+      topic: resolvedTopic,
+      templateSlug: resolvedSlug,
+      gameSlug: resolvedSlug,
+      mode: resolvedMode,
       difficulty,
       targetClass,
       reason,
-      words,
-      grammarQuestions,
+      extractedSummary: String(parsed.extractedSummary ?? "").trim() || undefined,
+      options: {
+        timeLimitSec,
+        useImages,
+        questionCount,
+      },
+      words: resolvedMode === "vocab" ? words : [],
+      grammarQuestions: resolvedMode === "grammar_fill" ? grammarQuestions : [],
+      trueFalseItems: resolvedMode === "true_false" ? trueFalseItems : [],
+      orderingItems: resolvedMode === "ordering" ? orderingItems : [],
+      groupingItems: resolvedMode === "grouping" ? groupingItems : [],
+      crosswordItems: resolvedMode === "crossword" ? crosswordItems : [],
       fileCount: files.length,
     });
   } catch (err) {
     if (err instanceof WordDocumentError) {
-      return NextResponse.json(
-        { error: err.message },
-        { status: err.status }
-      );
+      return NextResponse.json({ error: err.message }, { status: err.status });
     }
     console.error("[studio/generate] error:", sanitizeGeminiErrorMessage(err));
     const formatted = formatGeminiError(err);
