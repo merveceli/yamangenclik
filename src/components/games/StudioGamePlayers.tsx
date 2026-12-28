@@ -259,8 +259,25 @@ export function StudioMatchingGame({
                     } ${isWrong ? "is-wrong" : ""}`}
                     onClick={() => handleSelectEn(word)}
                   >
-                    <span>
-                      {word.emoji ? `${word.emoji} ` : ""}
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                      {opts.useImages !== false && word.imageUrl ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={word.imageUrl}
+                          alt={word.en}
+                          referrerPolicy="no-referrer"
+                          style={{
+                            width: 30,
+                            height: 30,
+                            borderRadius: 7,
+                            objectFit: "cover",
+                            border: "1px solid #e2dac9",
+                            flexShrink: 0,
+                          }}
+                        />
+                      ) : word.emoji ? (
+                        `${word.emoji} `
+                      ) : null}
                       {word.en}
                     </span>
                     <Volume2 size={15} opacity={0.55} />
@@ -488,11 +505,27 @@ export function StudioQuizMarathonGame({
         <>
           <div className="sgp-quiz-prompt">
             <span className="sgp-quiz-kicker">Doğru Türkçe Anlamı Seç</span>
-            {current.target.emoji && (
+            {opts.useImages !== false && current.target.imageUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={current.target.imageUrl}
+                alt={current.target.en}
+                referrerPolicy="no-referrer"
+                style={{
+                  width: 120,
+                  height: 92,
+                  borderRadius: 12,
+                  objectFit: "cover",
+                  border: "1px solid #e2dac9",
+                  margin: "8px auto",
+                  display: "block",
+                }}
+              />
+            ) : current.target.emoji ? (
               <div className="sgp-quiz-emoji" aria-hidden="true">
                 {current.target.emoji}
               </div>
-            )}
+            ) : null}
             <h2 className="sgp-quiz-word">{current.target.en}</h2>
             <button
               type="button"

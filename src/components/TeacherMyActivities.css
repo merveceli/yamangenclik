@@ -1,0 +1,271 @@
+.tma-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.tma-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  background: #ffffff;
+  border: 2px solid #e2dac9;
+  border-radius: 16px;
+  padding: 12px;
+}
+
+.tma-search-box {
+  position: relative;
+  flex: 1;
+  min-width: 210px;
+}
+
+.tma-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #7c7365;
+  pointer-events: none;
+}
+
+.tma-search-input {
+  width: 100%;
+  min-height: 44px;
+  border: 1.5px solid #dfd6c5;
+  border-radius: 11px;
+  background: #faf5ee;
+  color: #232120;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 12px 0 38px;
+  outline: none;
+}
+
+.tma-search-input:focus {
+  border-color: #f26e35;
+  background: #ffffff;
+}
+
+.tma-select {
+  min-height: 44px;
+  border: 1.5px solid #dfd6c5;
+  border-radius: 11px;
+  background: #faf5ee;
+  color: #232120;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  padding: 0 12px;
+  cursor: pointer;
+}
+
+.tma-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #5c5448;
+  font-variant-numeric: tabular-nums;
+}
+
+.tma-error {
+  border: 1.5px solid #fca5a5;
+  background: #fef2f2;
+  color: #991b1b;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.tma-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.tma-card {
+  background: #ffffff;
+  border: 2px solid #e2dac9;
+  border-radius: 18px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  transition: border-color 140ms ease;
+}
+
+.tma-card:hover {
+  border-color: #c2b8a5;
+}
+
+.tma-card.is-draft {
+  background: #fcfaf6;
+}
+
+.tma-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tma-status-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.tma-status-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tma-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.tma-status-dot.is-pub {
+  background: #15803d;
+}
+
+.tma-status-dot.is-draft {
+  background: #b45309;
+}
+
+.tma-card-title {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #232120;
+  line-height: 1.3;
+}
+
+.tma-card-topic {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #6b6355;
+}
+
+.tma-card-meta {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #5c5448;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.tma-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-top: 10px;
+  border-top: 1px solid #ece5d7;
+}
+
+.tma-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1.5px solid #d9d0be;
+  background: #faf5ee;
+  color: #232120;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.tma-btn:hover:not(:disabled) {
+  border-color: #232120;
+  background: #f2ebe0;
+}
+
+.tma-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tma-btn--primary {
+  background: #f26e35;
+  border-color: #f26e35;
+  color: #ffffff;
+}
+
+.tma-btn--primary:hover:not(:disabled) {
+  background: #dc5b24;
+  border-color: #dc5b24;
+}
+
+.tma-btn--publish {
+  background: #15803d;
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+.tma-btn--publish:hover:not(:disabled) {
+  background: #166534;
+  border-color: #166534;
+}
+
+.tma-btn--danger {
+  color: #991b1b;
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+.tma-btn--danger:hover:not(:disabled) {
+  background: #fee2e2;
+  border-color: #f87171;
+}
+
+.tma-empty {
+  background: #ffffff;
+  border: 2px dashed #dcd2c0;
+  border-radius: 18px;
+  padding: 40px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.tma-empty h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: #232120;
+}
+
+.tma-empty p {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #6b6355;
+  max-width: 420px;
+}
+
+@media (max-width: 640px) {
+  .tma-grid {
+    grid-template-columns: 1fr;
+  }
+}
