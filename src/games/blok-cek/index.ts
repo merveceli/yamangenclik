@@ -6,9 +6,9 @@ const blokCekGame: GameDefinition = {
   needs: "words",
   minItems: 1,
   steps: [
-    "Üstteki krem kartta verilen Türkçe anlam veya ipucunu dikkatlice oku.",
-    "Kulede parlayan 3 ahşap bloktan DOĞRU İngilizce yazılışa sahip olanı çek.",
-    "Doğru blok tepeye eklenir (+10); 3 yanlış çekişte kule devrilir ve oyun biter!",
+    "Üstteki Türkçe anlam veya ipucunu dikkatlice oku.",
+    "Jenga kulesinde aynı katmanda parlayan 3 ahşap bloktan doğru yazılışlı olanını çek.",
+    "Doğru blok kuleden çıkıp en tepeye eklenir (+10); 3 yanlış çekişte kule devrilir!",
   ],
   start: () => {
     // Rendered via BlokCekGame component
