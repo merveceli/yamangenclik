@@ -2,11 +2,27 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { enrichWordsWithGemini } from "@/lib/ai/gemini-words";
+import {
+  formatGeminiError,
+  isGeminiConfigured,
+  sanitizeGeminiErrorMessage,
+} from "@/lib/ai/genai";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
   const teacher = await getTeacherSession();
   if (!teacher) {
     return NextResponse.json({ error: "Yetkisiz erişim." }, { status: 401 });
+  }
+
+  if (!isGeminiConfigured()) {
+    console.error("[words/ai-enrich] GEMINI_API_KEY tanımlı değil.");
+    return NextResponse.json(
+      { error: "GEMINI_API_KEY tanımlı değil. Lütfen sunucu ortam değişkenlerini kontrol edin." },
+      { status: 500 }
+    );
   }
 
   let body: { wordIds?: string[] };
@@ -76,14 +92,11 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ ok: true, count: updatedCount });
   } catch (err) {
+    console.error("[words/ai-enrich] error:", sanitizeGeminiErrorMessage(err));
+    const formatted = formatGeminiError(err);
     return NextResponse.json(
-      {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Gemini AI zenginleştirme sırasında hata oluştu.",
-      },
-      { status: 500 }
+      { error: formatted.message },
+      { status: formatted.status }
     );
   }
 }

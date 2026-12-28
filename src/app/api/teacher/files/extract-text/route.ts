@@ -7,6 +7,9 @@ import {
   isWordFile,
 } from "@/lib/files/word-document";
 
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   const teacher = await getTeacherSession();
   if (!teacher) {
@@ -16,7 +19,8 @@ export async function POST(request: NextRequest) {
   let formData: FormData;
   try {
     formData = await request.formData();
-  } catch {
+  } catch (err) {
+    console.error("[files/extract-text] formData error:", err instanceof Error ? err.message : err);
     return NextResponse.json(
       { error: "Dosya verisi okunamadı." },
       { status: 400 }
@@ -61,6 +65,7 @@ export async function POST(request: NextRequest) {
           { status: err.status }
         );
       }
+      console.error("[files/extract-text] Word extraction error:", err instanceof Error ? err.message : err);
       return NextResponse.json(
         { error: "Word dosyası işlenirken beklenmeyen bir hata oluştu." },
         { status: 400 }

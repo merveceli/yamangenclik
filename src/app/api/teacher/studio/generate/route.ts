@@ -3,12 +3,14 @@ import { getTeacherSession } from "@/lib/auth/teacher-session";
 import {
   DEFAULT_GEMINI_MODEL,
   FALLBACK_GEMINI_MODEL,
+  GEMINI_SINGLE_ATTEMPT_OPTIONS,
+  extractInteractionText,
   formatGeminiError,
   getGeminiClient,
   isGeminiConfigured,
   isGeminiFallbackEligibleError,
   parseJsonResponse,
-  withGeminiRetry,
+  sanitizeGeminiErrorMessage,
 } from "@/lib/ai/genai";
 import {
   WordDocumentError,
@@ -148,7 +150,11 @@ function getAllowedMime(
         ? "image/png"
         : name.endsWith(".webp")
           ? "image/webp"
-          : "image/jpeg";
+          : name.endsWith(".heic")
+            ? "image/heic"
+            : name.endsWith(".heif")
+              ? "image/heif"
+              : "image/jpeg";
     return { kind: "image", mime: resolved };
   }
   return null;
@@ -190,19 +196,20 @@ export async function POST(request: NextRequest) {
   }
 
   if (!isGeminiConfigured()) {
+    console.error("[studio/generate] GEMINI_API_KEY tanımlı değil.");
     return NextResponse.json(
       {
-        error:
-          "API anahtarı bulunamadı. GEMINI_API_KEY ortam değişkeni sunucuda tanımlı değil.",
+        error: "GEMINI_API_KEY tanımlı değil. Lütfen sunucu ortam değişkenlerini kontrol edin.",
       },
-      { status: 503 }
+      { status: 500 }
     );
   }
 
   let formData: FormData;
   try {
     formData = await request.formData();
-  } catch {
+  } catch (err) {
+    console.error("[studio/generate] formData parse error:", sanitizeGeminiErrorMessage(err));
     return NextResponse.json(
       { error: "Gönderilen veriler okunamadı." },
       { status: 400 }
@@ -218,9 +225,16 @@ export async function POST(request: NextRequest) {
   const explicitClassRaw = String(formData.get("classCode") ?? "").trim();
 
   const collectedFiles: File[] = [];
-  for (const entry of formData.getAll("files")) {
-    if (entry instanceof File && entry.size > 0) collectedFiles.push(entry);
-  }
+  const seenFileKeys = new Set<string>();
+  const pushFile = (entry: FormDataEntryValue | null) => {
+    if (!(entry instanceof File) || entry.size === 0) return;
+    const key = `${entry.name}:${entry.size}:${entry.lastModified}`;
+    if (seenFileKeys.has(key)) return;
+    seenFileKeys.add(key);
+    collectedFiles.push(entry);
+  };
+  for (const entry of formData.getAll("files")) pushFile(entry);
+  pushFile(formData.get("file"));
   const files = collectedFiles.slice(0, MAX_FILES);
 
   if (!prompt && !pastedText && files.length === 0) {
@@ -325,42 +339,47 @@ Görev:
     const systemInstruction =
       "Sen Türkiye'deki 5. sınıf İngilizce öğretmeninin içerik oluşturma stüdyosu asistanısın. Yüklenen fotoğraf, PDF ve Word belgelerini dikkatle okur; yalnızca istenen JSON şemasını döndürürsün.";
 
-    const runInteraction = (model: string, thinkingLevel: "low" | "minimal") =>
+    const runInteraction = (model: string, thinkingLevel: "low" | "minimal", timeoutMs: number) =>
       withTimeout(
-        ai.interactions.create({
-          model,
-          input: contentBlocks,
-          system_instruction: systemInstruction,
-          generation_config: { thinking_level: thinkingLevel },
-          response_format: {
-            type: "text",
-            mime_type: "application/json",
-            schema: STUDIO_GENERATE_SCHEMA,
+        ai.interactions.create(
+          {
+            model,
+            input: contentBlocks,
+            system_instruction: systemInstruction,
+            generation_config: { thinking_level: thinkingLevel },
+            response_format: {
+              type: "text",
+              mime_type: "application/json",
+              schema: STUDIO_GENERATE_SCHEMA,
+            },
+            store: false,
           },
-          store: false,
-        }),
-        GEMINI_TIMEOUT_MS
+          { ...GEMINI_SINGLE_ATTEMPT_OPTIONS, timeout_ms: timeoutMs }
+        ),
+        timeoutMs + 2_000
       );
 
     let interaction;
     try {
-      interaction = await withGeminiRetry(
-        () => runInteraction(DEFAULT_GEMINI_MODEL, "low"),
-        1
-      );
+      interaction = await runInteraction(DEFAULT_GEMINI_MODEL, "low", 26_000);
     } catch (primaryErr) {
       if (!isGeminiFallbackEligibleError(primaryErr)) {
         throw primaryErr;
       }
       console.warn(
         `[studio/generate] Primary model (${DEFAULT_GEMINI_MODEL}) failed, trying fallback (${FALLBACK_GEMINI_MODEL}):`,
-        primaryErr
+        sanitizeGeminiErrorMessage(primaryErr)
       );
-      interaction = await runInteraction(FALLBACK_GEMINI_MODEL, "minimal");
+      interaction = await runInteraction(
+        FALLBACK_GEMINI_MODEL,
+        "minimal",
+        GEMINI_TIMEOUT_MS - 26_000
+      );
     }
 
-    const rawOutputText = interaction.output_text?.trim();
+    const rawOutputText = extractInteractionText(interaction);
     if (!rawOutputText) {
+      console.error("[studio/generate] Empty output returned from Gemini.");
       return NextResponse.json(
         {
           error:
@@ -495,7 +514,7 @@ Görev:
         { status: err.status }
       );
     }
-    console.error("[studio/generate] error:", err);
+    console.error("[studio/generate] error:", sanitizeGeminiErrorMessage(err));
     const formatted = formatGeminiError(err);
     return NextResponse.json(
       { error: formatted.message },
