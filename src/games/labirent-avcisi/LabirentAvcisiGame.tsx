@@ -1,22 +1,43 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Volume2 } from "lucide-react";
-import GameShell from "@/components/games/GameShell";
-import { createGameAudio } from "@/games/audio";
-import type { Difficulty, GameResult, Word } from "@/games/types";
-import { makeCrossUnitOptions } from "@/games/utils";
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Compass,
+  Heart,
+  HelpCircle,
+  RotateCcw,
+  Star,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import AddToNotebookButton from "@/components/AddToNotebookButton";
+import { useArcadeGameOnResult } from "@/components/games/ArcadeGameContext";
+import { createGameAudio } from "@/games/audio";
+import { GAME_MASCOT_ASSETS, type Difficulty, type GameResult, type Word } from "@/games/types";
+import { calcReward } from "@/games/utils";
+import {
+  ANSWER_ROOMS,
+  GHOST_SPAWNS,
+  MAZE_COLS,
   MAZE_DIFFICULTY,
+  MAZE_ROWS,
+  MAX_LIVES,
+  NEON_MAZE_WALLS,
+  PLAYER_SPAWN,
+  POINTS_PER_CORRECT,
   TOTAL_MAZE_QUESTIONS,
   bfsNextStep,
-  generateMaze,
-  getCornerPositions,
-  type MazeCell,
-  type Point,
-  type WordToken,
+  buildMazeQuestions,
+  getRoomAt,
+  isWall,
+  type MazeQuestion,
+  type RoomId,
 } from "./logic";
-import { WordImageThumb } from "@/components/flashcards/FlashcardImage";
+import "./LabirentAvcisiGame.css";
 
 interface LabirentAvcisiGameProps {
   words: Word[];
@@ -28,20 +49,74 @@ interface LabirentAvcisiGameProps {
 
 type Dir = "up" | "down" | "left" | "right";
 
-const DIR_VEC: Record<Dir, { dx: number; dy: number; wall: keyof MazeCell }> = {
-  up: { dx: 0, dy: -1, wall: "top" },
-  down: { dx: 0, dy: 1, wall: "bottom" },
-  left: { dx: -1, dy: 0, wall: "left" },
-  right: { dx: 1, dy: 0, wall: "right" },
+const DIR_VEC: Record<Dir, { dx: number; dy: number }> = {
+  up: { dx: 0, dy: -1 },
+  down: { dx: 0, dy: 1 },
+  left: { dx: -1, dy: 0 },
+  right: { dx: 1, dy: 0 },
 };
 
-function shufflePool(list: Word[]): Word[] {
-  const arr = [...list];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
+interface EntityState {
+  x: number;
+  y: number;
+  targetX: number;
+  targetY: number;
+  dir: Dir;
+}
+
+interface GhostState extends EntityState {
+  id: number;
+  lastBfsMs: number;
+  color: "pink" | "orange";
+}
+
+function createGhosts(): GhostState[] {
+  return [
+    {
+      id: 0,
+      x: GHOST_SPAWNS[0].x,
+      y: GHOST_SPAWNS[0].y,
+      targetX: GHOST_SPAWNS[0].x,
+      targetY: GHOST_SPAWNS[0].y,
+      dir: "left",
+      lastBfsMs: 0,
+      color: "pink",
+    },
+    {
+      id: 1,
+      x: GHOST_SPAWNS[1].x,
+      y: GHOST_SPAWNS[1].y,
+      targetX: GHOST_SPAWNS[1].x,
+      targetY: GHOST_SPAWNS[1].y,
+      dir: "right",
+      lastBfsMs: 0,
+      color: "orange",
+    },
+  ];
+}
+
+function GhostSvg({ color, dir }: { color: "pink" | "orange"; dir: Dir }) {
+  const fill = color === "pink" ? "#F472B6" : "#FB923C";
+  const highlight = color === "pink" ? "#FBCFE8" : "#FED7AA";
+  const eyeShiftX = dir === "left" ? -1.8 : dir === "right" ? 1.8 : 0;
+  const eyeShiftY = dir === "up" ? -1.5 : dir === "down" ? 1.5 : 0;
+
+  return (
+    <svg viewBox="0 0 40 40" width="100%" height="100%" aria-hidden="true">
+      <path
+        d="M8 20 C8 10.5 13.5 5 20 5 C26.5 5 32 10.5 32 20 L32 34 L27.5 30.5 L23.5 34 L20 30.5 L16.5 34 L12.5 30.5 L8 34 Z"
+        fill={fill}
+        stroke="#FFFFFF"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <ellipse cx="14.5" cy="11.5" rx="3.2" ry="1.7" transform="rotate(-24 14.5 11.5)" fill={highlight} opacity="0.85" />
+      <circle cx="15" cy="19" r="4.1" fill="#FFFFFF" />
+      <circle cx="25" cy="19" r="4.1" fill="#FFFFFF" />
+      <circle cx={15 + eyeShiftX} cy={19 + eyeShiftY} r="2.1" fill="#0F172A" />
+      <circle cx={25 + eyeShiftX} cy={19 + eyeShiftY} r="2.1" fill="#0F172A" />
+    </svg>
+  );
 }
 
 export default function LabirentAvcisiGame({
@@ -51,539 +126,605 @@ export default function LabirentAvcisiGame({
   onBack,
   onOtherGame,
 }: LabirentAvcisiGameProps) {
+  const onGameResult = useArcadeGameOnResult();
   const audio = useMemo(() => createGameAudio(), []);
   const cfg = MAZE_DIFFICULTY[difficulty];
-  const centerPos: Point = useMemo(
-    () => ({ x: Math.floor(cfg.size / 2), y: Math.floor(cfg.size / 2) }),
-    [cfg.size]
-  );
 
-  const [level, setLevel] = useState(1);
-  const [questionPool, setQuestionPool] = useState<Word[]>(() =>
-    words.slice(0, TOTAL_MAZE_QUESTIONS)
+  const [questions, setQuestions] = useState<MazeQuestion[]>(() =>
+    buildMazeQuestions(words, distractors, TOTAL_MAZE_QUESTIONS, false)
   );
   const [questionIdx, setQuestionIdx] = useState(0);
   const [score, setScore] = useState(0);
+  const [scoreBumpKey, setScoreBumpKey] = useState(0);
   const [lives, setLives] = useState(cfg.lives);
   const [correctCount, setCorrectCount] = useState(0);
   const [wrongCount, setWrongCount] = useState(0);
-  const [wrongIds, setWrongIds] = useState<string[]>([]);
-  const [elapsedSec, setElapsedSec] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [result, setResult] = useState<GameResult | null>(null);
-  const [streak, setStreak] = useState(0);
-  const [feedbackAnim, setFeedbackAnim] = useState<"correct" | "wrong" | null>(null);
-  const [feedbackKey, setFeedbackKey] = useState(0);
-  const [xpBurst, setXpBurst] = useState<{ key: number; label: string } | null>(null);
+  const [wrongWords, setWrongWords] = useState<Word[]>([]);
 
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const mazeRef = useRef<MazeCell[][]>([]);
-  const tokensRef = useRef<WordToken[]>([]);
-  const playerRef = useRef<{ x: number; y: number; targetX: number; targetY: number }>({
-    x: centerPos.x,
-    y: centerPos.y,
-    targetX: centerPos.x,
-    targetY: centerPos.y,
+  const [solvedRoomId, setSolvedRoomId] = useState<RoomId | null>(null);
+  const [wrongRoomIds, setWrongRoomIds] = useState<Partial<Record<RoomId, true>>>({});
+  const [banner, setBanner] = useState<{ kind: "correct" | "wrong"; text: string } | null>(null);
+  const [xpToastKey, setXpToastKey] = useState(0);
+  const [shakeKey, setShakeKey] = useState(0);
+  const [flashKey, setFlashKey] = useState(0);
+  const [invulnActive, setInvulnActive] = useState(false);
+
+  const [muted, setMuted] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  const [activeDir, setActiveDir] = useState<Dir | null>(null);
+  const [ghostDirs, setGhostDirs] = useState<[Dir, Dir]>(["left", "right"]);
+  const [finishedResult, setFinishedResult] = useState<GameResult | null>(null);
+  const [endReason, setEndReason] = useState<"completed" | "lives_out" | null>(null);
+
+  const playerElRef = useRef<HTMLDivElement | null>(null);
+  const ghost0ElRef = useRef<HTMLDivElement | null>(null);
+  const ghost1ElRef = useRef<HTMLDivElement | null>(null);
+  const boardRef = useRef<HTMLDivElement | null>(null);
+
+  const playerRef = useRef<EntityState>({
+    x: PLAYER_SPAWN.x,
+    y: PLAYER_SPAWN.y,
+    targetX: PLAYER_SPAWN.x,
+    targetY: PLAYER_SPAWN.y,
+    dir: "right",
   });
+  const ghostsRef = useRef<GhostState[]>(createGhosts());
   const queuedDirRef = useRef<Dir | null>(null);
-  const enemiesRef = useRef<
-    { x: number; y: number; targetX: number; targetY: number; lastBfs: number }[]
-  >([]);
   const invulnUntilRef = useRef<number>(0);
-  const questionStartRef = useRef<number>(0);
-  const startTimeRef = useRef<number>(0);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const startTimeRef = useRef<number>(0);
+  const reportedRef = useRef(false);
+  const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const invulnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const roundLockedRef = useRef(false);
+
+  const liveRef = useRef({
+    questions,
+    questionIdx,
+    score,
+    lives,
+    correctCount,
+    wrongCount,
+    wrongWords,
+    wrongRoomIds,
+    showHelp,
+    finished: false,
+  });
 
   useEffect(() => {
-    const now = Date.now();
-    startTimeRef.current = now;
-    questionStartRef.current = now;
-  }, []);
+    liveRef.current = {
+      questions,
+      questionIdx,
+      score,
+      lives,
+      correctCount,
+      wrongCount,
+      wrongWords,
+      wrongRoomIds,
+      showHelp,
+      finished: Boolean(finishedResult),
+    };
+  }, [
+    questions,
+    questionIdx,
+    score,
+    lives,
+    correctCount,
+    wrongCount,
+    wrongWords,
+    wrongRoomIds,
+    showHelp,
+    finishedResult,
+  ]);
 
-  const currentWord = questionPool[questionIdx] ?? words[0];
+  const currentQuestion = questions[questionIdx] ?? null;
+  const totalQuestions = questions.length;
+
+  const positionEntity = (el: HTMLDivElement | null, x: number, y: number) => {
+    if (!el) return;
+    el.style.transform = `translate3d(${x * 100}%, ${y * 100}%, 0)`;
+  };
+
+  useEffect(() => {
+    startTimeRef.current = Date.now();
+    queueMicrotask(() => {
+      setMuted(audio.isMuted());
+    });
+    positionEntity(playerElRef.current, PLAYER_SPAWN.x, PLAYER_SPAWN.y);
+    positionEntity(ghost0ElRef.current, GHOST_SPAWNS[0].x, GHOST_SPAWNS[0].y);
+    positionEntity(ghost1ElRef.current, GHOST_SPAWNS[1].x, GHOST_SPAWNS[1].y);
+
+    return () => {
+      if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
+      if (invulnTimerRef.current) clearTimeout(invulnTimerRef.current);
+      if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+    };
+  }, [audio]);
 
   const finishGame = useCallback(
-    (c: number, w: number, wIds: string[], s: number) => {
-      audio.sfx("finish");
-      setResult({
-        correct: c,
-        wrong: w,
-        wrongItemIds: Array.from(new Set(wIds)),
-        score: s,
-        durationMs: Date.now() - startTimeRef.current,
-      });
-    },
-    [audio]
-  );
-
-  const setupQuestion = useCallback(
-    (qIdx: number, pool: Word[]) => {
-      const target = pool[qIdx];
-      if (!target) return;
-      mazeRef.current = generateMaze(cfg.size);
-      const options = makeCrossUnitOptions(target, words, distractors, 4);
-      const corners = getCornerPositions(cfg.size);
-      tokensRef.current = options.map((w, i) => ({
-        word: w,
-        isCorrect:
-          w.id === target.id ||
-          w.en.trim().toLowerCase() === target.en.trim().toLowerCase(),
-        pos: corners[i],
-        collected: false,
-      }));
-      playerRef.current = {
-        x: centerPos.x,
-        y: centerPos.y,
-        targetX: centerPos.x,
-        targetY: centerPos.y,
+    (
+      reason: "completed" | "lives_out",
+      finalCorrect: number,
+      finalWrong: number,
+      finalScore: number,
+      finalWrongWords: Word[]
+    ) => {
+      const durationMs =
+        startTimeRef.current > 0 ? Math.max(1000, Date.now() - startTimeRef.current) : 1000;
+      const result: GameResult = {
+        correct: finalCorrect,
+        wrong: finalWrong,
+        wrongItemIds: finalWrongWords.map((w) => w.id),
+        score: finalScore,
+        durationMs,
       };
-      queuedDirRef.current = null;
-      enemiesRef.current = Array.from({ length: cfg.enemyCount }).map((_, i) => {
-        const corner = corners[(i + 1) % corners.length];
-        return {
-          x: corner.x,
-          y: corner.y,
-          targetX: corner.x,
-          targetY: corner.y,
-          lastBfs: 0,
-        };
-      });
-      invulnUntilRef.current = Date.now() + 1200;
-      questionStartRef.current = Date.now();
+      setEndReason(reason);
+      setFinishedResult(result);
+      audio.sfx("finish");
+      if (!reportedRef.current) {
+        reportedRef.current = true;
+        onGameResult?.(result);
+      }
     },
-    [cfg.size, cfg.enemyCount, words, distractors, centerPos]
+    [audio, onGameResult]
   );
 
-  useEffect(() => {
-    setupQuestion(questionIdx, questionPool);
-  }, [questionIdx, questionPool, setupQuestion]);
+  const resetPlayerToCenter = useCallback((withInvuln = true) => {
+    playerRef.current = {
+      x: PLAYER_SPAWN.x,
+      y: PLAYER_SPAWN.y,
+      targetX: PLAYER_SPAWN.x,
+      targetY: PLAYER_SPAWN.y,
+      dir: "right",
+    };
+    queuedDirRef.current = null;
+    positionEntity(playerElRef.current, PLAYER_SPAWN.x, PLAYER_SPAWN.y);
+    if (withInvuln) {
+      invulnUntilRef.current = Date.now() + 1700;
+      setInvulnActive(true);
+      if (invulnTimerRef.current) clearTimeout(invulnTimerRef.current);
+      invulnTimerRef.current = setTimeout(() => {
+        setInvulnActive(false);
+      }, 1700);
+    }
+  }, []);
 
-  useEffect(() => {
-    if (paused || result) return;
-    const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
-    return () => window.clearInterval(id);
-  }, [paused, result]);
+  const resetGhosts = useCallback(() => {
+    const fresh = createGhosts();
+    ghostsRef.current = fresh;
+    positionEntity(ghost0ElRef.current, fresh[0].x, fresh[0].y);
+    positionEntity(ghost1ElRef.current, fresh[1].x, fresh[1].y);
+    setGhostDirs(["left", "right"]);
+  }, []);
 
+  const triggerDamage = useCallback(
+    (reasonText: string, wrongRoomId?: RoomId) => {
+      const snap = liveRef.current;
+      const q = snap.questions[snap.questionIdx];
+      if (!q || snap.finished || roundLockedRef.current) return;
+
+      audio.sfx("wrong");
+      const nextLives = Math.max(0, snap.lives - 1);
+      const nextWrong = snap.wrongCount + 1;
+      const alreadyRecorded = snap.wrongWords.some((w) => w.id === q.target.id);
+      const nextWrongWords = alreadyRecorded ? snap.wrongWords : [...snap.wrongWords, q.target];
+
+      setLives(nextLives);
+      setWrongCount(nextWrong);
+      setWrongWords(nextWrongWords);
+      setShakeKey((k) => k + 1);
+      setFlashKey((k) => k + 1);
+      setBanner({ kind: "wrong", text: reasonText });
+      if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+      bannerTimerRef.current = setTimeout(() => setBanner(null), 900);
+
+      if (wrongRoomId !== undefined) {
+        setWrongRoomIds((prev) => ({ ...prev, [wrongRoomId]: true }));
+      }
+
+      resetPlayerToCenter(true);
+
+      if (nextLives <= 0) {
+        roundLockedRef.current = true;
+        if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
+        advanceTimerRef.current = setTimeout(() => {
+          finishGame("lives_out", snap.correctCount, nextWrong, snap.score, nextWrongWords);
+        }, 620);
+      }
+    },
+    [audio, finishGame, resetPlayerToCenter]
+  );
+
+  const handleRoomEntered = useCallback(
+    (roomId: RoomId) => {
+      const snap = liveRef.current;
+      const q = snap.questions[snap.questionIdx];
+      if (!q || snap.finished || roundLockedRef.current) return;
+      if (snap.wrongRoomIds[roomId]) return;
+
+      const opt = q.options[roomId];
+      if (!opt) return;
+
+      if (opt.isCorrect) {
+        roundLockedRef.current = true;
+        const nextScore = snap.score + POINTS_PER_CORRECT;
+        const nextCorrect = snap.correctCount + 1;
+        setSolvedRoomId(roomId);
+        setScore(nextScore);
+        setCorrectCount(nextCorrect);
+        setScoreBumpKey((k) => k + 1);
+        setXpToastKey((k) => k + 1);
+        setBanner({ kind: "correct", text: `+${POINTS_PER_CORRECT} XP · Harika!` });
+        audio.sfx("correct");
+        resetPlayerToCenter(true);
+
+        if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
+        advanceTimerRef.current = setTimeout(() => {
+          setBanner(null);
+          setSolvedRoomId(null);
+          setWrongRoomIds({});
+          roundLockedRef.current = false;
+
+          const nextIdx = snap.questionIdx + 1;
+          if (nextIdx >= snap.questions.length) {
+            finishGame("completed", nextCorrect, snap.wrongCount, nextScore, snap.wrongWords);
+            return;
+          }
+          setQuestionIdx(nextIdx);
+          resetGhosts();
+        }, 1000);
+      } else {
+        triggerDamage("Yanlış oda! -1 Can", roomId);
+      }
+    },
+    [audio, finishGame, resetGhosts, resetPlayerToCenter, triggerDamage]
+  );
+
+  const roomHandlerRef = useRef(handleRoomEntered);
+  const damageHandlerRef = useRef(triggerDamage);
+  useEffect(() => {
+    roomHandlerRef.current = handleRoomEntered;
+    damageHandlerRef.current = triggerDamage;
+  }, [handleRoomEntered, triggerDamage]);
+
+  const setDirection = useCallback((dir: Dir) => {
+    queuedDirRef.current = dir;
+    setActiveDir(dir);
+  }, []);
+
+  // Keyboard controls (Arrows + WASD)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (paused || result) return;
+      if (liveRef.current.showHelp || liveRef.current.finished) return;
       const key = e.key.toLowerCase();
       if (key === "arrowup" || key === "w") {
         e.preventDefault();
-        queuedDirRef.current = "up";
+        setDirection("up");
       } else if (key === "arrowdown" || key === "s") {
         e.preventDefault();
-        queuedDirRef.current = "down";
+        setDirection("down");
       } else if (key === "arrowleft" || key === "a") {
         e.preventDefault();
-        queuedDirRef.current = "left";
+        setDirection("left");
       } else if (key === "arrowright" || key === "d") {
         e.preventDefault();
-        queuedDirRef.current = "right";
+        setDirection("right");
       }
     };
+    const onKeyUp = () => {
+      setActiveDir(null);
+    };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [paused, result]);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, [setDirection]);
 
-  // 60fps Warm Sunny Garden Maze Loop
+  // Smooth 60fps Maze Simulation Loop (zero React re-renders per frame)
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
     let rafId = 0;
-    let lastTime = performance.now();
-    const playerSpeed = 4.6;
-    const enemySpeedBoost = Math.min(1.25, 1 + (level - 1) * 0.05);
+    let lastTs = performance.now();
 
-    const step = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
+    const step = (ts: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+      lastTs = ts;
 
-      const maze = mazeRef.current;
-      const size = maze.length;
-      const w = canvas.width;
-      const h = canvas.height;
-      const cellSize = Math.min(w, h) / Math.max(1, size);
-      const offsetX = (w - cellSize * size) / 2;
-      const offsetY = (h - cellSize * size) / 2;
+      const snap = liveRef.current;
+      const paused = snap.showHelp || snap.finished || roundLockedRef.current;
 
-      if (!paused && !result && size > 0) {
+      if (!paused) {
         const p = playerRef.current;
-        const atTarget =
+        const pAtTarget =
           Math.abs(p.x - p.targetX) < 0.02 && Math.abs(p.y - p.targetY) < 0.02;
 
-        if (atTarget) {
+        if (pAtTarget) {
           p.x = p.targetX;
           p.y = p.targetY;
-          const dir = queuedDirRef.current;
-          if (dir) {
-            const v = DIR_VEC[dir];
-            if (!maze[p.y][p.x][v.wall]) {
-              p.targetX = p.x + v.dx;
-              p.targetY = p.y + v.dy;
+
+          // Check corner answer room arrival
+          const roomId = getRoomAt(Math.round(p.x), Math.round(p.y));
+          if (roomId !== null && !snap.wrongRoomIds[roomId]) {
+            roomHandlerRef.current(roomId);
+          }
+
+          // Smooth buffered steering (can turn immediately at intersections)
+          const wanted = queuedDirRef.current;
+          if (wanted) {
+            const vec = DIR_VEC[wanted];
+            const nx = p.x + vec.dx;
+            const ny = p.y + vec.dy;
+            if (!isWall(nx, ny)) {
+              p.targetX = nx;
+              p.targetY = ny;
+              p.dir = wanted;
             }
           }
         } else {
+          // Allow instant 180-degree reversal mid-corridor for ultra-responsive feel
+          const wanted = queuedDirRef.current;
+          if (wanted) {
+            const opposite =
+              (p.dir === "left" && wanted === "right") ||
+              (p.dir === "right" && wanted === "left") ||
+              (p.dir === "up" && wanted === "down") ||
+              (p.dir === "down" && wanted === "up");
+            if (opposite) {
+              const prevX = Math.round(p.targetX - DIR_VEC[p.dir].dx);
+              const prevY = Math.round(p.targetY - DIR_VEC[p.dir].dy);
+              if (!isWall(prevX, prevY)) {
+                p.targetX = prevX;
+                p.targetY = prevY;
+                p.dir = wanted;
+              }
+            }
+          }
+
           const dx = p.targetX - p.x;
           const dy = p.targetY - p.y;
           const dist = Math.hypot(dx, dy);
-          const move = Math.min(dist, playerSpeed * dt);
-          p.x += (dx / dist) * move;
-          p.y += (dy / dist) * move;
-        }
-
-        for (const tok of tokensRef.current) {
-          if (tok.collected) continue;
-          if (Math.hypot(p.x - tok.pos.x, p.y - tok.pos.y) < 0.45) {
-            tok.collected = true;
-            if (tok.isCorrect) {
-              audio.sfx("correct");
-              const timeBonus = Math.max(
-                0,
-                50 - Math.floor((Date.now() - questionStartRef.current) / 400)
-              );
-              const nextScore = score + 120 + timeBonus + (streak >= 2 ? 30 : 0);
-              const nextCorrect = correctCount + 1;
-              const nextStreak = streak + 1;
-              setScore(nextScore);
-              setCorrectCount(nextCorrect);
-              setStreak(nextStreak);
-              setFeedbackAnim("correct");
-              setFeedbackKey((k) => k + 1);
-              setXpBurst({
-                key: Date.now(),
-                label: nextStreak >= 2 ? `+10 · ${nextStreak}x` : "+10",
-              });
-              if (questionIdx + 1 >= questionPool.length) {
-                finishGame(nextCorrect, wrongCount, wrongIds, nextScore);
-              } else {
-                setQuestionIdx((i) => i + 1);
-              }
-            } else {
-              audio.sfx("wrong");
-              const nextLives = lives - 1;
-              const nextWrong = wrongCount + 1;
-              const nextWrongIds = [...wrongIds, currentWord.id];
-              setLives(nextLives);
-              setStreak(0);
-              setWrongCount(nextWrong);
-              setWrongIds(nextWrongIds);
-              setFeedbackAnim("wrong");
-              setFeedbackKey((k) => k + 1);
-              if (nextLives <= 0) {
-                finishGame(correctCount, nextWrong, nextWrongIds, score);
-              }
-            }
-            break;
+          if (dist > 0.0001) {
+            const move = Math.min(dist, cfg.playerSpeed * dt);
+            p.x += (dx / dist) * move;
+            p.y += (dy / dist) * move;
           }
         }
 
-        const enemySpeed = playerSpeed * cfg.enemySpeedRatio * enemySpeedBoost;
-        const nowMs = Date.now();
-        for (const en of enemiesRef.current) {
-          const eAtTarget =
-            Math.abs(en.x - en.targetX) < 0.02 &&
-            Math.abs(en.y - en.targetY) < 0.02;
+        positionEntity(playerElRef.current, p.x, p.y);
 
-          if (eAtTarget) {
-            en.x = en.targetX;
-            en.y = en.targetY;
-            if (nowMs - en.lastBfs >= 400) {
-              en.lastBfs = nowMs;
-              const next = bfsNextStep(
-                maze,
-                { x: Math.round(en.x), y: Math.round(en.y) },
-                { x: Math.round(p.x), y: Math.round(p.y) }
-              );
-              en.targetX = next.x;
-              en.targetY = next.y;
+        // Update Pink & Orange Ghosts
+        const ghostSpeed = cfg.playerSpeed * cfg.ghostSpeedRatio;
+        const nowMs = Date.now();
+        let nextDir0: Dir | null = null;
+        let nextDir1: Dir | null = null;
+
+        ghostsRef.current = ghostsRef.current.map((ghost, idx) => {
+          let gx = ghost.x;
+          let gy = ghost.y;
+          let gtx = ghost.targetX;
+          let gty = ghost.targetY;
+          let gDir = ghost.dir;
+          let lastBfsMs = ghost.lastBfsMs;
+
+          const atTarget = Math.abs(gx - gtx) < 0.02 && Math.abs(gy - gty) < 0.02;
+          if (atTarget) {
+            gx = gtx;
+            gy = gty;
+            if (nowMs - lastBfsMs >= 260) {
+              lastBfsMs = nowMs;
+              // Pink ghost chases player directly; orange ghost alternates slight flank target
+              const goal =
+                idx === 0
+                  ? { x: Math.round(p.x), y: Math.round(p.y) }
+                  : {
+                      x: Math.max(0, Math.min(MAZE_COLS - 1, Math.round(p.x + DIR_VEC[p.dir].dx * 2))),
+                      y: Math.max(0, Math.min(MAZE_ROWS - 1, Math.round(p.y + DIR_VEC[p.dir].dy * 2))),
+                    };
+              const safeGoal = isWall(goal.x, goal.y)
+                ? { x: Math.round(p.x), y: Math.round(p.y) }
+                : goal;
+              const nextStep = bfsNextStep({ x: Math.round(gx), y: Math.round(gy) }, safeGoal, true);
+              const sdx = nextStep.x - Math.round(gx);
+              const sdy = nextStep.y - Math.round(gy);
+              if (sdx < 0) gDir = "left";
+              else if (sdx > 0) gDir = "right";
+              else if (sdy < 0) gDir = "up";
+              else if (sdy > 0) gDir = "down";
+              gtx = nextStep.x;
+              gty = nextStep.y;
+              if (idx === 0 && gDir !== ghost.dir) nextDir0 = gDir;
+              if (idx === 1 && gDir !== ghost.dir) nextDir1 = gDir;
             }
           } else {
-            const dx = en.targetX - en.x;
-            const dy = en.targetY - en.y;
+            const dx = gtx - gx;
+            const dy = gty - gy;
             const dist = Math.hypot(dx, dy);
-            const move = Math.min(dist, enemySpeed * dt);
-            en.x += (dx / dist) * move;
-            en.y += (dy / dist) * move;
+            if (dist > 0.0001) {
+              const move = Math.min(dist, ghostSpeed * dt);
+              gx += (dx / dist) * move;
+              gy += (dy / dist) * move;
+            }
           }
 
-          if (
-            nowMs > invulnUntilRef.current &&
-            Math.hypot(p.x - en.x, p.y - en.y) < 0.45
-          ) {
-            audio.sfx("wrong");
-            invulnUntilRef.current = nowMs + 2000;
-            const nextLives = lives - 1;
-            setLives(nextLives);
-            setStreak(0);
-            setFeedbackAnim("wrong");
-            setFeedbackKey((k) => k + 1);
-            p.x = centerPos.x;
-            p.y = centerPos.y;
-            p.targetX = centerPos.x;
-            p.targetY = centerPos.y;
-            queuedDirRef.current = null;
-            if (nextLives <= 0) {
-              finishGame(correctCount, wrongCount + 1, [...wrongIds, currentWord.id], score);
-            }
-            break;
+          positionEntity(idx === 0 ? ghost0ElRef.current : ghost1ElRef.current, gx, gy);
+
+          if (nowMs > invulnUntilRef.current && Math.hypot(p.x - gx, p.y - gy) < 0.56) {
+            damageHandlerRef.current("Hayalet yakaladı! -1 Can");
           }
+
+          return {
+            ...ghost,
+            x: gx,
+            y: gy,
+            targetX: gtx,
+            targetY: gty,
+            dir: gDir,
+            lastBfsMs,
+          };
+        });
+
+        if (nextDir0 !== null || nextDir1 !== null) {
+          setGhostDirs((prev) => [nextDir0 ?? prev[0], nextDir1 ?? prev[1]]);
         }
       }
 
-      // Warm sunny garden floor checkerboard
-      ctx.fillStyle = "#F4EBD3";
-      ctx.fillRect(0, 0, w, h);
-
-      for (let y = 0; y < size; y++) {
-        for (let x = 0; x < size; x++) {
-          ctx.fillStyle = (x + y) % 2 === 0 ? "#F2E9CF" : "#E8DFC2";
-          ctx.fillRect(offsetX + x * cellSize, offsetY + y * cellSize, cellSize, cellSize);
-        }
-      }
-
-      // Lush emerald hedge walls with top highlight
-      const drawWalls = (stroke: string, width: number, dy = 0) => {
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = width;
-        ctx.lineCap = "round";
-        for (let y = 0; y < size; y++) {
-          for (let x = 0; x < size; x++) {
-            const cell = maze[y][x];
-            const cx = offsetX + x * cellSize;
-            const cy = offsetY + y * cellSize + dy;
-            ctx.beginPath();
-            if (cell.top) {
-              ctx.moveTo(cx, cy);
-              ctx.lineTo(cx + cellSize, cy);
-            }
-            if (cell.right) {
-              ctx.moveTo(cx + cellSize, cy);
-              ctx.lineTo(cx + cellSize, cy + cellSize);
-            }
-            if (cell.bottom) {
-              ctx.moveTo(cx, cy + cellSize);
-              ctx.lineTo(cx + cellSize, cy + cellSize);
-            }
-            if (cell.left) {
-              ctx.moveTo(cx, cy);
-              ctx.lineTo(cx, cy + cellSize);
-            }
-            ctx.stroke();
-          }
-        }
-      };
-
-      drawWalls("#2E5C18", 8, 2.5);
-      drawWalls("#4B8B26", 6.5, 0);
-      drawWalls("#78BD42", 2.5, -1);
-
-      // Warm cream word sign tokens
-      for (const tok of tokensRef.current) {
-        if (tok.collected) continue;
-        const tx = offsetX + (tok.pos.x + 0.5) * cellSize;
-        const ty = offsetY + (tok.pos.y + 0.5) * cellSize;
-        const label = tok.word.en.trim();
-        const boxW = Math.min(cellSize * 1.15, Math.max(cellSize * 0.88, label.length * 7 + 16));
-        const boxH = label.length > 10 && label.includes(" ") ? 34 : 26;
-
-        ctx.save();
-        ctx.shadowColor = "rgba(44, 68, 22, 0.25)";
-        ctx.shadowBlur = 6;
-        ctx.shadowOffsetY = 3;
-        ctx.fillStyle = "#FFFDF5";
-        ctx.strokeStyle = "#E06D2F";
-        ctx.lineWidth = 2.8;
-        ctx.beginPath();
-        ctx.roundRect(tx - boxW / 2, ty - boxH / 2, boxW, boxH, 9);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-
-        ctx.fillStyle = "#2E2012";
-        ctx.font = "800 11px sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        if (label.includes(" ") && label.length > 10) {
-          const parts = label.split(/\s+/);
-          const mid = Math.ceil(parts.length / 2);
-          ctx.fillText(parts.slice(0, mid).join(" "), tx, ty - 6, boxW - 8);
-          ctx.fillText(parts.slice(mid).join(" "), tx, ty + 7, boxW - 8);
-        } else {
-          ctx.fillText(label, tx, ty, boxW - 8);
-        }
-      }
-
-      // Friendly garden guards
-      const guardColors = ["#7E5BEF", "#3B95D6"];
-      for (let ei = 0; ei < enemiesRef.current.length; ei++) {
-        const en = enemiesRef.current[ei];
-        const ex = offsetX + (en.x + 0.5) * cellSize;
-        const ey = offsetY + (en.y + 0.5) * cellSize;
-        ctx.fillStyle = guardColors[ei % guardColors.length];
-        ctx.beginPath();
-        ctx.arc(ex, ey, cellSize * 0.3, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#FFFDF5";
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-        // Cute eyes
-        ctx.fillStyle = "#FFFFFF";
-        ctx.beginPath();
-        ctx.arc(ex - 4.5, ey - 2, 3.6, 0, Math.PI * 2);
-        ctx.arc(ex + 4.5, ey - 2, 3.6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#23192D";
-        ctx.beginPath();
-        ctx.arc(ex - 4.5, ey - 2, 1.8, 0, Math.PI * 2);
-        ctx.arc(ex + 4.5, ey - 2, 1.8, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Cheerful orange player
-      const p = playerRef.current;
-      const px = offsetX + (p.x + 0.5) * cellSize;
-      const py = offsetY + (p.y + 0.5) * cellSize;
-      const isInvuln = Date.now() < invulnUntilRef.current;
-      ctx.globalAlpha = isInvuln ? 0.58 : 1;
-      ctx.fillStyle = "#FF7A35";
-      ctx.beginPath();
-      ctx.arc(px, py, cellSize * 0.32, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#FFFDF5";
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      // Smile & eyes
-      ctx.fillStyle = "#3A2112";
-      ctx.beginPath();
-      ctx.arc(px - 4, py - 3, 2, 0, Math.PI * 2);
-      ctx.arc(px + 4, py - 3, 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#3A2112";
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.arc(px, py + 1, 5, 0.2, Math.PI - 0.2);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-
-      rafId = requestAnimationFrame(step);
+      rafId = window.requestAnimationFrame(step);
     };
 
-    rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
-  }, [
-    paused,
-    result,
-    level,
-    cfg.enemySpeedRatio,
-    audio,
-    score,
-    streak,
-    correctCount,
-    wrongCount,
-    wrongIds,
-    lives,
-    currentWord,
-    questionIdx,
-    questionPool.length,
-    centerPos,
-    finishGame,
-  ]);
+    rafId = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [cfg.ghostSpeedRatio, cfg.playerSpeed]);
 
-  const resetGame = (pool: Word[], nextLevel?: number) => {
-    if (typeof nextLevel === "number") setLevel(nextLevel);
-    setQuestionPool(pool);
+  const handleToggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    audio.setMuted(next);
+  };
+
+  const resetRound = (nextQuestions: MazeQuestion[]) => {
+    if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
+    if (invulnTimerRef.current) clearTimeout(invulnTimerRef.current);
+    if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+    audio.sfx("click");
+    roundLockedRef.current = false;
+    setQuestions(nextQuestions);
     setQuestionIdx(0);
     setScore(0);
     setLives(cfg.lives);
-    setStreak(0);
-    setFeedbackAnim(null);
-    setXpBurst(null);
     setCorrectCount(0);
     setWrongCount(0);
-    setWrongIds([]);
-    setElapsedSec(0);
-    setPaused(false);
-    setResult(null);
+    setWrongWords([]);
+    setSolvedRoomId(null);
+    setWrongRoomIds({});
+    setBanner(null);
+    setFinishedResult(null);
+    setEndReason(null);
     startTimeRef.current = Date.now();
+    reportedRef.current = false;
+    resetPlayerToCenter(true);
+    resetGhosts();
   };
 
+  const handleNewRound = () => {
+    resetRound(buildMazeQuestions(words, distractors, TOTAL_MAZE_QUESTIONS, false));
+  };
+
+  const handleReplayWrong = () => {
+    if (wrongWords.length === 0) return;
+    resetRound(buildMazeQuestions(wrongWords, [...words, ...distractors], wrongWords.length, true));
+  };
+
+  const reward = finishedResult ? calcReward(finishedResult) : null;
+  const entityW = `${100 / MAZE_COLS}%`;
+  const entityH = `${100 / MAZE_ROWS}%`;
+
   return (
-    <GameShell
-      title="Labirent Avcısı"
-      variant="garden"
-      level={level}
-      score={score}
-      lives={lives}
-      maxLives={cfg.lives}
-      progressPct={Math.round((questionIdx / Math.max(1, questionPool.length)) * 100)}
-      combo={streak}
-      xpBurst={xpBurst}
-      feedbackAnim={feedbackAnim}
-      feedbackKey={feedbackKey}
-      elapsedSec={elapsedSec}
-      paused={paused}
-      onTogglePause={() => setPaused((p) => !p)}
-      onBack={onBack}
-      howToPlaySteps={[
-        "Üstteki Türkçe ipucuna göre doğru İngilizce kelimeyi bul.",
-        "Yön tuşları, kaydırma veya alt kısımdaki düğmelerle bahçe labirentinde ilerle.",
-        "Bahçe bekçilerine yakalanmadan doğru kelime tabelasını topla!",
-      ]}
-      result={result}
-      onReplay={() => resetGame(shufflePool(words).slice(0, TOTAL_MAZE_QUESTIONS), level + 1)}
-      onReplayWrong={() => {
-        const wrongWords = words.filter((w) => result?.wrongItemIds.includes(w.id));
-        resetGame(
-          wrongWords.length > 0
-            ? shufflePool(wrongWords)
-            : shufflePool(words).slice(0, TOTAL_MAZE_QUESTIONS)
-        );
-      }}
-      onOtherGame={onOtherGame}
+    <div
+      key={shakeKey > 0 ? `shake-${shakeKey}` : "mc-root"}
+      className={`mc-root ${shakeKey > 0 ? "mc-root--shake" : ""}`}
     >
-      <div className="flex-1 min-h-0 flex flex-col gap-2">
-        <div className="shrink-0 flex items-center justify-between gap-2.5 bg-[#FFFDF5]/95 border-2 border-[#A8CC7B] rounded-2xl px-3 py-2 shadow-[0_4px_0_rgba(78,125,32,0.16)]">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <WordImageThumb
-              english={currentWord.en}
-              turkish={currentWord.tr}
-              wordId={currentWord.id}
-              imageUrl={currentWord.imageUrl}
-              size="sm"
-              className="border-[#BDD69A] bg-[#F2F8E6] shrink-0"
-            />
-            <div className="min-w-0">
-              <div className="text-[11px] font-bold text-[#4D7028]">
-                Soru {questionIdx + 1} / {questionPool.length}
-              </div>
-              <div className="game-prompt-safe font-[family-name:var(--font-sora)] font-extrabold text-[#223E17]">
-                {currentWord.tr}
-              </div>
+      {flashKey > 0 && <div key={flashKey} className="mc-hit-flash" aria-hidden="true" />}
+
+      {/* Top HUD Bar */}
+      <header className="mc-topbar">
+        <div className="mc-topbar-inner">
+          <div className="mc-hud-left">
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onBack();
+              }}
+              aria-label="Oyunlara dön"
+              className="mc-hud-btn mc-hud-btn--square"
+            >
+              <ArrowLeft size={18} />
+            </button>
+
+            <div
+              key={scoreBumpKey}
+              className={`mc-stat mc-stat--score ${scoreBumpKey > 0 ? "mc-stat--bump" : ""}`}
+              aria-label={`Skor: ${score}`}
+            >
+              <span className="mc-stat-label">SKOR</span>
+              <span className="mc-stat-val">{score}</span>
+            </div>
+
+            <div className="mc-stat" aria-live="polite">
+              <span className="mc-stat-label">SORU</span>
+              <span className="mc-stat-val">
+                {totalQuestions > 0 ? `${Math.min(questionIdx + 1, totalQuestions)}/${totalQuestions}` : "0/0"}
+              </span>
             </div>
           </div>
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              audio.speak(currentWord.en);
-            }}
-            aria-label="Kelimeyi seslendir"
-            className="game-touch-target px-3 rounded-xl bg-[#E06834] border-2 border-[#AD4618] text-white flex items-center gap-1.5 font-extrabold active:scale-95 transition shrink-0 cursor-pointer shadow-[0_3px_0_#913711]"
-          >
-            <Volume2 className="w-5 h-5" />
-          </button>
-        </div>
 
-        <div className="flex-1 min-h-0 flex items-center justify-center overflow-hidden">
-          <canvas
-            ref={canvasRef}
-            width={440}
-            height={440}
-            style={{ touchAction: "none" }}
+          <div className="mc-hud-right">
+            <div className="mc-hearts" aria-label={`Can: ${lives} / ${MAX_LIVES}`}>
+              {Array.from({ length: cfg.lives }).map((_, idx) => (
+                <Heart
+                  key={idx}
+                  size={16}
+                  fill={idx < lives ? "#EF4444" : "rgba(255,255,255,0.16)"}
+                  color={idx < lives ? "#FECACA" : "rgba(255,255,255,0.3)"}
+                />
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                audio.sfx("click");
+                setShowHelp(true);
+              }}
+              aria-label="Yardım"
+              className="mc-hud-btn"
+            >
+              <HelpCircle size={17} />
+              <span className="mc-hud-btn-label">Yardım</span>
+            </button>
+
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                handleToggleMute();
+              }}
+              aria-label={muted ? "Sesi aç" : "Sesi kapat"}
+              className={`mc-hud-btn mc-hud-btn--square ${muted ? "mc-hud-btn--muted" : ""}`}
+            >
+              {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Prompt Banner above Maze */}
+      {currentQuestion && (
+        <section className="mc-prompt-wrap" aria-label="Soru alanı">
+          <div className="mc-prompt-box">
+            {xpToastKey > 0 && (
+              <span key={xpToastKey} className="mc-xp-toast" aria-hidden="true">
+                +{POINTS_PER_CORRECT} XP
+              </span>
+            )}
+            <h1 className="mc-prompt-text">
+              {currentQuestion.promptPrefix}{" "}
+              <span className="mc-prompt-highlight">{currentQuestion.promptHighlight}</span>{" "}
+              {currentQuestion.promptSuffix}
+            </h1>
+          </div>
+        </section>
+      )}
+
+      {/* Main Play Stage: Neon Maze + Circular D-Pad */}
+      <main className="mc-main">
+        <div className="mc-board-wrap">
+          <div
+            ref={boardRef}
+            className="mc-board"
             onTouchStart={(e) => {
               const t = e.touches[0];
               if (t) swipeStartRef.current = { x: t.clientX, y: t.clientY };
@@ -596,7 +737,7 @@ export default function LabirentAvcisiGame({
               const dx = t.clientX - swipeStartRef.current.x;
               const dy = t.clientY - swipeStartRef.current.y;
               if (Math.max(Math.abs(dx), Math.abs(dy)) > 18) {
-                queuedDirRef.current =
+                const nextDir: Dir =
                   Math.abs(dx) > Math.abs(dy)
                     ? dx > 0
                       ? "right"
@@ -604,66 +745,328 @@ export default function LabirentAvcisiGame({
                     : dy > 0
                       ? "down"
                       : "up";
+                setDirection(nextDir);
                 swipeStartRef.current = { x: t.clientX, y: t.clientY };
               }
             }}
             onTouchEnd={() => {
               swipeStartRef.current = null;
+              setActiveDir(null);
             }}
-            className="max-h-full max-w-full aspect-square rounded-2xl border-4 border-[#5C8F2E] shadow-[0_8px_0_rgba(46,92,24,0.28)] touch-none select-none block"
-          />
+            aria-label="Neon mavi labirent oyun alanı"
+          >
+            {/* Glowing Neon Blue Maze Grid */}
+            <div className="mc-floor-grid" aria-hidden="true">
+              {NEON_MAZE_WALLS.map((row, y) =>
+                row.map((cell, x) => {
+                  const insideRoom = ANSWER_ROOMS.some(
+                    (r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h
+                  );
+                  return (
+                    <div key={`${x}-${y}`} className="mc-floor-cell">
+                      {cell === 1 ? (
+                        <div className="mc-wall" />
+                      ) : !insideRoom ? (
+                        <span className="mc-floor-dot" />
+                      ) : null}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* 4 Corner Dashed Answer Rooms */}
+            {currentQuestion &&
+              ANSWER_ROOMS.map((room) => {
+                const opt = currentQuestion.options[room.id];
+                const isSolved = solvedRoomId === room.id;
+                const isWrong = Boolean(wrongRoomIds[room.id]);
+                return (
+                  <div
+                    key={`${currentQuestion.id}_room_${room.id}`}
+                    className={`mc-room ${
+                      isSolved ? "mc-room--correct" : isWrong ? "mc-room--wrong" : ""
+                    }`}
+                    style={{
+                      left: `${(room.x / MAZE_COLS) * 100}%`,
+                      top: `${(room.y / MAZE_ROWS) * 100}%`,
+                      width: `${(room.w / MAZE_COLS) * 100}%`,
+                      height: `${(room.h / MAZE_ROWS) * 100}%`,
+                    }}
+                  >
+                    <span className="mc-room-label">{opt.word.en}</span>
+                  </div>
+                );
+              })}
+
+            {/* Pink & Orange Chaser Ghosts */}
+            <div
+              ref={ghost0ElRef}
+              className="mc-entity"
+              style={{ width: entityW, height: entityH }}
+              aria-hidden="true"
+            >
+              <div className="mc-ghost-wrap mc-ghost-wrap--pink">
+                <GhostSvg color="pink" dir={ghostDirs[0]} />
+              </div>
+            </div>
+
+            <div
+              ref={ghost1ElRef}
+              className="mc-entity"
+              style={{ width: entityW, height: entityH }}
+              aria-hidden="true"
+            >
+              <div className="mc-ghost-wrap mc-ghost-wrap--orange">
+                <GhostSvg color="orange" dir={ghostDirs[1]} />
+              </div>
+            </div>
+
+            {/* Glowing Yellow Star Player */}
+            <div
+              ref={playerElRef}
+              className="mc-entity"
+              style={{ width: entityW, height: entityH }}
+              aria-hidden="true"
+            >
+              <div className={`mc-star-wrap ${invulnActive ? "mc-star-wrap--invuln" : ""}`}>
+                <Star size={30} fill="#FDE047" color="#FEF9C3" strokeWidth={2.2} />
+              </div>
+            </div>
+
+            {/* Status Toast inside Board */}
+            {banner && (
+              <div
+                role="status"
+                aria-live="polite"
+                className={`mc-status-banner ${
+                  banner.kind === "correct"
+                    ? "mc-status-banner--correct"
+                    : "mc-status-banner--wrong"
+                }`}
+              >
+                {banner.text}
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Warm Tactile Mobile D-Pad */}
-        <div className="shrink-0 grid grid-cols-3 gap-1.5 max-w-[196px] mx-auto pt-0.5 sm:hidden">
-          <div />
-          <button
-            type="button"
-            aria-label="Yukarı"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              queuedDirRef.current = "up";
-            }}
-            className="game-btn-3d min-h-[50px] min-w-[54px] flex items-center justify-center rounded-2xl bg-[#FFFDF5] border-2 border-[#6B9F35] text-[#284B18] shadow-[0_4px_0_#4F7B22] active:bg-[#7BB83B] active:text-white cursor-pointer"
-          >
-            <ArrowUp className="w-6 h-6" />
-          </button>
-          <div />
-          <button
-            type="button"
-            aria-label="Sola"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              queuedDirRef.current = "left";
-            }}
-            className="game-btn-3d min-h-[50px] min-w-[54px] flex items-center justify-center rounded-2xl bg-[#FFFDF5] border-2 border-[#6B9F35] text-[#284B18] shadow-[0_4px_0_#4F7B22] active:bg-[#7BB83B] active:text-white cursor-pointer"
-          >
-            <ArrowLeft className="w-6 h-6" />
-          </button>
-          <button
-            type="button"
-            aria-label="Aşağı"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              queuedDirRef.current = "down";
-            }}
-            className="game-btn-3d min-h-[50px] min-w-[54px] flex items-center justify-center rounded-2xl bg-[#FFFDF5] border-2 border-[#6B9F35] text-[#284B18] shadow-[0_4px_0_#4F7B22] active:bg-[#7BB83B] active:text-white cursor-pointer"
-          >
-            <ArrowDown className="w-6 h-6" />
-          </button>
-          <button
-            type="button"
-            aria-label="Sağa"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              queuedDirRef.current = "right";
-            }}
-            className="game-btn-3d min-h-[50px] min-w-[54px] flex items-center justify-center rounded-2xl bg-[#FFFDF5] border-2 border-[#6B9F35] text-[#284B18] shadow-[0_4px_0_#4F7B22] active:bg-[#7BB83B] active:text-white cursor-pointer"
-          >
-            <ArrowRight className="w-6 h-6" />
-          </button>
+        {/* Circular D-Pad (>= 52x52px touch targets, instant onPointerDown) */}
+        <div className="mc-dpad-zone" aria-label="Yön tuşları">
+          <div className="mc-dpad">
+            <div />
+            <button
+              type="button"
+              aria-label="Yukarı"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                setDirection("up");
+              }}
+              onPointerUp={() => setActiveDir(null)}
+              onPointerCancel={() => setActiveDir(null)}
+              className={`mc-dpad-btn ${activeDir === "up" ? "mc-dpad-btn--active" : ""}`}
+            >
+              <ArrowUp size={26} strokeWidth={3} />
+            </button>
+            <div />
+
+            <button
+              type="button"
+              aria-label="Sol"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                setDirection("left");
+              }}
+              onPointerUp={() => setActiveDir(null)}
+              onPointerCancel={() => setActiveDir(null)}
+              className={`mc-dpad-btn ${activeDir === "left" ? "mc-dpad-btn--active" : ""}`}
+            >
+              <ArrowLeft size={26} strokeWidth={3} />
+            </button>
+            <div className="mc-dpad-center" aria-hidden="true" />
+            <button
+              type="button"
+              aria-label="Sağ"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                setDirection("right");
+              }}
+              onPointerUp={() => setActiveDir(null)}
+              onPointerCancel={() => setActiveDir(null)}
+              className={`mc-dpad-btn ${activeDir === "right" ? "mc-dpad-btn--active" : ""}`}
+            >
+              <ArrowRight size={26} strokeWidth={3} />
+            </button>
+
+            <div />
+            <button
+              type="button"
+              aria-label="Aşağı"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                setDirection("down");
+              }}
+              onPointerUp={() => setActiveDir(null)}
+              onPointerCancel={() => setActiveDir(null)}
+              className={`mc-dpad-btn ${activeDir === "down" ? "mc-dpad-btn--active" : ""}`}
+            >
+              <ArrowDown size={26} strokeWidth={3} />
+            </button>
+            <div />
+          </div>
         </div>
-      </div>
-    </GameShell>
+      </main>
+
+      {/* Help Modal */}
+      {showHelp && (
+        <div
+          className="mc-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mc-help-title"
+          onClick={() => setShowHelp(false)}
+        >
+          <div className="mc-modal" onClick={(e) => e.stopPropagation()}>
+            <h2 id="mc-help-title" className="mc-modal-title">
+              Nasıl Oynanır?
+            </h2>
+            <ol className="mc-steps">
+              <li className="mc-step">
+                <span className="mc-step-num">1</span>
+                <span>Labirentin üstündeki soruda sorulan Türkçe kelimenin İngilizcesini bul.</span>
+              </li>
+              <li className="mc-step">
+                <span className="mc-step-num">2</span>
+                <span>Yuvarlak yön tuşları (D-Pad), labirentte kaydırma veya klavye ok / WASD tuşlarıyla sarı yıldızı doğru köşe odasına götür.</span>
+              </li>
+              <li className="mc-step">
+                <span className="mc-step-num">3</span>
+                <span>Pembe ve turuncu hayaletlerden kaç! Doğru oda yeşil parlayıp +10 XP verir; yanlış oda veya hayalet 1 kalp götürür.</span>
+              </li>
+            </ol>
+            <button
+              type="button"
+              onClick={() => setShowHelp(false)}
+              className="mc-action-btn mc-action-btn--green"
+            >
+              Anladım
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Result Screen */}
+      {finishedResult && reward && (
+        <div
+          className="mc-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mc-result-title"
+        >
+          <div className="mc-modal">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={
+                endReason === "completed" && reward.stars >= 2
+                  ? GAME_MASCOT_ASSETS.celebratingSrc
+                  : endReason === "lives_out"
+                    ? GAME_MASCOT_ASSETS.thinkingSrc
+                    : GAME_MASCOT_ASSETS.happySrc
+              }
+              alt="Maskot baykuş"
+              referrerPolicy="no-referrer"
+              className="mc-modal-mascot"
+            />
+            <div>
+              <h2 id="mc-result-title" className="mc-modal-title">
+                {endReason === "lives_out"
+                  ? "Canların Bitti!"
+                  : wrongWords.length === 0
+                    ? "Muhteşem! Kusursuz Kaçış!"
+                    : "Tebrikler! 10 Soru Tamamlandı"}
+              </h2>
+              <p className="mc-modal-sub">
+                {endReason === "lives_out"
+                  ? `${correctCount} doğru odaya ulaştın · Hayaletleri atlatıp tekrar dene!`
+                  : `${totalQuestions} soruda ${correctCount} doğru · +${reward.xp} XP`}
+              </p>
+            </div>
+
+            <div className="mc-stats-grid">
+              <div className="mc-tile mc-tile--green">
+                <span className="mc-tile-label">Doğru</span>
+                <span className="mc-tile-val">{correctCount}</span>
+              </div>
+              <div className="mc-tile mc-tile--red">
+                <span className="mc-tile-label">Yanlış</span>
+                <span className="mc-tile-val">{wrongCount}</span>
+              </div>
+              <div className="mc-tile">
+                <span className="mc-tile-label">Skor</span>
+                <span className="mc-tile-val">{score}</span>
+              </div>
+              <div className="mc-tile mc-tile--amber">
+                <span className="mc-tile-label">Yıldız</span>
+                <span className="mc-tile-val">
+                  <Star size={16} fill="#FDE047" color="#F59E0B" />
+                  {reward.stars}
+                </span>
+              </div>
+            </div>
+
+            {wrongWords.length > 0 && (
+              <div className="mc-wrong-list">
+                <div className="mc-wrong-title">
+                  Zorlandığın Kelimeler ({wrongWords.length})
+                </div>
+                {wrongWords.map((w) => (
+                  <div key={w.id} className="mc-wrong-row">
+                    <div>
+                      <div className="mc-wrong-en">{w.en}</div>
+                      <div className="mc-wrong-tr">{w.tr}</div>
+                    </div>
+                    <AddToNotebookButton
+                      word={w.en}
+                      meaning={w.tr}
+                      unit={w.category}
+                      variant="light"
+                      compact
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="mc-actions">
+              <button
+                type="button"
+                onClick={handleNewRound}
+                className="mc-action-btn mc-action-btn--green"
+              >
+                <RotateCcw size={17} />
+                Yeni Tur Oyna
+              </button>
+              <button
+                type="button"
+                onClick={handleReplayWrong}
+                disabled={wrongWords.length === 0}
+                className="mc-action-btn mc-action-btn--orange"
+              >
+                Yanlışlarımla Tekrar Oyna
+                {wrongWords.length > 0 ? ` (${wrongWords.length})` : ""}
+              </button>
+              <button
+                type="button"
+                onClick={onOtherGame}
+                className="mc-action-btn mc-action-btn--ghost"
+              >
+                <Compass size={17} />
+                Farklı Oyun Seç
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
