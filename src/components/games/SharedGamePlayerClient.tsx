@@ -56,6 +56,10 @@ const KartYarisiGame = dynamic(
   () => import("@/games/kart-yarisi/KartYarisiGame"),
   { ssr: false }
 );
+const PatronSavasiGame = dynamic(
+  () => import("@/games/patron-savasi/PatronSavasiGame"),
+  { ssr: false }
+);
 
 type VocabSlug =
   | "kostebek-yakala"
@@ -65,6 +69,7 @@ type VocabSlug =
   | "kisa-cevap"
   | "blok-cek"
   | "kart-yarisi"
+  | "patron-savasi"
   | "matching"
   | "quiz_marathon"
   | "labirent-avcisi"
@@ -78,6 +83,7 @@ const VOCAB_MODES: Array<{ slug: VocabSlug; label: string }> = [
   { slug: "kisa-cevap", label: "Kısa Cevap" },
   { slug: "blok-cek", label: "Blok Çek" },
   { slug: "kart-yarisi", label: "Kart Yarışı" },
+  { slug: "patron-savasi", label: "Patron Savaşı" },
   { slug: "matching", label: "Eşleştirme" },
   { slug: "quiz_marathon", label: "Quiz" },
   { slug: "labirent-avcisi", label: "Labirent" },
@@ -412,6 +418,18 @@ export default function SharedGamePlayerClient({
                   key={`shared-kartyarisi-${difficulty}`}
                   words={pack.payload.words}
                   distractors={effectiveDistractors}
+                  difficulty={difficulty}
+                  onBack={() => window.history.back()}
+                  onOtherGame={() => setActiveSlug("balon-patlat")}
+                />
+              )}
+              {activeSlug === "patron-savasi" && (
+                <PatronSavasiGame
+                  key={`shared-patronsavasi-${difficulty}`}
+                  words={pack.payload.words}
+                  distractors={effectiveDistractors}
+                  grammarQuestions={pack.payload.grammarQuestions}
+                  unitSlug={pack.payload.unitSlug}
                   difficulty={difficulty}
                   onBack={() => window.history.back()}
                   onOtherGame={() => setActiveSlug("balon-patlat")}

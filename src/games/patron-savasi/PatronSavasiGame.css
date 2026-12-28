@@ -1,0 +1,1445 @@
+/* ==========================================================================
+   PATRON SAVAŞI (BOSS BATTLE) — Dark Plum / Anthracite / Electric Purple RPG
+   Vanilla CSS · Zero extra libraries · 100dvh responsive mobile & desktop
+   ========================================================================== */
+
+.ps-root {
+  --ps-bg-deep: #110b1c;
+  --ps-bg-plum: #241335;
+  --ps-bg-anth: #1a1824;
+  --ps-purple: #9333ea;
+  --ps-purple-bright: #c084fc;
+  --ps-cyan: #38bdf8;
+  --ps-crimson: #dc2626;
+  --ps-crimson-bright: #ff4d6d;
+  --ps-gold: #fbbf24;
+  --ps-emerald: #10b981;
+  --ps-surface: rgba(20, 14, 34, 0.86);
+  --ps-surface-card: rgba(31, 20, 50, 0.92);
+  --ps-border: rgba(168, 85, 247, 0.42);
+  --ps-text: #f5f2ff;
+  --ps-muted: #c2b6dc;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100dvh;
+  flex: 1 1 auto;
+  overflow: hidden;
+  box-sizing: border-box;
+  color: var(--ps-text);
+  font-family: var(--font-dm-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background:
+    radial-gradient(ellipse 70% 48% at 22% 28%, rgba(124, 58, 237, 0.24), transparent 64%),
+    radial-gradient(ellipse 68% 48% at 82% 26%, rgba(190, 18, 60, 0.26), transparent 66%),
+    linear-gradient(180deg, #120b1f 0%, #1d122e 48%, #13101d 100%);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ps-root *,
+.ps-root *::before,
+.ps-root *::after {
+  box-sizing: border-box;
+}
+
+.arcade-launcher-shell .ps-root {
+  min-height: 0;
+  height: 100%;
+}
+
+/* Escalating arena mood based on Boss HP phase */
+.ps-root--phase-enraged {
+  background:
+    radial-gradient(ellipse 70% 52% at 22% 28%, rgba(124, 58, 237, 0.22), transparent 64%),
+    radial-gradient(ellipse 74% 58% at 80% 24%, rgba(220, 38, 38, 0.36), transparent 65%),
+    linear-gradient(180deg, #18091e 0%, #26102b 48%, #160c18 100%);
+}
+
+.ps-root--phase-critical {
+  background:
+    radial-gradient(ellipse 76% 58% at 78% 24%, rgba(239, 68, 68, 0.45), transparent 62%),
+    radial-gradient(ellipse 68% 52% at 22% 28%, rgba(168, 85, 247, 0.32), transparent 64%),
+    linear-gradient(180deg, #21091d 0%, #310e24 50%, #190a16 100%);
+}
+
+.ps-root--victory {
+  background:
+    radial-gradient(ellipse 80% 58% at 50% 20%, rgba(251, 191, 36, 0.3), transparent 65%),
+    radial-gradient(ellipse 72% 48% at 25% 32%, rgba(139, 92, 246, 0.38), transparent 66%),
+    linear-gradient(180deg, #1e1240 0%, #2b1854 52%, #18112b 100%);
+}
+
+.ps-root--screen-shake {
+  animation: ps-screen-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+/* ---------- Top Control Bar ---------- */
+.ps-topbar {
+  position: relative;
+  z-index: 30;
+  flex-shrink: 0;
+  padding: 8px 12px 6px;
+  border-bottom: 1px solid rgba(168, 85, 247, 0.22);
+  background: rgba(14, 9, 25, 0.72);
+  backdrop-filter: blur(8px);
+}
+
+.ps-topbar-inner {
+  max-width: 980px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ps-hud-left,
+.ps-hud-right {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ps-hud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 42px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(192, 132, 252, 0.35);
+  background: rgba(34, 22, 56, 0.85);
+  color: #f3e8ff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+  white-space: nowrap;
+}
+
+.ps-hud-btn:hover {
+  border-color: rgba(216, 180, 254, 0.75);
+  background: rgba(54, 32, 86, 0.92);
+}
+
+.ps-hud-btn:active {
+  transform: translateY(1px);
+}
+
+.ps-hud-btn--square {
+  padding: 0;
+  width: 42px;
+}
+
+.ps-hud-btn--muted {
+  color: #8f84ab;
+}
+
+.ps-hud-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(192, 132, 252, 0.3);
+  background: rgba(24, 16, 40, 0.84);
+}
+
+.ps-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.ps-stat-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: #b4a5d6;
+}
+
+.ps-stat-val {
+  font-family: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #faf5ff;
+}
+
+.ps-stat--score .ps-stat-val {
+  color: var(--ps-gold);
+}
+
+.ps-stat--bump {
+  animation: ps-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ps-stat-sep {
+  width: 1px;
+  height: 16px;
+  background: rgba(192, 132, 252, 0.28);
+}
+
+/* ---------- Main Vertical Stack ---------- */
+.ps-main {
+  position: relative;
+  z-index: 10;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ==========================================================================
+   RPG BATTLE ARENA
+   ========================================================================== */
+.ps-arena {
+  position: relative;
+  flex: 1 1 50%;
+  min-height: 225px;
+  max-height: 410px;
+  width: 100%;
+  border-radius: 18px;
+  border: 1.5px solid rgba(168, 85, 247, 0.4);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background:
+    radial-gradient(circle at 22% 45%, rgba(56, 189, 248, 0.14), transparent 45%),
+    radial-gradient(circle at 78% 42%, rgba(220, 38, 38, 0.22), transparent 48%),
+    linear-gradient(180deg, #160c26 0%, #241338 56%, #140f1d 100%);
+  box-shadow:
+    inset 0 0 60px rgba(0, 0, 0, 0.55),
+    0 14px 36px rgba(0, 0, 0, 0.42);
+}
+
+/* Architectural Citadel Backdrop */
+.ps-arena-arch {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ps-arch-pillar {
+  position: absolute;
+  top: 0;
+  bottom: 24%;
+  width: clamp(22px, 5vw, 52px);
+  background: linear-gradient(90deg, rgba(12, 8, 22, 0.86) 0%, rgba(46, 30, 72, 0.65) 48%, rgba(12, 8, 22, 0.86) 100%);
+  border-left: 1px solid rgba(192, 132, 252, 0.18);
+  border-right: 1px solid rgba(192, 132, 252, 0.12);
+}
+
+.ps-arch-pillar--l1 { left: 3%; }
+.ps-arch-pillar--l2 { left: 24%; opacity: 0.45; transform: scaleX(0.7); }
+.ps-arch-pillar--r2 { right: 24%; opacity: 0.45; transform: scaleX(0.7); }
+.ps-arch-pillar--r1 { right: 3%; }
+
+.ps-arch-ring {
+  position: absolute;
+  left: 50%;
+  top: 10%;
+  transform: translateX(-50%);
+  width: clamp(220px, 48vw, 460px);
+  height: clamp(220px, 48vw, 460px);
+  border-radius: 50%;
+  border: 2px solid rgba(192, 132, 252, 0.16);
+  box-shadow:
+    inset 0 0 40px rgba(147, 51, 234, 0.14),
+    0 0 36px rgba(147, 51, 234, 0.12);
+}
+
+.ps-arch-line {
+  position: absolute;
+  top: 18%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(192, 132, 252, 0.55), transparent);
+}
+
+.ps-arch-line--left {
+  left: 6%;
+  width: 34%;
+  transform: rotate(12deg);
+}
+
+.ps-arch-line--right {
+  right: 6%;
+  width: 34%;
+  transform: rotate(-12deg);
+  background: linear-gradient(90deg, transparent, rgba(244, 63, 94, 0.55), transparent);
+}
+
+/* Floating Ambient Arena Particles */
+.ps-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ps-mote {
+  position: absolute;
+  bottom: 18%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(192, 132, 252, 0.72);
+  box-shadow: 0 0 10px rgba(192, 132, 252, 0.85);
+  animation: ps-mote-rise var(--dur, 4.5s) linear var(--del, 0s) infinite;
+}
+
+.ps-mote--crimson {
+  background: rgba(251, 113, 133, 0.8);
+  box-shadow: 0 0 10px rgba(244, 63, 94, 0.9);
+}
+
+.ps-mote--gold {
+  background: rgba(253, 224, 71, 0.9);
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.95);
+  width: 6px;
+  height: 6px;
+}
+
+/* Perspective Stone Battle Platform */
+.ps-platform {
+  position: absolute;
+  left: -6%;
+  right: -6%;
+  bottom: -2%;
+  height: 36%;
+  z-index: 3;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.04) 0px,
+      rgba(255, 255, 255, 0.04) 2px,
+      transparent 2px,
+      transparent 72px
+    ),
+    linear-gradient(180deg, #32244a 0%, #231936 42%, #130e1e 100%);
+  border-top: 2px solid rgba(192, 132, 252, 0.42);
+  clip-path: polygon(8% 0%, 92% 0%, 100% 100%, 0% 100%);
+  box-shadow: inset 0 14px 28px rgba(168, 85, 247, 0.16);
+}
+
+.ps-platform-rune {
+  position: absolute;
+  left: 50%;
+  top: 26%;
+  transform: translateX(-50%);
+  width: clamp(190px, 46vw, 440px);
+  height: 46%;
+  border-radius: 50%;
+  border: 2px solid rgba(192, 132, 252, 0.34);
+  box-shadow:
+    inset 0 0 24px rgba(147, 51, 234, 0.25),
+    0 0 20px rgba(147, 51, 234, 0.22);
+}
+
+/* ---------- Combatants Row ---------- */
+.ps-arena-fighters {
+  position: relative;
+  z-index: 6;
+  width: 100%;
+  height: 100%;
+  padding: 12px 16px 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.2fr);
+  align-items: end;
+  gap: 6px;
+}
+
+.ps-fighter-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  min-width: 0;
+}
+
+.ps-fighter-col--knight {
+  z-index: 8;
+}
+
+.ps-fighter-col--boss {
+  z-index: 7;
+}
+
+/* Ground Contact Shadows */
+.ps-fighter-shadow {
+  position: absolute;
+  bottom: 2px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 50%, rgba(5, 2, 12, 0.78) 0%, rgba(5, 2, 12, 0) 76%);
+  pointer-events: none;
+}
+
+.ps-fighter-shadow--knight {
+  width: clamp(92px, 16vw, 150px);
+}
+
+.ps-fighter-shadow--boss {
+  width: clamp(128px, 22vw, 210px);
+}
+
+/* Status Bars Above Characters */
+.ps-fighter-hud {
+  position: relative;
+  z-index: 10;
+  margin-bottom: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  max-width: 240px;
+}
+
+.ps-fighter-name {
+  font-family: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(11px, 1.9vw, 13px);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #f3e8ff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.68);
+  white-space: nowrap;
+}
+
+.ps-fighter-name--boss {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #ffe4e6;
+}
+
+.ps-boss-phase-tag {
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(147, 51, 234, 0.45);
+  border: 1px solid rgba(216, 180, 254, 0.45);
+  color: #f5d0fe;
+}
+
+.ps-boss-phase-tag--enraged,
+.ps-boss-phase-tag--critical {
+  background: rgba(220, 38, 38, 0.6);
+  border-color: rgba(254, 202, 202, 0.72);
+  color: #fff1f2;
+}
+
+/* Knight 4-Heart Meter */
+.ps-hearts-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: rgba(15, 10, 28, 0.76);
+  border: 1px solid rgba(192, 132, 252, 0.34);
+}
+
+.ps-heart {
+  display: inline-flex;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.ps-heart--empty {
+  opacity: 0.32;
+  transform: scale(0.84);
+}
+
+.ps-heart--lost {
+  animation: ps-heart-break 0.48s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+/* Boss 10-Segment Red HP Bar */
+.ps-boss-hp-wrap {
+  width: 100%;
+  max-width: 228px;
+  padding: 4px 5px;
+  border-radius: 9px;
+  background: rgba(15, 8, 22, 0.85);
+  border: 1px solid rgba(244, 63, 94, 0.45);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+}
+
+.ps-boss-hp-grid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 2.5px;
+}
+
+.ps-boss-seg {
+  height: 11px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  transition: background-color 0.28s ease, transform 0.28s ease, box-shadow 0.28s ease;
+}
+
+.ps-boss-seg--full {
+  background: linear-gradient(180deg, #ff5d78 0%, #dc2626 65%, #991b1b 100%);
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.55);
+}
+
+.ps-boss-seg--critical {
+  background: linear-gradient(180deg, #fda4af 0%, #ff1e42 60%, #9f1239 100%);
+  animation: ps-pulse-crit 0.65s ease-in-out infinite;
+}
+
+.ps-boss-hp-meta {
+  margin-top: 2px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fecdd3;
+}
+
+/* Center VS Emblem */
+.ps-vs-zone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  padding: 0 4px 18px;
+  pointer-events: none;
+}
+
+.ps-vs-badge {
+  font-family: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(16px, 3vw, 24px);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f5d0fe;
+  text-shadow:
+    0 0 18px rgba(192, 132, 252, 0.85),
+    0 2px 6px rgba(0, 0, 0, 0.7);
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(216, 180, 254, 0.32);
+  background: rgba(24, 13, 42, 0.62);
+}
+
+/* ---------- Character Sprite Sizing & Combat Animations ---------- */
+.ps-sprite-wrap {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transform-origin: center bottom;
+}
+
+.ps-knight-svg {
+  width: clamp(118px, 21vw, 198px);
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+}
+
+.ps-boss-svg {
+  width: clamp(148px, 26vw, 254px);
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.65));
+}
+
+/* Knight poses */
+.ps-knight-svg--idle {
+  animation: ps-knight-idle 2.8s ease-in-out infinite;
+}
+
+.ps-knight-svg--idle .ps-k-cape {
+  transform-origin: 96px 100px;
+  animation: ps-cape-sway 2.8s ease-in-out infinite;
+}
+
+.ps-knight-svg--attack {
+  animation: ps-knight-lunge 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ps-knight-svg--attack .ps-k-sword {
+  transform-origin: 152px 124px;
+  animation: ps-sword-swing 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ps-knight-svg--hurt {
+  animation: ps-knight-hurt 0.58s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.ps-knight-svg--hurt .ps-k-shield {
+  transform-origin: 91px 160px;
+  animation: ps-shield-raise 0.58s ease-out;
+}
+
+.ps-knight-svg--victory {
+  animation: ps-knight-victory 1.4s ease-in-out infinite;
+}
+
+.ps-knight-svg--victory .ps-k-sword {
+  transform-origin: 152px 124px;
+  transform: rotate(-32deg) translateY(-10px);
+}
+
+.ps-knight-svg--defeat {
+  animation: ps-knight-kneel 0.8s ease forwards;
+}
+
+/* Boss poses & phase speedups */
+.ps-boss-svg--idle {
+  animation: ps-boss-idle 3.1s ease-in-out infinite;
+}
+
+.ps-boss-svg--idle.ps-boss-svg--phase-damaged {
+  animation-duration: 2.3s;
+}
+
+.ps-boss-svg--idle.ps-boss-svg--phase-enraged {
+  animation: ps-boss-enraged 1.4s ease-in-out infinite;
+}
+
+.ps-boss-svg--idle.ps-boss-svg--phase-critical {
+  animation: ps-boss-critical 0.72s ease-in-out infinite;
+}
+
+.ps-boss-svg--hit {
+  animation: ps-boss-hit 0.52s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.ps-boss-svg--attack {
+  animation: ps-boss-lunge 0.82s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ps-boss-svg--attack .ps-b-staff {
+  transform-origin: 98px 170px;
+  animation: ps-staff-slam 0.82s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ps-boss-svg--victory {
+  animation: ps-boss-laugh 1.1s ease-in-out infinite;
+}
+
+.ps-boss-svg--defeat {
+  animation: ps-boss-defeat 1.15s cubic-bezier(0.55, 0.06, 0.68, 0.19) forwards;
+}
+
+.ps-b-runes {
+  transform-origin: 156px 132px;
+  animation: ps-runes-bob 3.6s ease-in-out infinite;
+}
+
+/* ---------- Combat VFX Overlays ---------- */
+.ps-vfx-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ps-slash-vfx {
+  position: absolute;
+  right: 16%;
+  bottom: 18%;
+  width: clamp(120px, 24vw, 220px);
+  height: auto;
+  filter: drop-shadow(0 0 18px rgba(103, 232, 249, 0.95));
+  animation: ps-slash-pop 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ps-blast-vfx {
+  position: absolute;
+  left: 16%;
+  bottom: 24%;
+  width: clamp(140px, 28vw, 260px);
+  height: auto;
+  filter: drop-shadow(0 0 20px rgba(239, 68, 68, 0.95));
+  animation: ps-blast-fire 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ps-dmg-pop {
+  position: absolute;
+  font-family: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(20px, 4vw, 32px);
+  font-weight: 800;
+  text-shadow: 0 4px 12px rgba(0, 0, 0, 0.78);
+  animation: ps-dmg-float 0.86s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ps-dmg-pop--boss {
+  right: 20%;
+  top: 26%;
+  color: #fde047;
+}
+
+.ps-dmg-pop--player {
+  left: 18%;
+  top: 28%;
+  color: #ff4d6d;
+}
+
+.ps-hit-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 16;
+  animation: ps-flash-fade 0.34s ease-out forwards;
+}
+
+.ps-hit-flash--boss {
+  background: radial-gradient(circle at 74% 55%, rgba(255, 255, 255, 0.42), rgba(244, 63, 94, 0.22) 48%, transparent 72%);
+}
+
+.ps-hit-flash--player {
+  background: radial-gradient(circle at 24% 55%, rgba(239, 68, 68, 0.46), transparent 68%);
+}
+
+/* ==========================================================================
+   INTEGRATED QUESTION & 2×2 ANSWER DECK
+   ========================================================================== */
+.ps-command-deck {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ps-question-card {
+  position: relative;
+  border-radius: 14px;
+  padding: 12px 16px;
+  background: var(--ps-surface);
+  border: 1.5px solid rgba(168, 85, 247, 0.52);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 0 22px rgba(147, 51, 234, 0.16),
+    0 8px 24px rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(10px);
+}
+
+.ps-question-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.ps-question-topic {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ps-purple-bright);
+}
+
+.ps-question-prompt {
+  margin: 0;
+  font-family: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(16px, 3vw, 22px);
+  font-weight: 800;
+  line-height: 1.28;
+  color: #ffffff;
+  text-wrap: balance;
+}
+
+.ps-blank-slot {
+  display: inline-block;
+  padding: 0 10px;
+  margin: 0 3px;
+  border-radius: 6px;
+  border-bottom: 3px solid var(--ps-purple-bright);
+  background: rgba(147, 51, 234, 0.24);
+  color: #fde68a;
+}
+
+/* 2×2 Tactical Battle Move Grid */
+.ps-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ps-option-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(168, 85, 247, 0.38);
+  background: linear-gradient(180deg, rgba(44, 28, 72, 0.92) 0%, rgba(27, 17, 46, 0.96) 100%);
+  color: #f6f3ff;
+  font-family: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(14px, 2.5vw, 17px);
+  font-weight: 700;
+  text-align: left;
+  line-height: 1.2;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 4px 0 rgba(14, 7, 26, 0.85);
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.16s ease, box-shadow 0.14s ease;
+}
+
+.ps-option-btn:hover:not(:disabled) {
+  border-color: rgba(216, 180, 254, 0.9);
+  background: linear-gradient(180deg, rgba(64, 38, 108, 0.95) 0%, rgba(39, 24, 68, 0.98) 100%);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 5px 0 rgba(14, 7, 26, 0.85),
+    0 0 16px rgba(168, 85, 247, 0.35);
+}
+
+.ps-option-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgba(14, 7, 26, 0.85);
+}
+
+.ps-option-btn:disabled {
+  cursor: default;
+}
+
+.ps-option-key {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid rgba(216, 180, 254, 0.42);
+  background: rgba(147, 51, 234, 0.32);
+  color: #f3e8ff;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ps-option-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.ps-option-btn--correct {
+  border-color: #34d399;
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.42) 0%, rgba(6, 95, 70, 0.92) 100%);
+  box-shadow:
+    0 0 22px rgba(16, 185, 129, 0.48),
+    0 4px 0 rgba(6, 78, 59, 0.9);
+  color: #ecfdf5;
+}
+
+.ps-option-btn--correct .ps-option-key {
+  background: #10b981;
+  border-color: #6ee7b7;
+  color: #052e16;
+}
+
+.ps-option-btn--wrong {
+  border-color: #fb7185;
+  background: linear-gradient(180deg, rgba(225, 29, 72, 0.48) 0%, rgba(136, 19, 55, 0.92) 100%);
+  box-shadow:
+    0 0 20px rgba(244, 63, 94, 0.5),
+    0 4px 0 rgba(102, 12, 39, 0.9);
+  animation: ps-opt-flash 0.42s ease-in-out;
+}
+
+.ps-option-btn--wrong .ps-option-key {
+  background: #f43f5e;
+  border-color: #fda4af;
+  color: #ffffff;
+}
+
+.ps-option-btn--dim {
+  opacity: 0.46;
+}
+
+/* ---------- Post-Attack Feedback & Explanation Bar ---------- */
+.ps-feedback-card {
+  border-radius: 14px;
+  padding: 10px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  animation: ps-slide-up 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ps-feedback-card--hit {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(46, 22, 74, 0.94) 100%);
+  border: 1.5px solid rgba(52, 211, 153, 0.65);
+}
+
+.ps-feedback-card--hurt {
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.25) 0%, rgba(38, 16, 40, 0.95) 100%);
+  border: 1.5px solid rgba(251, 113, 133, 0.68);
+}
+
+.ps-feedback-copy {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.ps-feedback-title {
+  font-family: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffffff;
+  margin-bottom: 2px;
+}
+
+.ps-feedback-card--hit .ps-feedback-title {
+  color: #6ee7b7;
+}
+
+.ps-feedback-card--hurt .ps-feedback-title {
+  color: #fda4af;
+}
+
+.ps-feedback-desc {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #ede9fe;
+}
+
+.ps-feedback-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ps-btn-listen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 46px;
+  min-height: 48px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(216, 180, 254, 0.45);
+  background: rgba(34, 20, 56, 0.85);
+  color: #f3e8ff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.ps-btn-continue {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 11px;
+  border: 1.5px solid #fde047;
+  background: linear-gradient(135deg, #f59e0b 0%, #9333ea 100%);
+  color: #ffffff;
+  font-family: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 4px 16px rgba(147, 51, 234, 0.45);
+  white-space: nowrap;
+}
+
+.ps-btn-continue:hover {
+  filter: brightness(1.08);
+}
+
+.ps-btn-continue:active {
+  transform: translateY(1px);
+}
+
+/* ---------- Help & Result Overlays ---------- */
+.ps-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(9, 6, 18, 0.78);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.ps-modal {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #221438 0%, #150e24 100%);
+  border: 1.5px solid rgba(192, 132, 252, 0.5);
+  color: #f5f2ff;
+  padding: 22px 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.62);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  animation: ps-slide-up 0.26s ease;
+}
+
+.ps-modal--victory {
+  border-color: rgba(251, 191, 36, 0.75);
+  box-shadow:
+    0 0 40px rgba(251, 191, 36, 0.22),
+    0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+.ps-modal--defeat {
+  border-color: rgba(244, 63, 94, 0.68);
+  background: linear-gradient(180deg, #2b1122 0%, #140b15 100%);
+}
+
+.ps-modal-title {
+  margin: 0;
+  font-family: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(24px, 6vw, 32px);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-wrap: balance;
+}
+
+.ps-modal--victory .ps-modal-title {
+  color: #fde047;
+  text-shadow: 0 0 18px rgba(251, 191, 36, 0.45);
+}
+
+.ps-modal--defeat .ps-modal-title {
+  color: #fda4af;
+}
+
+.ps-modal-sub {
+  margin: 0;
+  font-size: 13px;
+  color: #d6cbed;
+  line-height: 1.45;
+}
+
+.ps-steps {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.ps-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(192, 132, 252, 0.22);
+  font-size: 13px;
+  line-height: 1.38;
+}
+
+.ps-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--ps-purple);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ps-stats-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ps-stat-tile {
+  border-radius: 12px;
+  padding: 10px 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(192, 132, 252, 0.24);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.ps-stat-tile--gold {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.ps-stat-tile--green {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+.ps-stat-tile--red {
+  background: rgba(225, 29, 72, 0.16);
+  border-color: rgba(251, 113, 133, 0.45);
+}
+
+.ps-tile-lbl {
+  font-size: 11px;
+  color: #c9bde0;
+}
+
+.ps-tile-val {
+  font-family: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+
+.ps-result-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ps-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-family: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.ps-action-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.ps-action-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.ps-action-btn--primary {
+  border: 1.5px solid #fde047;
+  background: linear-gradient(135deg, #f59e0b 0%, #9333ea 100%);
+  color: #ffffff;
+}
+
+.ps-action-btn--retry {
+  border: 1.5px solid rgba(251, 113, 133, 0.65);
+  background: rgba(190, 18, 60, 0.72);
+  color: #fff1f2;
+}
+
+.ps-action-btn--secondary {
+  border: 1px solid rgba(192, 132, 252, 0.4);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f3e8ff;
+}
+
+/* ==========================================================================
+   KEYFRAMES
+   ========================================================================== */
+@keyframes ps-knight-idle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes ps-cape-sway {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(4deg); }
+}
+
+@keyframes ps-knight-lunge {
+  0% { transform: translateX(0) scale(1); }
+  30% { transform: translateX(-14px) rotate(-6deg); }
+  52% { transform: translateX(118px) translateY(-10px) scale(1.06); }
+  74% { transform: translateX(92px) translateY(-4px); }
+  100% { transform: translateX(0) scale(1); }
+}
+
+@keyframes ps-sword-swing {
+  0% { transform: rotate(0deg); }
+  28% { transform: rotate(-48deg); }
+  52% { transform: rotate(62deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes ps-knight-hurt {
+  0%, 100% { transform: translateX(0); filter: brightness(1); }
+  20% { transform: translateX(-20px) rotate(-5deg); filter: brightness(1.45) sepia(0.35) hue-rotate(-30deg); }
+  45% { transform: translateX(6px); filter: brightness(1.1); }
+  70% { transform: translateX(-8px); }
+}
+
+@keyframes ps-shield-raise {
+  0%, 100% { transform: translateX(0) scale(1); }
+  30%, 65% { transform: translateX(18px) translateY(-12px) scale(1.14); }
+}
+
+@keyframes ps-knight-victory {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes ps-knight-kneel {
+  to { transform: translateY(20px) rotate(-14deg); filter: saturate(0.45) brightness(0.72); }
+}
+
+@keyframes ps-boss-idle {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-6px) scale(1.015); }
+}
+
+@keyframes ps-boss-enraged {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1.02); }
+  25% { transform: translateY(-6px) rotate(-1.6deg) scale(1.035); }
+  75% { transform: translateY(-3px) rotate(1.6deg) scale(1.03); }
+}
+
+@keyframes ps-boss-critical {
+  0%, 100% { transform: translateX(0) scale(1.03); }
+  25% { transform: translateX(-3px) translateY(-4px) scale(1.045); }
+  75% { transform: translateX(3px) translateY(-2px) scale(1.04); }
+}
+
+@keyframes ps-boss-hit {
+  0%, 100% { transform: translateX(0); filter: brightness(1); }
+  22% { transform: translateX(26px) rotate(6deg); filter: brightness(1.85) saturate(1.4) hue-rotate(-24deg); }
+  48% { transform: translateX(10px) rotate(2deg); filter: brightness(1.3); }
+  74% { transform: translateX(-6px); }
+}
+
+@keyframes ps-boss-lunge {
+  0% { transform: translateX(0) scale(1); }
+  28% { transform: translateX(18px) scale(1.06); }
+  54% { transform: translateX(-116px) translateY(-6px) scale(1.08); }
+  100% { transform: translateX(0) scale(1); }
+}
+
+@keyframes ps-staff-slam {
+  0% { transform: rotate(0deg); }
+  30% { transform: rotate(28deg); }
+  55% { transform: rotate(-48deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes ps-boss-laugh {
+  0%, 100% { transform: translateY(0) scale(1.02); }
+  50% { transform: translateY(-10px) scale(1.06); }
+}
+
+@keyframes ps-boss-defeat {
+  0% { transform: scale(1) rotate(0deg); opacity: 1; }
+  25% { transform: translateX(20px) rotate(10deg) scale(1.04); opacity: 1; filter: brightness(2.2); }
+  100% { transform: translateX(48px) translateY(44px) rotate(28deg) scale(0.32); opacity: 0; filter: blur(6px); }
+}
+
+@keyframes ps-runes-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes ps-slash-pop {
+  0% { opacity: 0; transform: translate(-36px, -16px) scale(0.55) rotate(-18deg); }
+  32% { opacity: 1; transform: translate(0, 0) scale(1.08) rotate(0deg); }
+  100% { opacity: 0; transform: translate(26px, 20px) scale(1.22) rotate(14deg); }
+}
+
+@keyframes ps-blast-fire {
+  0% { opacity: 0; transform: translateX(68px) scale(0.6); }
+  35% { opacity: 1; transform: translateX(0) scale(1.06); }
+  100% { opacity: 0; transform: translateX(-28px) scale(1.18); }
+}
+
+@keyframes ps-dmg-float {
+  0% { opacity: 0; transform: translateY(12px) scale(0.75); }
+  24% { opacity: 1; transform: translateY(-10px) scale(1.12); }
+  100% { opacity: 0; transform: translateY(-48px) scale(0.95); }
+}
+
+@keyframes ps-flash-fade {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes ps-screen-shake {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-8px) translateY(2px); }
+  36% { transform: translateX(8px) translateY(-2px); }
+  54% { transform: translateX(-5px); }
+  74% { transform: translateX(4px); }
+}
+
+@keyframes ps-heart-break {
+  0% { transform: scale(1.3); filter: brightness(1.8); }
+  45% { transform: scale(0.7) rotate(-16deg); }
+  100% { transform: scale(0.84) rotate(0deg); }
+}
+
+@keyframes ps-pulse-crit {
+  0%, 100% { opacity: 1; transform: scaleY(1); }
+  50% { opacity: 0.65; transform: scaleY(1.22); }
+}
+
+@keyframes ps-opt-flash {
+  0%, 100% { filter: brightness(1); }
+  30% { filter: brightness(1.32); }
+  65% { filter: brightness(0.9); }
+}
+
+@keyframes ps-mote-rise {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  15% { opacity: 0.85; }
+  85% { opacity: 0.55; }
+  100% { transform: translateY(-220px) scale(1.15); opacity: 0; }
+}
+
+@keyframes ps-slide-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ps-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+/* ---------- Mobile Adaptation (100dvh, zero overflow) ---------- */
+@media (max-width: 640px) {
+  .ps-topbar {
+    padding: 6px 8px 5px;
+  }
+
+  .ps-hud-btn-label {
+    display: none;
+  }
+
+  .ps-hud-stats {
+    padding: 0 10px;
+    gap: 8px;
+  }
+
+  .ps-main {
+    padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+    gap: 7px;
+  }
+
+  .ps-arena {
+    min-height: 205px;
+    border-radius: 14px;
+  }
+
+  .ps-arena-fighters {
+    padding: 8px 6px 10px;
+    gap: 2px;
+  }
+
+  .ps-vs-badge {
+    font-size: 13px;
+    padding: 4px 6px;
+  }
+
+  .ps-question-card {
+    padding: 9px 12px;
+  }
+
+  .ps-options-grid {
+    gap: 6px;
+  }
+
+  .ps-option-btn {
+    min-height: 48px;
+    padding: 8px 10px;
+    gap: 7px;
+  }
+
+  .ps-option-key {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+  }
+
+  .ps-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-height: 700px) and (max-width: 640px) {
+  .ps-arena {
+    min-height: 175px;
+  }
+
+  .ps-knight-svg {
+    width: 102px;
+  }
+
+  .ps-boss-svg {
+    width: 128px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-knight-svg,
+  .ps-boss-svg,
+  .ps-mote,
+  .ps-k-cape,
+  .ps-b-runes,
+  .ps-boss-seg--critical,
+  .ps-root--screen-shake,
+  .ps-slash-vfx,
+  .ps-blast-vfx,
+  .ps-dmg-pop {
+    animation: none !important;
+  }
+}

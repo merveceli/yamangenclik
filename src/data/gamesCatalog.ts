@@ -41,7 +41,7 @@ export interface GameItem {
   desc: string;
   category: GameCategory;
   image?: string;
-  svgKey?: "listen_find" | "quick_fill" | "matching" | "quiz_marathon" | "word_test" | "short_answer" | "pull_block" | "kart_race";
+  svgKey?: "listen_find" | "quick_fill" | "matching" | "quiz_marathon" | "word_test" | "short_answer" | "pull_block" | "kart_race" | "boss_battle";
   difficulty: 1 | 2 | 3;
   avgMinutes: string;
   rewardRange: string;
@@ -266,6 +266,30 @@ export const GAMES_CATALOG: GameItem[] = [
       "Üstteki krem kartta sorulan kelimeyi oku ve A, B veya C şeridini seç.",
       "Sol/Sağ ok butonlarıyla (veya doğrudan tabelaya dokunarak) şerit değiştir.",
       "Doğru şeritten geçince +10 XP ve Turbo kazan; 10 doğruda bir tur tamamlanır!",
+    ],
+    defaultStats: {
+      highScore: 0,
+      playCount: 0,
+      lastPlayedLabel: null,
+      lastPlayedTs: 0,
+    },
+  },
+  {
+    slug: "patron-savasi",
+    title: "Patron Savaşı",
+    desc: "Grammar Goblin canavarına karşı şövalyenle savaş, doğru cevaplarla kılıç savur ve zaferi kazan.",
+    category: "dusun",
+    svgKey: "boss_battle",
+    difficulty: 3,
+    avgMinutes: "~4 dk",
+    rewardRange: "25 - 60 yıldız",
+    maxStars: 60,
+    isNew: true,
+    featured: true,
+    howToPlay: [
+      "Grammar Goblin canavarının 10 canı, senin ise 4 kalbin var.",
+      "İngilizce sorularını doğru yanıtlayıp kılıç saldırısıyla canavara hasar ver.",
+      "10 canı sıfırlayıp zafer kazan; kalan her kalp için +50 bonus puan al!",
     ],
     defaultStats: {
       highScore: 0,

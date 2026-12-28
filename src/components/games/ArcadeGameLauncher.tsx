@@ -45,6 +45,10 @@ const KartYarisiGame = dynamic(
   () => import("@/games/kart-yarisi/KartYarisiGame"),
   { ssr: false }
 );
+const PatronSavasiGame = dynamic(
+  () => import("@/games/patron-savasi/PatronSavasiGame"),
+  { ssr: false }
+);
 
 export type ArcadeGameSlug =
   | "balon-patlat"
@@ -55,7 +59,8 @@ export type ArcadeGameSlug =
   | "kacis-odasi"
   | "kisa-cevap"
   | "blok-cek"
-  | "kart-yarisi";
+  | "kart-yarisi"
+  | "patron-savasi";
 
 export interface ArcadeGameLauncherProps {
   slug: ArcadeGameSlug;
@@ -279,6 +284,17 @@ export default function ArcadeGameLauncher({
               key={`kartyarisi-${gameKeySuffix}`}
               words={words}
               distractors={distractors}
+              difficulty={difficulty}
+              onBack={onBack}
+              onOtherGame={onOtherGame}
+            />
+          )}
+          {slug === "patron-savasi" && (
+            <PatronSavasiGame
+              key={`patronsavasi-${gameKeySuffix}`}
+              words={words}
+              distractors={distractors}
+              unitSlug={selectedUnit}
               difficulty={difficulty}
               onBack={onBack}
               onOtherGame={onOtherGame}

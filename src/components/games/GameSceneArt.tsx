@@ -83,6 +83,7 @@ export default function GameSceneArt({
       {game.svgKey === "short_answer" && <ShortAnswerSvg />}
       {game.svgKey === "pull_block" && <PullBlockSvg />}
       {game.svgKey === "kart_race" && <KartRaceSvg />}
+      {game.svgKey === "boss_battle" && <BossBattleSvg />}
     </svg>
   );
 }
@@ -435,4 +436,45 @@ function KartRaceSvg() {
     </g>
   );
 }
+
+function BossBattleSvg() {
+  return (
+    <g>
+      <defs>
+        <linearGradient id="psCoverBg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#120B1F" />
+          <stop offset="55%" stopColor="#26133B" />
+          <stop offset="100%" stopColor="#3B0D24" />
+        </linearGradient>
+      </defs>
+      <rect width="1600" height="1000" fill="url(#psCoverBg)" />
+      {/* Citadel ring */}
+      <circle cx="1140" cy="480" r="340" fill="none" stroke="#9333EA" strokeOpacity="0.35" strokeWidth="12" />
+      <polygon points="720,760 1560,760 1600,1000 660,1000" fill="#1D132E" stroke="#A855F7" strokeOpacity="0.4" strokeWidth="8" />
+      {/* Knight silhouette on left */}
+      <g transform="translate(810 420)">
+        <path d="M20 140 C-30 220 -20 320 0 360 L90 360 L90 140 Z" fill="#6D28D9" />
+        <rect x="35" y="130" width="90" height="130" rx="16" fill="#94A3B8" stroke="#1E293B" strokeWidth="10" />
+        <circle cx="80" cy="86" r="48" fill="#CBD5E1" stroke="#1E293B" strokeWidth="10" />
+        <rect x="64" y="76" width="52" height="18" rx="9" fill="#38BDF8" />
+        <polygon points="150,20 176,180 144,210 124,180" fill="#67E8F9" stroke="#0E7490" strokeWidth="8" />
+      </g>
+      {/* Energy clash slash */}
+      <path d="M1010 380 Q1140 460 1190 610" fill="none" stroke="#FDE047" strokeWidth="18" strokeLinecap="round" opacity="0.85" />
+      {/* Boss silhouette on right */}
+      <g transform="translate(1150 280)">
+        <circle cx="160" cy="240" r="190" fill="#DC2626" opacity="0.22" />
+        <path d="M60 140 L100 50 L145 100 L175 30 L215 100 L260 50 L290 140 Z" fill="#27272A" stroke="#09090B" strokeWidth="10" />
+        <rect x="62" y="130" width="224" height="240" rx="44" fill="#312E46" stroke="#09090B" strokeWidth="12" />
+        <polygon points="96,178 150,198 140,218 96,204" fill="#FF4D6D" />
+        <polygon points="252,178 198,198 208,218 252,204" fill="#FF4D6D" />
+        <polygon points="174,258 204,296 174,334 144,296" fill="#C084FC" />
+      </g>
+      {/* Boss HP bar preview */}
+      <rect x="1150" y="180" width="320" height="34" rx="12" fill="#0F0718" stroke="#F43F5E" strokeWidth="6" />
+      <rect x="1164" y="191" width="210" height="12" rx="6" fill="#EF4444" />
+    </g>
+  );
+}
+
 
