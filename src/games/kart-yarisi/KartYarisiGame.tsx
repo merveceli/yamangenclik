@@ -9,31 +9,47 @@ import {
   Flag,
   Heart,
   HelpCircle,
+  Pause,
+  Play,
   RotateCcw,
   Star,
+  Trophy,
   Volume2,
   VolumeX,
   Zap,
 } from "lucide-react";
 import AddToNotebookButton from "@/components/AddToNotebookButton";
 import { useArcadeGameOnResult } from "@/components/games/ArcadeGameContext";
-import { createGameAudio } from "@/games/audio";
 import { GAME_MASCOT_ASSETS, type Difficulty, type GameResult, type Word } from "@/games/types";
 import { calcReward } from "@/games/utils";
 import {
   MAX_LIVES,
   POINTS_PER_CORRECT,
-  QUESTIONS_PER_LAP,
-  TOTAL_LAPS,
   TOTAL_QUESTIONS,
+  TOTAL_RACERS,
   TURBO_DURATION_MS,
+  TURBO_ENERGY_MAX,
+  TURBO_ENERGY_PER_CORRECT,
+  TURBO_STREAK_BONUS,
   buildRaceQuestions,
+  computeRaceRank,
+  dedupeWords,
   getGateDurationMs,
   getInitialRaceSeed,
-  getLapFromIndex,
+  getLapInfo,
+  getRaceRewardSummary,
+  getTrackCurveAt,
   type LaneIndex,
   type RaceQuestion,
 } from "./logic";
+import { createRaceAudio, type RaceAudioController } from "./raceAudio";
+import {
+  renderKartTrack,
+  type FloatingPopup,
+  type RaceParticle,
+  type RivalKartEntity,
+  type TrackCloud,
+} from "./trackRenderer";
 import "./KartYarisiGame.css";
 
 export interface KartYarisiGameProps {
@@ -44,35 +60,13 @@ export interface KartYarisiGameProps {
   onOtherGame: () => void;
 }
 
-interface RivalKart {
-  lane: LaneIndex;
-  /** Depth along road: 0 = far horizon, 1 = right beside player, >1 = behind camera */
-  z: number;
-  speedOffset: number;
-  bodyColor: string;
-  trimColor: string;
-  helmetColor: string;
-  wobblePhase: number;
-}
-
-interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-  maxLife: number;
-  size: number;
-  color: string;
-  kind: "flame" | "smoke" | "spark" | "confetti";
-}
-
-interface Cloud {
-  x: number; // 0..1 fraction
-  y: number; // 0..0.3 fraction
-  scale: number;
-  speed: number;
-}
+type RacePhase =
+  | "TITLE_MENU"
+  | "COUNTDOWN"
+  | "PLAYING"
+  | "PAUSED"
+  | "FINISH_LINE"
+  | "GAME_OVER";
 
 interface FeedbackState {
   selectedLane: LaneIndex;
@@ -84,51 +78,74 @@ interface FeedbackState {
 
 const LANE_CENTERS = [-0.62, 0, 0.62] as const;
 
-function createInitialRivals(): RivalKart[] {
+function createInitialRivals(): RivalKartEntity[] {
   return [
-    { lane: 0, z: 0.42, speedOffset: 0.018, bodyColor: "#2563EB", trimColor: "#93C5FD", helmetColor: "#FACC15", wobblePhase: 0.4 },
-    { lane: 2, z: 0.62, speedOffset: -0.012, bodyColor: "#10B981", trimColor: "#A7F3D0", helmetColor: "#FFFFFF", wobblePhase: 1.9 },
-    { lane: 1, z: 0.31, speedOffset: 0.025, bodyColor: "#F59E0B", trimColor: "#FEF08A", helmetColor: "#EF4444", wobblePhase: 3.1 },
-    { lane: 0, z: 0.76, speedOffset: -0.02, bodyColor: "#8B5CF6", trimColor: "#DDD6FE", helmetColor: "#F472B6", wobblePhase: 4.5 },
+    {
+      id: 1,
+      lane: 0,
+      targetLane: 0,
+      x: LANE_CENTERS[0],
+      z: 0.42,
+      speedOffset: 0.014,
+      bodyColor: "#2563EB",
+      trimColor: "#BFDBFE",
+      helmetColor: "#FACC15",
+      wobblePhase: 0.4,
+      passedPlayer: false,
+      bumpTimer: 0,
+    },
+    {
+      id: 2,
+      lane: 2,
+      targetLane: 2,
+      x: LANE_CENTERS[2],
+      z: 0.6,
+      speedOffset: -0.012,
+      bodyColor: "#10B981",
+      trimColor: "#A7F3D0",
+      helmetColor: "#FFFFFF",
+      wobblePhase: 1.9,
+      passedPlayer: false,
+      bumpTimer: 0,
+    },
+    {
+      id: 3,
+      lane: 1,
+      targetLane: 1,
+      x: LANE_CENTERS[1],
+      z: 0.28,
+      speedOffset: 0.022,
+      bodyColor: "#F59E0B",
+      trimColor: "#FEF08A",
+      helmetColor: "#EF4444",
+      wobblePhase: 3.1,
+      passedPlayer: false,
+      bumpTimer: 0,
+    },
+    {
+      id: 4,
+      lane: 0,
+      targetLane: 0,
+      x: LANE_CENTERS[0],
+      z: 0.74,
+      speedOffset: -0.018,
+      bodyColor: "#8B5CF6",
+      trimColor: "#DDD6FE",
+      helmetColor: "#F472B6",
+      wobblePhase: 4.5,
+      passedPlayer: false,
+      bumpTimer: 0,
+    },
   ];
 }
 
-function createInitialClouds(): Cloud[] {
+function createInitialClouds(): TrackCloud[] {
   return [
-    { x: 0.12, y: 0.08, scale: 0.95, speed: 0.008 },
-    { x: 0.42, y: 0.05, scale: 1.15, speed: 0.006 },
-    { x: 0.74, y: 0.1, scale: 0.85, speed: 0.01 },
-    { x: 0.91, y: 0.06, scale: 0.7, speed: 0.007 },
+    { x: 0.1, y: 0.08, scale: 0.92, speed: 0.008 },
+    { x: 0.4, y: 0.05, scale: 1.15, speed: 0.006 },
+    { x: 0.72, y: 0.09, scale: 0.85, speed: 0.01 },
+    { x: 0.92, y: 0.06, scale: 0.72, speed: 0.007 },
   ];
-}
-
-function playTurboWhoosh(muted: boolean): void {
-  if (muted || typeof window === "undefined") return;
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(180, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(640, ctx.currentTime + 0.18);
-    osc.frequency.exponentialRampToValueAtTime(320, ctx.currentTime + 0.38);
-    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    gain.gain.linearRampToValueAtTime(0.06, ctx.currentTime + 0.04);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.4);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.42);
-    window.setTimeout(() => {
-      void ctx.close().catch(() => {});
-    }, 600);
-  } catch {
-    // Ignore audio errors
-  }
 }
 
 export default function KartYarisiGame({
@@ -139,11 +156,20 @@ export default function KartYarisiGame({
   onOtherGame,
 }: KartYarisiGameProps) {
   const onGameResult = useArcadeGameOnResult();
-  const audio = useMemo(() => createGameAudio(), []);
+  const raceAudioRef = useRef<RaceAudioController | null>(null);
 
-  const [seed, setSeed] = useState<number>(() => getInitialRaceSeed(words, difficulty));
+  const initialSeed = useMemo(
+    () => getInitialRaceSeed(words, difficulty),
+    [words, difficulty]
+  );
+
+  const [phase, setPhase] = useState<RacePhase>("TITLE_MENU");
+  const [countdownVal, setCountdownVal] = useState<3 | 2 | 1 | 0>(3);
+  const [pausedByHidden, setPausedByHidden] = useState(false);
+
+  const [seed, setSeed] = useState<number>(initialSeed);
   const [questions, setQuestions] = useState<RaceQuestion[]>(() =>
-    buildRaceQuestions(words, distractors, getInitialRaceSeed(words, difficulty), TOTAL_QUESTIONS, false)
+    buildRaceQuestions(words, distractors, initialSeed, TOTAL_QUESTIONS, false)
   );
   const [isRetryMode, setIsRetryMode] = useState(false);
 
@@ -154,13 +180,14 @@ export default function KartYarisiGame({
   const [lives, setLives] = useState(MAX_LIVES);
   const [correctCount, setCorrectCount] = useState(0);
   const [wrongCount, setWrongCount] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [overtakes, setOvertakes] = useState(0);
   const [wrongWords, setWrongWords] = useState<Word[]>([]);
 
-  const [turboCharges, setTurboCharges] = useState(0);
+  const [turboEnergy, setTurboEnergy] = useState(0);
   const [turboActive, setTurboActive] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
   const [muted, setMuted] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
   const [finishedResult, setFinishedResult] = useState<GameResult | null>(null);
   const [endReason, setEndReason] = useState<"completed" | "lives_out" | null>(null);
 
@@ -169,968 +196,86 @@ export default function KartYarisiGame({
   const pointerLockRef = useRef(false);
   const startTimeRef = useRef<number>(0);
   const reportedRef = useRef(false);
+
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const turboTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const countdownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finishTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Simulation refs shared cleanly with the rAF loop (zero React re-renders per frame)
+  // Ref mirrors read inside rAF without restarting loop
+  const phaseRef = useRef<RacePhase>(phase);
+  const laneRef = useRef<LaneIndex>(lane);
+  const feedbackRef = useRef<FeedbackState | null>(feedback);
+  const turboActiveRef = useRef(turboActive);
+  const mutedRef = useRef(muted);
+  const difficultyRef = useRef(difficulty);
+
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
+  useEffect(() => {
+    laneRef.current = lane;
+  }, [lane]);
+  useEffect(() => {
+    feedbackRef.current = feedback;
+  }, [feedback]);
+  useEffect(() => {
+    turboActiveRef.current = turboActive;
+  }, [turboActive]);
+  useEffect(() => {
+    mutedRef.current = muted;
+  }, [muted]);
+  useEffect(() => {
+    difficultyRef.current = difficulty;
+  }, [difficulty]);
+
   const simRef = useRef({
     roadScroll: 0,
-    speed: 1.0,
-    targetSpeed: 1.0,
-    playerX: 0, // interpolated lane center (-0.62, 0, 0.62)
-    targetLane: 1 as LaneIndex,
-    curve: 0,
-    curveTime: 0,
-    gateZ: 0.08, // 0 = horizon, 1 = player bumper
-    gateRushing: false,
+    speed: 0.45,
+    targetSpeed: 0.45,
+    playerX: 0,
+    playerTilt: 0,
+    wheelPhase: 0,
+    scarfPhase: 0,
+    shakeAmount: 0,
+    brakeGlow: 0,
+    turboFlash: 0,
+    gateZ: 0.06,
     gateResolved: false,
-    turboUntil: 0,
-    slowUntil: 0,
+    archZ: null as number | null,
+    archLabel: null as string | null,
+    archCheckered: false,
     hitFlash: 0,
-    correctFlash: 0,
-    shakeTime: 0,
-    bannerUntil: 0,
-    bannerText: "",
+    hitFlashColor: "#C5EF54",
+    timeSec: 0,
     rivals: createInitialRivals(),
-    particles: [] as Particle[],
+    particles: [] as RaceParticle[],
+    popups: [] as FloatingPopup[],
     clouds: createInitialClouds(),
-    reducedMotion: false,
+    width: 800,
+    height: 460,
   });
 
-  // Live mirrors for rAF callbacks
-  const stateRef = useRef({
-    questionIndex,
-    questions,
-    score,
-    lives,
-    correctCount,
-    wrongCount,
-    wrongWords,
-    turboCharges,
-    showHelp,
-    finished: false,
-    muted,
-    difficulty,
-  });
-
+  // Create reusable race audio controller once & dispose cleanly on unmount
   useEffect(() => {
-    stateRef.current = {
-      questionIndex,
-      questions,
-      score,
-      lives,
-      correctCount,
-      wrongCount,
-      wrongWords,
-      turboCharges,
-      showHelp,
-      finished: Boolean(finishedResult),
-      muted,
-      difficulty,
-    };
-  }, [
-    questionIndex,
-    questions,
-    score,
-    lives,
-    correctCount,
-    wrongCount,
-    wrongWords,
-    turboCharges,
-    showHelp,
-    finishedResult,
-    muted,
-    difficulty,
-  ]);
-
-  const totalQuestions = questions.length;
-  const activeQuestion = questions[questionIndex] ?? null;
-  const currentLap = isRetryMode ? 1 : getLapFromIndex(correctCount);
-  const progressPct =
-    totalQuestions > 0 ? Math.min(100, Math.round((questionIndex / totalQuestions) * 100)) : 0;
-
-  useEffect(() => {
-    startTimeRef.current = Date.now();
-    if (typeof window !== "undefined") {
-      simRef.current.reducedMotion = window.matchMedia(
-        "(prefers-reduced-motion: reduce)"
-      ).matches;
+    const controller = createRaceAudio();
+    raceAudioRef.current = controller;
+    const initialMuted = controller.isMuted();
+    if (initialMuted) {
+      queueMicrotask(() => setMuted(true));
     }
-    queueMicrotask(() => {
-      setMuted(audio.isMuted());
-    });
+
     return () => {
       if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
       if (turboTimerRef.current) clearTimeout(turboTimerRef.current);
-    };
-  }, [audio]);
-
-  const finishRace = useCallback(
-    (
-      reason: "completed" | "lives_out",
-      finalCorrect: number,
-      finalWrong: number,
-      finalScore: number,
-      finalWrongWords: Word[]
-    ) => {
-      const durationMs =
-        startTimeRef.current > 0 ? Math.max(1000, Date.now() - startTimeRef.current) : 1000;
-      const result: GameResult = {
-        correct: finalCorrect,
-        wrong: finalWrong,
-        wrongItemIds: finalWrongWords.map((w) => w.id),
-        score: finalScore,
-        durationMs,
-      };
-      setEndReason(reason);
-      setFinishedResult(result);
-      audio.sfx("finish");
-      if (!reportedRef.current) {
-        reportedRef.current = true;
-        onGameResult?.(result);
-      }
-    },
-    [audio, onGameResult]
-  );
-
-  const spawnParticles = useCallback(
-    (kind: Particle["kind"], count: number, originXNorm: number, originYNorm: number) => {
-      if (simRef.current.reducedMotion && kind !== "confetti") return;
-      const list = simRef.current.particles;
-      for (let i = 0; i < count; i += 1) {
-        const angle = Math.random() * Math.PI * 2;
-        if (kind === "flame") {
-          list.push({
-            x: originXNorm + (Math.random() - 0.5) * 0.04,
-            y: originYNorm,
-            vx: (Math.random() - 0.5) * 0.08,
-            vy: 0.25 + Math.random() * 0.28,
-            life: 0,
-            maxLife: 0.28 + Math.random() * 0.18,
-            size: 5 + Math.random() * 8,
-            color: i % 2 === 0 ? "#FDE047" : "#38BDF8",
-            kind,
-          });
-        } else if (kind === "smoke") {
-          list.push({
-            x: originXNorm + (Math.random() - 0.5) * 0.06,
-            y: originYNorm,
-            vx: (Math.random() - 0.5) * 0.14,
-            vy: -0.08 - Math.random() * 0.14,
-            life: 0,
-            maxLife: 0.5 + Math.random() * 0.3,
-            size: 8 + Math.random() * 12,
-            color: i % 2 === 0 ? "#94A3B8" : "#CBD5E1",
-            kind,
-          });
-        } else if (kind === "spark") {
-          list.push({
-            x: originXNorm,
-            y: originYNorm,
-            vx: Math.cos(angle) * (0.12 + Math.random() * 0.25),
-            vy: Math.sin(angle) * (0.12 + Math.random() * 0.25),
-            life: 0,
-            maxLife: 0.35 + Math.random() * 0.2,
-            size: 3 + Math.random() * 4,
-            color: i % 2 === 0 ? "#FDE047" : "#34D399",
-            kind,
-          });
-        } else {
-          const palette = ["#F43F5E", "#FDE047", "#34D399", "#38BDF8", "#A78BFA"];
-          list.push({
-            x: originXNorm + (Math.random() - 0.5) * 0.5,
-            y: originYNorm + (Math.random() - 0.5) * 0.15,
-            vx: (Math.random() - 0.5) * 0.35,
-            vy: -0.25 - Math.random() * 0.3,
-            life: 0,
-            maxLife: 1.0 + Math.random() * 0.6,
-            size: 5 + Math.random() * 6,
-            color: palette[i % palette.length],
-            kind,
-          });
-        }
-      }
-      if (list.length > 140) {
-        list.splice(0, list.length - 140);
-      }
-    },
-    []
-  );
-
-  const activateTurbo = useCallback(() => {
-    const snap = stateRef.current;
-    if (snap.finished || snap.showHelp || snap.turboCharges <= 0) return;
-    const now = performance.now();
-    simRef.current.turboUntil = now + TURBO_DURATION_MS;
-    simRef.current.targetSpeed = 2.15;
-    simRef.current.shakeTime = 0.22;
-    setTurboCharges((c) => Math.max(0, c - 1));
-    setTurboActive(true);
-    playTurboWhoosh(snap.muted);
-    // Overtake rivals dramatically
-    simRef.current.rivals = simRef.current.rivals.map((r) => ({
-      ...r,
-      z: Math.min(1.08, r.z + 0.16),
-    }));
-    spawnParticles("spark", 18, 0.5 + simRef.current.playerX * 0.28, 0.8);
-    if (turboTimerRef.current) clearTimeout(turboTimerRef.current);
-    turboTimerRef.current = setTimeout(() => {
-      setTurboActive(false);
-    }, TURBO_DURATION_MS);
-  }, [spawnParticles]);
-
-  const evaluateGateCrossing = useCallback(
-    (chosenLane: LaneIndex) => {
-      const snap = stateRef.current;
-      const q = snap.questions[snap.questionIndex];
-      if (!q || snap.finished || simRef.current.gateResolved) return;
-
-      simRef.current.gateResolved = true;
-      simRef.current.gateRushing = false;
-      const chosenOption = q.options[chosenLane];
-      const correctOption = q.options.find((o) => o.isCorrect) ?? q.options[0];
-      const now = performance.now();
-      const playerNormX = 0.5 + simRef.current.playerX * 0.28;
-
-      if (chosenOption.isCorrect) {
-        const nextCorrect = snap.correctCount + 1;
-        const nextScore = snap.score + POINTS_PER_CORRECT;
-        const isLapUp = !isRetryMode && nextCorrect > 0 && nextCorrect % QUESTIONS_PER_LAP === 0 && nextCorrect < TOTAL_QUESTIONS;
-
-        setScore(nextScore);
-        setCorrectCount(nextCorrect);
-        setScoreBumpKey((k) => k + 1);
-        setTurboCharges((c) => Math.min(3, c + 1));
-        setFeedback({
-          selectedLane: chosenLane,
-          correctLane: correctOption.lane,
-          isCorrect: true,
-          label: isLapUp
-            ? `LAP ${getLapFromIndex(nextCorrect)} BAŞLADI! +${POINTS_PER_CORRECT} XP`
-            : `+${POINTS_PER_CORRECT} XP · Turbo Hazır! ⚡`,
-          isLapUp,
-        });
-
-        simRef.current.correctFlash = 1;
-        simRef.current.turboUntil = Math.max(simRef.current.turboUntil, now + 950);
-        audio.sfx("correct");
-        if (isLapUp) {
-          simRef.current.bannerUntil = now + 1800;
-          simRef.current.bannerText = `LAP ${getLapFromIndex(nextCorrect)}!`;
-          spawnParticles("confetti", 34, 0.5, 0.45);
-        } else {
-          spawnParticles("spark", 14, playerNormX, 0.72);
-        }
-        // Push rivals back slightly (player pulls ahead)
-        simRef.current.rivals = simRef.current.rivals.map((r) => {
-          const nextZ = r.z + 0.14;
-          if (nextZ > 1.18) {
-            return {
-              ...r,
-              z: 0.12 + Math.random() * 0.16,
-              lane: ((r.lane + 1 + Math.floor(Math.random() * 2)) % 3) as LaneIndex,
-            };
-          }
-          return { ...r, z: nextZ };
-        });
-
-        if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
-        advanceTimerRef.current = setTimeout(() => {
-          const nextIdx = snap.questionIndex + 1;
-          if (nextIdx >= snap.questions.length) {
-            spawnParticles("confetti", 40, 0.5, 0.4);
-            finishRace("completed", nextCorrect, snap.wrongCount, nextScore, snap.wrongWords);
-            return;
-          }
-          setQuestionIndex(nextIdx);
-          setFeedback(null);
-          simRef.current.gateZ = 0.04;
-          simRef.current.gateResolved = false;
-        }, isLapUp ? 1250 : 880);
-      } else {
-        const nextWrong = snap.wrongCount + 1;
-        const nextLives = Math.max(0, snap.lives - 1);
-        const alreadyInWrong = snap.wrongWords.some((w) => w.id === q.word.id);
-        const nextWrongWords = alreadyInWrong ? snap.wrongWords : [...snap.wrongWords, q.word];
-
-        setWrongCount(nextWrong);
-        setLives(nextLives);
-        setWrongWords(nextWrongWords);
-        setFeedback({
-          selectedLane: chosenLane,
-          correctLane: correctOption.lane,
-          isCorrect: false,
-          label: `Doğrusu: ${correctOption.letter}) ${correctOption.label}`,
-          isLapUp: false,
-        });
-
-        simRef.current.slowUntil = now + 1100;
-        simRef.current.hitFlash = 1;
-        simRef.current.shakeTime = 0.34;
-        audio.sfx("wrong");
-        spawnParticles("smoke", 16, playerNormX, 0.8);
-
-        // Rivals surge ahead!
-        simRef.current.rivals = simRef.current.rivals.map((r) => ({
-          ...r,
-          z: Math.max(0.2, r.z - 0.14),
-        }));
-
-        if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
-        advanceTimerRef.current = setTimeout(() => {
-          if (nextLives <= 0) {
-            finishRace("lives_out", snap.correctCount, nextWrong, snap.score, nextWrongWords);
-            return;
-          }
-          const nextIdx = snap.questionIndex + 1;
-          if (nextIdx >= snap.questions.length) {
-            finishRace("completed", snap.correctCount, nextWrong, snap.score, nextWrongWords);
-            return;
-          }
-          setQuestionIndex(nextIdx);
-          setFeedback(null);
-          simRef.current.gateZ = 0.04;
-          simRef.current.gateResolved = false;
-        }, 1250);
-      }
-    },
-    [audio, finishRace, isRetryMode, spawnParticles]
-  );
-
-  const steerToLane = useCallback((nextLane: LaneIndex, rushGate = false) => {
-    const snap = stateRef.current;
-    if (snap.finished || snap.showHelp || simRef.current.gateResolved) return;
-    setLane(nextLane);
-    simRef.current.targetLane = nextLane;
-    if (rushGate) {
-      simRef.current.gateRushing = true;
-    }
-    audio.sfx("click");
-  }, [audio]);
-
-  const steerDelta = useCallback(
-    (delta: -1 | 1) => {
-      const current = simRef.current.targetLane;
-      const next = Math.max(0, Math.min(2, current + delta)) as LaneIndex;
-      if (next !== current) {
-        steerToLane(next, false);
-      }
-    },
-    [steerToLane]
-  );
-
-  // Keyboard support: ArrowLeft / ArrowRight / A / D / Space (Turbo)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (stateRef.current.finished || stateRef.current.showHelp) return;
-      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
-        e.preventDefault();
-        steerDelta(-1);
-      } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
-        e.preventDefault();
-        steerDelta(1);
-      } else if (e.key === " ") {
-        e.preventDefault();
-        activateTurbo();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activateTurbo, steerDelta]);
-
-  // Keep evaluateGateCrossing accessible to rAF loop without re-subscribing
-  const evalRef = useRef(evaluateGateCrossing);
-  useEffect(() => {
-    evalRef.current = evaluateGateCrossing;
-  }, [evaluateGateCrossing]);
-
-  // ── Main HTML5 Canvas 2D Pseudo-3D Racing Engine ──
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    let width = 1;
-    let height = 1;
-
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = Math.max(1, rect.width);
-      height = Math.max(1, rect.height);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-
-    resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(canvas);
-
-    let rafId = 0;
-    let lastTs = performance.now();
-
-    const drawKart = (
-      cx: number,
-      cy: number,
-      scale: number,
-      bodyColor: string,
-      trimColor: string,
-      helmetColor: string,
-      tilt: number,
-      isPlayer: boolean,
-      isTurbo: boolean
-    ) => {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(scale, scale);
-      ctx.rotate(tilt);
-
-      // Ground shadow
-      ctx.fillStyle = "rgba(15, 23, 42, 0.36)";
-      ctx.beginPath();
-      ctx.ellipse(0, 18, 42, 11, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Rear rubber tires
-      ctx.fillStyle = "#111827";
-      roundRect(ctx, -40, 2, 16, 22, 5);
-      ctx.fill();
-      roundRect(ctx, 24, 2, 16, 22, 5);
-      ctx.fill();
-
-      // Tire shine treads
-      ctx.fillStyle = "#374151";
-      ctx.fillRect(-36, 7, 8, 3);
-      ctx.fillRect(-36, 14, 8, 3);
-      ctx.fillRect(28, 7, 8, 3);
-      ctx.fillRect(28, 14, 8, 3);
-
-      // Exhaust pipes
-      ctx.fillStyle = "#64748B";
-      roundRect(ctx, -19, 10, 9, 12, 3);
-      ctx.fill();
-      roundRect(ctx, 10, 10, 9, 12, 3);
-      ctx.fill();
-
-      // Exhaust turbo flames for player
-      if (isPlayer && isTurbo) {
-        const flicker = 0.8 + Math.sin(performance.now() * 0.045) * 0.35;
-        ctx.fillStyle = "#38BDF8";
-        ctx.beginPath();
-        ctx.moveTo(-19, 18);
-        ctx.lineTo(-14.5, 18 + 26 * flicker);
-        ctx.lineTo(-10, 18);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(10, 18);
-        ctx.lineTo(14.5, 18 + 26 * flicker);
-        ctx.lineTo(19, 18);
-        ctx.fill();
-
-        ctx.fillStyle = "#FEF08A";
-        ctx.beginPath();
-        ctx.moveTo(-17, 18);
-        ctx.lineTo(-14.5, 18 + 15 * flicker);
-        ctx.lineTo(-12, 18);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(12, 18);
-        ctx.lineTo(14.5, 18 + 15 * flicker);
-        ctx.lineTo(17, 18);
-        ctx.fill();
-      }
-
-      // Main chassis body
-      ctx.fillStyle = bodyColor;
-      ctx.strokeStyle = "#1E293B";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(-29, 14);
-      ctx.lineTo(-33, -6);
-      ctx.quadraticCurveTo(-24, -18, 0, -19);
-      ctx.quadraticCurveTo(24, -18, 33, -6);
-      ctx.lineTo(29, 14);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Racing center stripe
-      ctx.fillStyle = trimColor;
-      roundRect(ctx, -7, -18, 14, 30, 4);
-      ctx.fill();
-
-      // Rear wing spoiler
-      ctx.fillStyle = bodyColor;
-      roundRect(ctx, -35, -14, 70, 9, 4);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#FFFFFF";
-      ctx.fillRect(-26, -12, 52, 3);
-
-      // Cute helmeted driver head (back view)
-      ctx.fillStyle = "#1E293B";
-      ctx.beginPath();
-      ctx.ellipse(0, -19, 12, 6, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = helmetColor;
-      ctx.strokeStyle = "#1E293B";
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.arc(0, -30, 15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Helmet glossy highlight
-      ctx.fillStyle = "rgba(255,255,255,0.65)";
-      ctx.beginPath();
-      ctx.ellipse(-5, -36, 5, 3, -0.45, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Cute flowing scarf for player kart
-      if (isPlayer) {
-        const wave = Math.sin(performance.now() * 0.015) * (isTurbo ? 8 : 4);
-        ctx.strokeStyle = "#FDE047";
-        ctx.lineWidth = 5;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(6, -18);
-        ctx.quadraticCurveTo(16, -14 + wave, 26, -16 - wave * 0.6);
-        ctx.stroke();
-      }
-
-      // Tail lights
-      ctx.fillStyle = isTurbo ? "#38BDF8" : "#FEF08A";
-      ctx.fillRect(-24, 3, 9, 5);
-      ctx.fillRect(15, 3, 9, 5);
-
-      ctx.restore();
-    };
-
-    const drawTree = (x: number, y: number, s: number) => {
-      if (s < 0.05) return;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(s, s);
-      // Trunk
-      ctx.fillStyle = "#78350F";
-      ctx.fillRect(-6, -24, 12, 28);
-      // Pine layers
-      ctx.fillStyle = "#15803D";
-      ctx.beginPath();
-      ctx.moveTo(0, -76);
-      ctx.lineTo(-28, -32);
-      ctx.lineTo(28, -32);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = "#22C55E";
-      ctx.beginPath();
-      ctx.moveTo(0, -96);
-      ctx.lineTo(-22, -54);
-      ctx.lineTo(22, -54);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = "#4ADE80";
-      ctx.beginPath();
-      ctx.moveTo(0, -106);
-      ctx.lineTo(-14, -74);
-      ctx.lineTo(14, -74);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    };
-
-    const frame = (ts: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
-      lastTs = ts;
-
-      const sim = simRef.current;
-      const snap = stateRef.current;
-      const isPaused = snap.showHelp || snap.finished;
-      const isTurboNow = ts < sim.turboUntil;
-      const isSlowNow = ts < sim.slowUntil;
-
-      if (!isPaused) {
-        const baseTarget = isTurboNow ? 2.25 : isSlowNow ? 0.45 : sim.gateRushing ? 1.8 : 1.0;
-        sim.targetSpeed = baseTarget;
-        sim.speed += (sim.targetSpeed - sim.speed) * Math.min(1, dt * 6);
-        sim.roadScroll = (sim.roadScroll + dt * 2.5 * sim.speed) % 1000;
-        sim.curveTime += dt * 0.45 * sim.speed;
-        sim.curve = sim.reducedMotion ? 0 : Math.sin(sim.curveTime) * 0.14;
-
-        // Smooth lane interpolation
-        const targetX = LANE_CENTERS[sim.targetLane];
-        sim.playerX += (targetX - sim.playerX) * Math.min(1, dt * 11);
-
-        // Gate progression
-        if (!sim.gateResolved) {
-          const gateMs = getGateDurationMs(snap.difficulty);
-          const rushBoost = sim.gateRushing ? 4.4 : isTurboNow ? 1.25 : 1.0;
-          sim.gateZ += (dt * 1000 * rushBoost) / gateMs;
-          if (sim.gateZ >= 1.0) {
-            sim.gateZ = 1.0;
-            evalRef.current(sim.targetLane);
-          }
-        }
-
-        // Update rival karts
-        for (const r of sim.rivals) {
-          r.wobblePhase += dt * 3;
-          const relSpeed = isTurboNow ? 0.24 : isSlowNow ? -0.18 : r.speedOffset;
-          r.z += relSpeed * dt;
-          if (r.z > 1.25) {
-            r.z = 0.08 + Math.random() * 0.14;
-            r.lane = ((r.lane + 1 + Math.floor(Math.random() * 2)) % 3) as LaneIndex;
-          } else if (r.z < 0.06) {
-            r.z = 0.95;
-          }
-        }
-
-        // Continuous turbo exhaust flames
-        if (isTurboNow && !sim.reducedMotion && Math.random() < 0.65) {
-          const pxNorm = 0.5 + sim.playerX * 0.28;
-          sim.particles.push({
-            x: pxNorm + (Math.random() - 0.5) * 0.03,
-            y: 0.85,
-            vx: (Math.random() - 0.5) * 0.05,
-            vy: 0.28 + Math.random() * 0.18,
-            life: 0,
-            maxLife: 0.22,
-            size: 5 + Math.random() * 5,
-            color: Math.random() < 0.5 ? "#38BDF8" : "#FDE047",
-            kind: "flame",
-          });
-        }
-      }
-
-      // Clouds drift gently even on idle
-      for (const c of sim.clouds) {
-        c.x -= c.speed * dt;
-        if (c.x < -0.18) c.x = 1.18;
-      }
-
-      // Decay flashes & shake
-      sim.hitFlash = Math.max(0, sim.hitFlash - dt * 2.8);
-      sim.correctFlash = Math.max(0, sim.correctFlash - dt * 2.8);
-      sim.shakeTime = Math.max(0, sim.shakeTime - dt);
-
-      // Update gate countdown bar via ref (no React render)
-      if (gateBarRef.current) {
-        const clamped = Math.max(0, Math.min(1, sim.gateZ));
-        gateBarRef.current.style.transform = `scaleX(${clamped})`;
-      }
-
-      // ── Render Scene ──
-      const horizonY = height * 0.31;
-      const roadBottomHalfW = Math.min(width * 0.46, 370);
-      const roadTopHalfW = roadBottomHalfW * 0.11;
-      const vanishX = width * 0.5 + sim.curve * width * 0.26;
-
-      ctx.save();
-      if (sim.shakeTime > 0 && !sim.reducedMotion) {
-        const mag = sim.shakeTime * 14;
-        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
-      }
-
-      // 1. Sky gradient
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
-      skyGrad.addColorStop(0, "#1E78D6");
-      skyGrad.addColorStop(0.65, "#60B5F7");
-      skyGrad.addColorStop(1, "#C4ECFF");
-      ctx.fillStyle = skyGrad;
-      ctx.fillRect(0, 0, width, horizonY + 2);
-
-      // Warm sun glow
-      const sunX = width * 0.82;
-      const sunY = horizonY * 0.42;
-      const sunGrad = ctx.createRadialGradient(sunX, sunY, 6, sunX, sunY, 58);
-      sunGrad.addColorStop(0, "rgba(255, 249, 196, 0.98)");
-      sunGrad.addColorStop(0.4, "rgba(254, 240, 138, 0.45)");
-      sunGrad.addColorStop(1, "rgba(254, 240, 138, 0)");
-      ctx.fillStyle = sunGrad;
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, 58, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Clouds
-      ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
-      for (const c of sim.clouds) {
-        const cx = c.x * width;
-        const cy = c.y * height;
-        const s = c.scale * Math.min(1.1, width / 500);
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, 34 * s, 13 * s, 0, 0, Math.PI * 2);
-        ctx.ellipse(cx - 18 * s, cy - 6 * s, 16 * s, 13 * s, 0, 0, Math.PI * 2);
-        ctx.ellipse(cx + 12 * s, cy - 9 * s, 20 * s, 15 * s, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Rolling distant hills
-      ctx.fillStyle = "#4ADE80";
-      ctx.beginPath();
-      ctx.moveTo(0, horizonY);
-      ctx.quadraticCurveTo(width * 0.2, horizonY - 26, width * 0.42, horizonY);
-      ctx.quadraticCurveTo(width * 0.72, horizonY - 34, width, horizonY - 4);
-      ctx.lineTo(width, horizonY + 4);
-      ctx.lineTo(0, horizonY + 4);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = "#22C55E";
-      ctx.beginPath();
-      ctx.moveTo(0, horizonY + 2);
-      ctx.quadraticCurveTo(width * 0.28, horizonY - 14, width * 0.56, horizonY + 2);
-      ctx.quadraticCurveTo(width * 0.84, horizonY - 18, width, horizonY + 2);
-      ctx.lineTo(width, horizonY + 4);
-      ctx.lineTo(0, horizonY + 4);
-      ctx.closePath();
-      ctx.fill();
-
-      // 2. Ground grass bands (perspective-sliced Outrun style)
-      const slices = 26;
-      const roadHeight = height - horizonY;
-
-      const project = (depth: number) => {
-        // Non-linear perspective curve
-        const p = Math.pow(depth, 1.85);
-        const y = horizonY + p * roadHeight;
-        const halfW = roadTopHalfW + p * (roadBottomHalfW - roadTopHalfW);
-        const curveShift = (1 - p) * (1 - p) * sim.curve * width * 0.24;
-        const centerX = width * 0.5 + curveShift;
-        return { y, halfW, centerX, scale: p };
-      };
-
-      for (let i = 0; i < slices; i += 1) {
-        const d0 = i / slices;
-        const d1 = (i + 1) / slices;
-        const p0 = project(d0);
-        const p1 = project(d1);
-
-        // Band stripe index driven by road scroll
-        const worldZ = (1 / Math.max(0.08, d0 + 0.08)) * 0.7 + sim.roadScroll * 1.4;
-        const stripe = Math.floor(worldZ * 1.6) % 2 === 0;
-
-        // Grass
-        ctx.fillStyle = stripe ? "#22A94F" : "#1C9144";
-        ctx.fillRect(0, p0.y, width, p1.y - p0.y + 1.5);
-
-        // Red/white rumble curbs
-        const curbW0 = p0.halfW * 0.095;
-        const curbW1 = p1.halfW * 0.095;
-        ctx.fillStyle = stripe ? "#EF4444" : "#F8FAFC";
-        ctx.beginPath();
-        ctx.moveTo(p0.centerX - p0.halfW - curbW0, p0.y);
-        ctx.lineTo(p0.centerX - p0.halfW, p0.y);
-        ctx.lineTo(p1.centerX - p1.halfW, p1.y + 1.5);
-        ctx.lineTo(p1.centerX - p1.halfW - curbW1, p1.y + 1.5);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.moveTo(p0.centerX + p0.halfW, p0.y);
-        ctx.lineTo(p0.centerX + p0.halfW + curbW0, p0.y);
-        ctx.lineTo(p1.centerX + p1.halfW + curbW1, p1.y + 1.5);
-        ctx.lineTo(p1.centerX + p1.halfW, p1.y + 1.5);
-        ctx.closePath();
-        ctx.fill();
-
-        // Asphalt surface
-        ctx.fillStyle = stripe ? "#3F4756" : "#373F4E";
-        ctx.beginPath();
-        ctx.moveTo(p0.centerX - p0.halfW, p0.y);
-        ctx.lineTo(p0.centerX + p0.halfW, p0.y);
-        ctx.lineTo(p1.centerX + p1.halfW, p1.y + 1.5);
-        ctx.lineTo(p1.centerX - p1.halfW, p1.y + 1.5);
-        ctx.closePath();
-        ctx.fill();
-
-        // Dashed white lane dividers separating the 3 lanes
-        if (stripe) {
-          ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
-          for (const divider of [-0.33, 0.33]) {
-            const lw0 = Math.max(1.2, p0.halfW * 0.024);
-            const lw1 = Math.max(1.5, p1.halfW * 0.024);
-            ctx.beginPath();
-            ctx.moveTo(p0.centerX + p0.halfW * divider - lw0, p0.y);
-            ctx.lineTo(p0.centerX + p0.halfW * divider + lw0, p0.y);
-            ctx.lineTo(p1.centerX + p1.halfW * divider + lw1, p1.y + 1.5);
-            ctx.lineTo(p1.centerX + p1.halfW * divider - lw1, p1.y + 1.5);
-            ctx.closePath();
-            ctx.fill();
-          }
-        }
-      }
-
-      // 3. Roadside fences & scrolling pine trees
-      const treeCount = 7;
-      for (let i = 0; i < treeCount; i += 1) {
-        const raw = ((i / treeCount) + (sim.roadScroll * 0.24) % 1) % 1;
-        const p = project(raw);
-        const fenceOffset = p.halfW * 1.24;
-        const treeOffset = p.halfW * 1.48;
-        const scale = 0.25 + p.scale * 1.1;
-
-        // Wooden fence posts
-        ctx.fillStyle = "#B45309";
-        ctx.fillRect(p.centerX - fenceOffset - 3 * scale, p.y - 22 * scale, 6 * scale, 22 * scale);
-        ctx.fillRect(p.centerX + fenceOffset - 3 * scale, p.y - 22 * scale, 6 * scale, 22 * scale);
-        ctx.fillStyle = "#F59E0B";
-        ctx.fillRect(p.centerX - fenceOffset - 22 * scale, p.y - 16 * scale, 22 * scale, 4 * scale);
-        ctx.fillRect(p.centerX + fenceOffset, p.y - 16 * scale, 22 * scale, 4 * scale);
-
-        // Trees on left & right shoulders
-        drawTree(p.centerX - treeOffset, p.y, scale);
-        drawTree(p.centerX + treeOffset, p.y, scale);
-      }
-
-      // 4. Approaching 3-lane Answer Gate strip on the asphalt
-      const activeQ = snap.questions[snap.questionIndex];
-      if (activeQ && !snap.finished) {
-        const gProj = project(Math.max(0.06, Math.min(1.0, sim.gateZ)));
-        const laneW = (gProj.halfW * 2) / 3;
-        const stripH = Math.max(8, 22 * gProj.scale);
-
-        for (let li = 0; li < 3; li += 1) {
-          const opt = activeQ.options[li];
-          const lx = gProj.centerX - gProj.halfW + li * laneW;
-          const isPlayerInLane = sim.targetLane === li;
-
-          if (sim.gateResolved) {
-            ctx.fillStyle = opt.isCorrect ? "rgba(16, 185, 129, 0.9)" : "rgba(239, 68, 68, 0.72)";
-          } else if (isPlayerInLane) {
-            ctx.fillStyle = "rgba(251, 146, 60, 0.85)";
-          } else {
-            ctx.fillStyle = li === 0 ? "rgba(59, 130, 246, 0.52)" : li === 1 ? "rgba(168, 85, 247, 0.52)" : "rgba(236, 72, 153, 0.52)";
-          }
-
-          ctx.fillRect(lx + 2, gProj.y - stripH, laneW - 4, stripH);
-
-          // Bold A / B / C ground marker on gate line
-          if (gProj.scale > 0.16) {
-            ctx.fillStyle = "#FFFFFF";
-            ctx.font = `900 ${Math.round(Math.max(10, 22 * gProj.scale))}px sans-serif`;
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText(opt.letter, lx + laneW / 2, gProj.y - stripH / 2);
-          }
-        }
-
-        // Checkered thin trim line along the gate bar
-        const sqCount = 12;
-        const sqW = (gProj.halfW * 2) / sqCount;
-        for (let s = 0; s < sqCount; s += 1) {
-          ctx.fillStyle = s % 2 === 0 ? "#FFFFFF" : "#0F172A";
-          ctx.fillRect(gProj.centerX - gProj.halfW + s * sqW, gProj.y - 4 * gProj.scale - 2, sqW, Math.max(2, 4 * gProj.scale));
-        }
-      }
-
-      // 5. Rival karts (sorted back-to-front by z)
-      const sortedRivals = [...sim.rivals].sort((a, b) => a.z - b.z);
-      for (const r of sortedRivals) {
-        if (r.z < 0.08 || r.z > 1.15) continue;
-        const p = project(Math.min(1.0, r.z));
-        const rx = p.centerX + LANE_CENTERS[r.lane] * p.halfW;
-        const rScale = 0.24 + p.scale * 0.72;
-        const tilt = Math.sin(r.wobblePhase) * 0.04;
-        drawKart(rx, p.y - 8 * rScale, rScale, r.bodyColor, r.trimColor, r.helmetColor, tilt, false, false);
-      }
-
-      // 6. Player Kart (cute pink/coral-red kart, rear view)
-      const playerProj = project(0.86);
-      const px = playerProj.centerX + sim.playerX * playerProj.halfW;
-      const py = Math.min(height - 92, playerProj.y);
-      const steerTilt = (LANE_CENTERS[sim.targetLane] - sim.playerX) * 0.24;
-      const playerScale = Math.min(1.18, Math.max(0.86, width / 560));
-      drawKart(px, py, playerScale, "#EC4899", "#FFFFFF", "#FDE047", steerTilt, true, isTurboNow);
-
-      // 7. Speed lines when Turbo is active
-      if (isTurboNow && !sim.reducedMotion) {
-        ctx.strokeStyle = "rgba(254, 240, 138, 0.72)";
-        ctx.lineWidth = 3;
-        for (let i = 0; i < 14; i += 1) {
-          const angle = (i / 14) * Math.PI * 2 + (ts * 0.01) % 0.45;
-          const rStart = Math.min(width, height) * (0.28 + ((i * 37) % 10) * 0.02);
-          const rEnd = Math.max(width, height) * 0.72;
-          ctx.beginPath();
-          ctx.moveTo(vanishX + Math.cos(angle) * rStart, horizonY + Math.sin(angle) * rStart * 0.7);
-          ctx.lineTo(vanishX + Math.cos(angle) * rEnd, horizonY + Math.sin(angle) * rEnd * 0.7);
-          ctx.stroke();
-        }
-      }
-
-      // 8. Particle effects (flames, smoke, sparks, confetti)
-      const particles = sim.particles;
-      for (let i = particles.length - 1; i >= 0; i -= 1) {
-        const pt = particles[i];
-        pt.life += dt;
-        if (pt.life >= pt.maxLife) {
-          particles.splice(i, 1);
-          continue;
-        }
-        pt.x += pt.vx * dt;
-        pt.y += pt.vy * dt;
-        if (pt.kind === "confetti") pt.vy += 0.55 * dt;
-        const alpha = 1 - pt.life / pt.maxLife;
-        ctx.globalAlpha = Math.max(0, alpha);
-        ctx.fillStyle = pt.color;
-        if (pt.kind === "confetti") {
-          ctx.fillRect(pt.x * width, pt.y * height, pt.size, pt.size * 0.65);
-        } else {
-          ctx.beginPath();
-          ctx.arc(pt.x * width, pt.y * height, pt.size * (pt.kind === "smoke" ? 1 + pt.life * 1.6 : 1), 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      ctx.globalAlpha = 1;
-
-      // 9. Lap-up Banner
-      if (ts < sim.bannerUntil) {
-        ctx.save();
-        ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
-        roundRect(ctx, width / 2 - 110, height * 0.34 - 28, 220, 56, 18);
-        ctx.fill();
-        ctx.strokeStyle = "#FDE047";
-        ctx.lineWidth = 3;
-        ctx.stroke();
-        ctx.fillStyle = "#FEF08A";
-        ctx.font = "900 28px sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(sim.bannerText, width / 2, height * 0.34);
-        ctx.restore();
-      }
-
-      // 10. Subtle edge feedback flash
-      if (sim.hitFlash > 0) {
-        ctx.fillStyle = `rgba(239, 68, 68, ${sim.hitFlash * 0.28})`;
-        ctx.fillRect(0, 0, width, height);
-      } else if (sim.correctFlash > 0) {
-        ctx.fillStyle = `rgba(16, 185, 129, ${sim.correctFlash * 0.22})`;
-        ctx.fillRect(0, 0, width, height);
-      }
-
-      ctx.restore();
-      rafId = window.requestAnimationFrame(frame);
-    };
-
-    rafId = window.requestAnimationFrame(frame);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      ro.disconnect();
+      if (countdownTimerRef.current) clearTimeout(countdownTimerRef.current);
+      if (finishTimerRef.current) clearTimeout(finishTimerRef.current);
+      controller.dispose();
+      raceAudioRef.current = null;
     };
   }, []);
 
-  const handleToggleMute = () => {
-    const next = !muted;
-    setMuted(next);
-    audio.setMuted(next);
-  };
-
-  const resetRace = (nextQuestions: RaceQuestion[], nextSeed: number, retryMode: boolean) => {
+  const clearTimers = useCallback(() => {
     if (advanceTimerRef.current) {
       clearTimeout(advanceTimerRef.current);
       advanceTimerRef.current = null;
@@ -1139,163 +284,897 @@ export default function KartYarisiGame({
       clearTimeout(turboTimerRef.current);
       turboTimerRef.current = null;
     }
-    audio.sfx("click");
-    setSeed(nextSeed);
-    setQuestions(nextQuestions);
-    setIsRetryMode(retryMode);
-    setQuestionIndex(0);
-    setLane(1);
-    setScore(0);
-    setLives(MAX_LIVES);
-    setCorrectCount(0);
-    setWrongCount(0);
-    setWrongWords([]);
-    setTurboCharges(0);
-    setTurboActive(false);
-    setFeedback(null);
-    setFinishedResult(null);
-    setEndReason(null);
-    startTimeRef.current = Date.now();
-    reportedRef.current = false;
+    if (countdownTimerRef.current) {
+      clearTimeout(countdownTimerRef.current);
+      countdownTimerRef.current = null;
+    }
+    if (finishTimerRef.current) {
+      clearTimeout(finishTimerRef.current);
+      finishTimerRef.current = null;
+    }
+  }, []);
 
-    const sim = simRef.current;
-    sim.targetLane = 1;
-    sim.playerX = 0;
-    sim.gateZ = 0.04;
-    sim.gateResolved = false;
-    sim.gateRushing = false;
-    sim.turboUntil = 0;
-    sim.slowUntil = 0;
-    sim.bannerUntil = 0;
-    sim.rivals = createInitialRivals();
-    sim.particles = [];
-  };
+  const pushPopup = useCallback(
+    (text: string, color: string, stroke = "#202020", scale = 1, xFrac?: number) => {
+      const sim = simRef.current;
+      sim.popups.push({
+        x: xFrac ?? 0.5 + sim.playerX * 0.34,
+        y: 0.63,
+        text,
+        color,
+        stroke,
+        life: 1.05,
+        maxLife: 1.05,
+        scale,
+      });
+    },
+    []
+  );
 
-  const handleNewRace = () => {
-    const nextSeed = seed + 48271 + Math.floor(Math.random() * 5000);
-    resetRace(
-      buildRaceQuestions(words, distractors, nextSeed, TOTAL_QUESTIONS, false),
-      nextSeed,
-      false
-    );
-  };
+  const spawnBurst = useCallback(
+    (kind: RaceParticle["kind"], count: number, yFrac = 0.78) => {
+      const sim = simRef.current;
+      const w = sim.width || 640;
+      const h = sim.height || 400;
+      const cx = w * 0.5 + sim.playerX * (w * 0.43);
+      const cy = h * yFrac;
+      const colors =
+        kind === "confetti"
+          ? ["#FF7139", "#C5EF54", "#FACC15", "#38BDF8", "#F472B6", "#FFFFFF"]
+          : kind === "flame"
+            ? ["#38BDF8", "#7DD3FC", "#FDE047", "#FF7139"]
+            : kind === "spark"
+              ? ["#FDE047", "#FFFFFF", "#FF7139"]
+              : ["#FFF3D6", "#E5E7EB", "#CBD5E1"];
 
-  const handleReplayWrong = () => {
-    if (wrongWords.length === 0) return;
-    const nextSeed = seed + 7919 + Math.floor(Math.random() * 1000);
-    resetRace(
-      buildRaceQuestions(wrongWords, [...words, ...distractors], nextSeed, wrongWords.length, true),
-      nextSeed,
-      true
-    );
-  };
+      for (let i = 0; i < count; i += 1) {
+        if (kind === "confetti") {
+          sim.particles.push({
+            x: Math.random() * w,
+            y: -12 - Math.random() * 80,
+            vx: (Math.random() - 0.5) * 110,
+            vy: 140 + Math.random() * 190,
+            life: 2.2 + Math.random() * 1.1,
+            maxLife: 3.3,
+            size: 5 + Math.random() * 5,
+            color: colors[i % colors.length],
+            kind,
+          });
+        } else {
+          sim.particles.push({
+            x: cx + (Math.random() - 0.5) * 64,
+            y: cy + (Math.random() - 0.5) * 18,
+            vx: (Math.random() - 0.5) * 170,
+            vy: -50 - Math.random() * 130,
+            life: 0.42 + Math.random() * 0.35,
+            maxLife: 0.77,
+            size: kind === "smoke" ? 7 + Math.random() * 6 : 4 + Math.random() * 4,
+            color: colors[i % colors.length],
+            kind,
+          });
+        }
+      }
+    },
+    []
+  );
+
+  const activeQuestion = questions[questionIndex] ?? null;
+  const totalQuestions = Math.max(1, questions.length);
+  const lapInfo = getLapInfo(questionIndex, totalQuestions, isRetryMode);
+  const currentRank = computeRaceRank(
+    correctCount,
+    wrongCount,
+    streak,
+    overtakes,
+    turboActive,
+    TOTAL_RACERS
+  );
+
+  const finishRaceRef = useRef<
+    (
+      reason: "completed" | "lives_out",
+      finalCorrect: number,
+      finalWrong: number,
+      finalWrongIds: string[],
+      finalScore: number
+    ) => void
+  >(() => {});
+
+  const finishRace = useCallback(
+    (
+      reason: "completed" | "lives_out",
+      finalCorrect: number,
+      finalWrong: number,
+      finalWrongIds: string[],
+      finalScore: number
+    ) => {
+      if (reportedRef.current) return;
+      reportedRef.current = true;
+      if (advanceTimerRef.current) {
+        clearTimeout(advanceTimerRef.current);
+        advanceTimerRef.current = null;
+      }
+      if (turboTimerRef.current) {
+        clearTimeout(turboTimerRef.current);
+        turboTimerRef.current = null;
+      }
+      setTurboActive(false);
+
+      const durationMs = Math.max(
+        500,
+        Date.now() - (startTimeRef.current || Date.now())
+      );
+      const result: GameResult = {
+        correct: finalCorrect,
+        wrong: finalWrong,
+        wrongItemIds: finalWrongIds,
+        score: finalScore,
+        durationMs,
+      };
+
+      const sim = simRef.current;
+      sim.archZ = 0.08;
+      sim.archLabel = reason === "completed" ? "BİTİŞ!" : "YARIŞ BİTTİ";
+      sim.archCheckered = true;
+      sim.targetSpeed = reason === "completed" ? 1.55 : 0.25;
+
+      raceAudioRef.current?.setEngineState(0.5, false, false);
+      raceAudioRef.current?.playFinish(reason === "completed");
+
+      if (reason === "completed") {
+        setPhase("FINISH_LINE");
+        spawnBurst("confetti", 72);
+        pushPopup("BİTİŞ BAYRAĞI!", "#FDE047", "#202020", 1.25, 0.5);
+        finishTimerRef.current = setTimeout(() => {
+          setEndReason(reason);
+          setFinishedResult(result);
+          setPhase("GAME_OVER");
+          onGameResult?.(result);
+        }, 1250);
+      } else {
+        setEndReason(reason);
+        setFinishedResult(result);
+        setPhase("GAME_OVER");
+        onGameResult?.(result);
+      }
+    },
+    [onGameResult, pushPopup, spawnBurst]
+  );
+
+  useEffect(() => {
+    finishRaceRef.current = finishRace;
+  }, [finishRace]);
+
+  const evalRef = useRef<(selectedLane: LaneIndex) => void>(() => {});
+
+  const evaluateLane = useCallback(
+    (selectedLane: LaneIndex) => {
+      if (phaseRef.current !== "PLAYING" || !activeQuestion || feedbackRef.current) return;
+
+      const sim = simRef.current;
+      sim.gateResolved = true;
+      const chosenOption = activeQuestion.options[selectedLane];
+      const correctOption =
+        activeQuestion.options.find((o) => o.isCorrect) ?? activeQuestion.options[0];
+      const isCorrect = chosenOption.isCorrect;
+
+      let nextCorrect = correctCount;
+      let nextWrong = wrongCount;
+      let nextScore = score;
+      let nextLives = lives;
+      let nextStreak = streak;
+      let nextWrongWords = wrongWords;
+      let isLapUp = false;
+
+      const prevLap = getLapInfo(questionIndex, totalQuestions, isRetryMode).currentLap;
+      const nextIndex = questionIndex + 1;
+      const willFinishAll = nextIndex >= totalQuestions;
+      const nextLapInfo = getLapInfo(nextIndex, totalQuestions, isRetryMode);
+
+      if (isCorrect) {
+        nextCorrect += 1;
+        nextStreak += 1;
+        nextScore += POINTS_PER_CORRECT;
+        setCorrectCount(nextCorrect);
+        setStreak(nextStreak);
+        setScore(nextScore);
+        setScoreBumpKey((k) => k + 1);
+
+        const gain =
+          TURBO_ENERGY_PER_CORRECT + (nextStreak >= 2 ? TURBO_STREAK_BONUS : 0);
+        setTurboEnergy((prev) => {
+          const updated = Math.min(TURBO_ENERGY_MAX, prev + gain);
+          if (prev < TURBO_ENERGY_MAX && updated >= TURBO_ENERGY_MAX) {
+            pushPopup("⚡ TURBO HAZIR!", "#38BDF8", "#202020", 1.05, 0.5);
+          }
+          return updated;
+        });
+
+        sim.targetSpeed = Math.min(2.15, 1.38 + nextStreak * 0.05);
+        sim.hitFlash = 0.7;
+        sim.hitFlashColor = "#C5EF54";
+        sim.brakeGlow = 0;
+
+        spawnBurst("spark", 14);
+        pushPopup(`+${POINTS_PER_CORRECT} XP`, "#C5EF54", "#202020", 1.15);
+
+        if (!willFinishAll && nextLapInfo.currentLap > prevLap) {
+          isLapUp = true;
+          sim.archZ = 0.08;
+          sim.archLabel = `TUR ${nextLapInfo.currentLap}!`;
+          sim.archCheckered = true;
+          raceAudioRef.current?.playLapComplete();
+          spawnBurst("confetti", 32);
+          pushPopup(`TUR ${nextLapInfo.currentLap}!`, "#FDE047", "#202020", 1.25, 0.5);
+        } else {
+          raceAudioRef.current?.playCorrect(nextStreak);
+        }
+
+        // Push rivals slightly back to visually sell speeding ahead
+        sim.rivals = sim.rivals.map((r) => ({ ...r, z: r.z + 0.09 }));
+      } else {
+        nextWrong += 1;
+        nextLives = Math.max(0, lives - 1);
+        nextStreak = 0;
+        nextWrongWords = dedupeWords([...wrongWords, activeQuestion.word]);
+        setWrongCount(nextWrong);
+        setLives(nextLives);
+        setStreak(0);
+        setWrongWords(nextWrongWords);
+
+        sim.targetSpeed = 0.58;
+        sim.shakeAmount = 10;
+        sim.brakeGlow = 1;
+        sim.hitFlash = 0.85;
+        sim.hitFlashColor = "#EF4444";
+
+        spawnBurst("smoke", 12);
+        pushPopup("−1 CAN", "#FCA5A5", "#7F1D1D", 1.05);
+        raceAudioRef.current?.playWrong();
+
+        // Rivals surge slightly ahead on mistake
+        sim.rivals = sim.rivals.map((r) => ({
+          ...r,
+          z: Math.max(0.18, r.z - 0.09),
+        }));
+      }
+
+      const feedbackLabel = isLapUp
+        ? `🏁 Tur ${nextLapInfo.currentLap} Başladı! +${POINTS_PER_CORRECT} XP`
+        : isCorrect
+          ? nextStreak >= 3
+            ? `🔥 ${nextStreak} Seri! Doğru · +${POINTS_PER_CORRECT} XP`
+            : `✓ Doğru! +${POINTS_PER_CORRECT} XP`
+          : `✕ Yanlış · Doğrusu: ${correctOption.letter} — ${correctOption.label}`;
+
+      setFeedback({
+        selectedLane,
+        correctLane: correctOption.lane,
+        isCorrect,
+        label: feedbackLabel,
+        isLapUp,
+      });
+
+      const outOfLives = nextLives <= 0;
+      const delayMs = isLapUp ? 1300 : isCorrect ? 720 : 1200;
+
+      advanceTimerRef.current = setTimeout(() => {
+        if (outOfLives) {
+          finishRaceRef.current(
+            "lives_out",
+            nextCorrect,
+            nextWrong,
+            nextWrongWords.map((w) => w.id),
+            nextScore
+          );
+          return;
+        }
+
+        if (willFinishAll) {
+          finishRaceRef.current(
+            "completed",
+            nextCorrect,
+            nextWrong,
+            nextWrongWords.map((w) => w.id),
+            nextScore
+          );
+          return;
+        }
+
+        setFeedback(null);
+        setQuestionIndex(nextIndex);
+        simRef.current.gateZ = 0.06;
+        simRef.current.gateResolved = false;
+        simRef.current.targetSpeed = turboActiveRef.current ? 2.25 : 1.08;
+      }, delayMs);
+    },
+    [
+      activeQuestion,
+      correctCount,
+      isRetryMode,
+      lives,
+      pushPopup,
+      questionIndex,
+      score,
+      spawnBurst,
+      streak,
+      totalQuestions,
+      wrongCount,
+      wrongWords,
+    ]
+  );
+
+  useEffect(() => {
+    evalRef.current = evaluateLane;
+  }, [evaluateLane]);
+
+  const steerToLane = useCallback(
+    (target: LaneIndex, confirmImmediately = false) => {
+      if (phaseRef.current !== "PLAYING" || feedbackRef.current) return;
+      raceAudioRef.current?.unlock();
+      if (laneRef.current !== target) {
+        raceAudioRef.current?.playLaneSwitch();
+        setLane(target);
+      }
+      if (confirmImmediately) {
+        evaluateLane(target);
+      }
+    },
+    [evaluateLane]
+  );
+
+  const steerDelta = useCallback(
+    (delta: -1 | 1) => {
+      const next = Math.max(0, Math.min(2, laneRef.current + delta)) as LaneIndex;
+      steerToLane(next, false);
+    },
+    [steerToLane]
+  );
+
+  const activateTurbo = useCallback(() => {
+    if (phaseRef.current !== "PLAYING") return;
+    if (turboActiveRef.current) return;
+    setTurboEnergy((prev) => {
+      if (prev < TURBO_ENERGY_MAX) return prev;
+      raceAudioRef.current?.unlock();
+      raceAudioRef.current?.playTurbo();
+      setTurboActive(true);
+      const sim = simRef.current;
+      sim.targetSpeed = 2.35;
+      sim.turboFlash = 1;
+      sim.hitFlash = 0.55;
+      sim.hitFlashColor = "#38BDF8";
+      spawnBurst("flame", 18, 0.84);
+      pushPopup("⚡ TURBO!", "#38BDF8", "#0C4A6E", 1.25, 0.5);
+
+      if (turboTimerRef.current) clearTimeout(turboTimerRef.current);
+      turboTimerRef.current = setTimeout(() => {
+        setTurboActive(false);
+        simRef.current.targetSpeed = 1.08;
+      }, TURBO_DURATION_MS);
+
+      return 0;
+    });
+  }, [pushPopup, spawnBurst]);
+
+  const startCountdown = useCallback(() => {
+    clearTimers();
+    raceAudioRef.current?.unlock();
+    setPhase("COUNTDOWN");
+    setCountdownVal(3);
+    simRef.current.archZ = 0.25;
+    simRef.current.archLabel = "BAŞLANGIÇ";
+    simRef.current.archCheckered = true;
+    simRef.current.targetSpeed = 0.3;
+    raceAudioRef.current?.playCountdownBeep(false);
+
+    let step = 3;
+    const tick = () => {
+      step -= 1;
+      if (step > 0) {
+        setCountdownVal(step as 2 | 1);
+        raceAudioRef.current?.playCountdownBeep(false);
+        countdownTimerRef.current = setTimeout(tick, 750);
+      } else {
+        setCountdownVal(0);
+        raceAudioRef.current?.playCountdownBeep(true);
+        startTimeRef.current = Date.now();
+        simRef.current.targetSpeed = 1.08;
+        simRef.current.gateZ = 0.06;
+        simRef.current.gateResolved = false;
+        setPhase("PLAYING");
+        countdownTimerRef.current = setTimeout(() => {
+          setCountdownVal(3);
+        }, 550);
+      }
+    };
+
+    countdownTimerRef.current = setTimeout(tick, 750);
+  }, [clearTimers]);
+
+  const resetRace = useCallback(
+    (sourceWords: Word[], retryFlag: boolean, autoStart: boolean) => {
+      clearTimers();
+      const nextSeed = seed + 7919;
+      setSeed(nextSeed);
+      const targetLen = retryFlag ? sourceWords.length : TOTAL_QUESTIONS;
+      const nextQuestions = buildRaceQuestions(
+        sourceWords,
+        distractors,
+        nextSeed,
+        targetLen,
+        retryFlag
+      );
+      setQuestions(nextQuestions);
+      setIsRetryMode(retryFlag);
+      setQuestionIndex(0);
+      setLane(1);
+      setScore(0);
+      setLives(MAX_LIVES);
+      setCorrectCount(0);
+      setWrongCount(0);
+      setStreak(0);
+      setOvertakes(0);
+      setWrongWords([]);
+      setTurboEnergy(0);
+      setTurboActive(false);
+      setFeedback(null);
+      setFinishedResult(null);
+      setEndReason(null);
+      setPausedByHidden(false);
+      reportedRef.current = false;
+
+      const sim = simRef.current;
+      sim.roadScroll = 0;
+      sim.speed = 0.35;
+      sim.targetSpeed = 0.35;
+      sim.playerX = 0;
+      sim.playerTilt = 0;
+      sim.gateZ = 0.06;
+      sim.gateResolved = false;
+      sim.shakeAmount = 0;
+      sim.brakeGlow = 0;
+      sim.hitFlash = 0;
+      sim.archZ = null;
+      sim.archLabel = null;
+      sim.rivals = createInitialRivals();
+      sim.particles = [];
+      sim.popups = [];
+
+      if (autoStart) {
+        startCountdown();
+      } else {
+        setPhase("TITLE_MENU");
+      }
+    },
+    [clearTimers, distractors, seed, startCountdown]
+  );
+
+  const togglePause = useCallback(() => {
+    setPhase((prev) => {
+      if (prev === "PLAYING") {
+        raceAudioRef.current?.setEngineState(0.4, false, false);
+        return "PAUSED";
+      }
+      if (prev === "PAUSED") {
+        setPausedByHidden(false);
+        return "PLAYING";
+      }
+      return prev;
+    });
+  }, []);
+
+  const toggleMute = useCallback(() => {
+    setMuted((prev) => {
+      const next = !prev;
+      raceAudioRef.current?.setMuted(next);
+      return next;
+    });
+  }, []);
+
+  // Auto-pause immediately when browser tab is backgrounded
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden && phaseRef.current === "PLAYING") {
+        raceAudioRef.current?.setEngineState(0.4, false, false);
+        setPausedByHidden(true);
+        setPhase("PAUSED");
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
+  // Keyboard controls (Arrows, A/D, Space Turbo, Escape/P Pause)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.key === "p" || e.key === "P") {
+        if (phaseRef.current === "PLAYING" || phaseRef.current === "PAUSED") {
+          e.preventDefault();
+          togglePause();
+        }
+        return;
+      }
+
+      if (phaseRef.current !== "PLAYING") return;
+
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+        e.preventDefault();
+        steerDelta(-1);
+      } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+        e.preventDefault();
+        steerDelta(1);
+      } else if (e.key === " " || e.code === "Space") {
+        e.preventDefault();
+        activateTurbo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activateTurbo, steerDelta, togglePause]);
+
+  // Main Canvas rAF loop with ResizeObserver HiDPI scaling
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const resize = () => {
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      const rect = parent.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      simRef.current.width = rect.width;
+      simRef.current.height = rect.height;
+    };
+
+    resize();
+    const ro = new ResizeObserver(resize);
+    if (canvas.parentElement) ro.observe(canvas.parentElement);
+
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    const loop = (ts: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+      lastTs = ts;
+
+      const sim = simRef.current;
+      const curPhase = phaseRef.current;
+      const activePlay = curPhase === "PLAYING";
+      const moving =
+        curPhase === "PLAYING" ||
+        curPhase === "FINISH_LINE" ||
+        curPhase === "TITLE_MENU" ||
+        curPhase === "COUNTDOWN";
+
+      if (moving) {
+        sim.timeSec += dt;
+        const speedLerpTarget =
+          curPhase === "TITLE_MENU"
+            ? 0.48
+            : curPhase === "COUNTDOWN"
+              ? 0.16
+              : sim.targetSpeed;
+        sim.speed += (speedLerpTarget - sim.speed) * Math.min(1, dt * 4.5);
+        sim.roadScroll += dt * sim.speed * 0.62;
+        sim.wheelPhase += dt * sim.speed * 4.5;
+        sim.scarfPhase += dt * (7 + sim.speed * 5.2);
+
+        // Move clouds
+        for (const c of sim.clouds) {
+          c.x += c.speed * dt;
+          if (c.x > 1.15) c.x = -0.15;
+        }
+
+        // Smooth lane interpolation + lean tilt
+        const desiredX = LANE_CENTERS[laneRef.current];
+        const dx = desiredX - sim.playerX;
+        sim.playerX += dx * Math.min(1, dt * 13);
+        sim.playerTilt = Math.max(-0.22, Math.min(0.22, dx * 0.55));
+
+        // Update gate progression only while actively playing & awaiting answer
+        if (activePlay && !sim.gateResolved && !feedbackRef.current) {
+          const gateDurSec = getGateDurationMs(difficultyRef.current) / 1000;
+          const boostMul = turboActiveRef.current ? 1.28 : 1.0;
+          sim.gateZ += (dt / gateDurSec) * boostMul;
+          if (gateBarRef.current) {
+            const pct = Math.max(0, Math.min(100, (1 - sim.gateZ) * 100));
+            gateBarRef.current.style.transform = `scaleX(${pct / 100})`;
+          }
+          if (sim.gateZ >= 0.96) {
+            evalRef.current(laneRef.current);
+          }
+        } else if (gateBarRef.current) {
+          gateBarRef.current.style.transform = `scaleX(${feedbackRef.current ? 0 : 1})`;
+        }
+
+        // Checkered gantry arch approaching camera
+        if (sim.archZ !== null) {
+          sim.archZ += dt * Math.max(0.35, sim.speed * 0.52);
+          if (sim.archZ > 1.18) {
+            sim.archZ = null;
+          }
+        }
+
+        // Rival kart AI, overtaking detection & bump collision sparks
+        for (const r of sim.rivals) {
+          const rSpeed = activePlay
+            ? (sim.speed - 0.85) * 0.28 + r.speedOffset + (turboActiveRef.current ? 0.36 : 0)
+            : 0.04;
+          const prevZ = r.z;
+          r.z += rSpeed * dt;
+          r.bumpTimer = Math.max(0, r.bumpTimer - dt);
+
+          // Gently drift toward target lane
+          const rTargetX = LANE_CENTERS[r.targetLane];
+          r.x += (rTargetX - r.x) * Math.min(1, dt * 3.2);
+
+          // Detect overtake when player surges past a rival!
+          if (activePlay && prevZ < 0.84 && r.z >= 0.84 && !r.passedPlayer) {
+            r.passedPlayer = true;
+            setOvertakes((n) => n + 1);
+            raceAudioRef.current?.playOvertake();
+            pushPopup("SOLLADIN!", "#FDE047", "#202020", 0.95);
+            spawnBurst("spark", 6);
+          }
+
+          // Gentle bump spark if close beside player lane
+          if (
+            activePlay &&
+            Math.abs(r.z - 0.82) < 0.055 &&
+            Math.abs(r.x - sim.playerX) < 0.32 &&
+            r.bumpTimer <= 0
+          ) {
+            r.bumpTimer = 0.6;
+            sim.shakeAmount = Math.max(sim.shakeAmount, 4.5);
+            spawnBurst("spark", 5);
+          }
+
+          if (r.z > 1.12) {
+            r.z = 0.1 + Math.random() * 0.12;
+            r.lane = Math.floor(Math.random() * 3) as LaneIndex;
+            r.targetLane = r.lane;
+            r.x = LANE_CENTERS[r.lane];
+            r.passedPlayer = false;
+          } else if (r.z < 0.07) {
+            r.z = 0.08;
+            r.passedPlayer = false;
+          }
+        }
+
+        // Continuous turbo exhaust flames
+        if (turboActiveRef.current && Math.random() < 0.65) {
+          const w = sim.width;
+          const h = sim.height;
+          sim.particles.push({
+            x: w * 0.5 + sim.playerX * (w * 0.43) + (Math.random() - 0.5) * 32,
+            y: h * 0.82,
+            vx: (Math.random() - 0.5) * 40,
+            vy: 80 + Math.random() * 120,
+            life: 0.25 + Math.random() * 0.16,
+            maxLife: 0.41,
+            size: 5 + Math.random() * 4,
+            color: Math.random() > 0.45 ? "#38BDF8" : "#FDE047",
+            kind: "flame",
+          });
+        }
+
+        // Sync engine hum cleanly to speed & active play state
+        raceAudioRef.current?.setEngineState(
+          sim.speed,
+          turboActiveRef.current,
+          activePlay && !mutedRef.current
+        );
+      } else {
+        raceAudioRef.current?.setEngineState(0.4, false, false);
+      }
+
+      // Decay flashes & shake smoothly
+      sim.shakeAmount = Math.max(0, sim.shakeAmount - dt * 24);
+      sim.brakeGlow = Math.max(0, sim.brakeGlow - dt * 1.8);
+      sim.hitFlash = Math.max(0, sim.hitFlash - dt * 2.2);
+      sim.turboFlash = Math.max(0, sim.turboFlash - dt * 2.4);
+
+      // Update particles & floating popups
+      for (let i = sim.particles.length - 1; i >= 0; i -= 1) {
+        const p = sim.particles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          sim.particles.splice(i, 1);
+          continue;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.kind === "confetti") {
+          p.vx *= 0.99;
+        }
+      }
+
+      for (let i = sim.popups.length - 1; i >= 0; i -= 1) {
+        const pop = sim.popups[i];
+        pop.life -= dt;
+        if (pop.life <= 0) {
+          sim.popups.splice(i, 1);
+        }
+      }
+
+      const curve = getTrackCurveAt(sim.roadScroll);
+      const fb = feedbackRef.current;
+
+      renderKartTrack(ctx, sim.width, sim.height, {
+        roadScroll: sim.roadScroll,
+        speed: sim.speed,
+        curve,
+        playerX: sim.playerX,
+        playerTilt: sim.playerTilt,
+        wheelPhase: sim.wheelPhase,
+        scarfPhase: sim.scarfPhase,
+        shakeAmount: sim.shakeAmount,
+        brakeGlow: sim.brakeGlow,
+        turboActive: turboActiveRef.current,
+        turboFlash: sim.turboFlash,
+        selectedLane: laneRef.current,
+        gateZ: sim.gateZ,
+        gateVisible: activePlay || curPhase === "PAUSED",
+        gateFeedback: fb
+          ? {
+              selectedLane: fb.selectedLane,
+              correctLane: fb.correctLane,
+              isCorrect: fb.isCorrect,
+            }
+          : null,
+        archZ: sim.archZ,
+        archLabel: sim.archLabel,
+        archCheckered: sim.archCheckered,
+        rivals: sim.rivals,
+        particles: sim.particles,
+        popups: sim.popups,
+        clouds: sim.clouds,
+        hitFlash: sim.hitFlash,
+        hitFlashColor: sim.hitFlashColor,
+        timeSec: sim.timeSec,
+      });
+
+      rafId = requestAnimationFrame(loop);
+    };
+
+    rafId = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, [pushPopup, spawnBurst]);
 
   const reward = finishedResult ? calcReward(finishedResult) : null;
+  const accuracyPct =
+    correctCount + wrongCount > 0
+      ? Math.round((correctCount / (correctCount + wrongCount)) * 100)
+      : 0;
+  const rewardSummary = getRaceRewardSummary(currentRank, accuracyPct, endReason);
+  const turboReady = turboEnergy >= TURBO_ENERGY_MAX && !turboActive;
 
   return (
     <div className="kr-root">
-      {/* Top Progress & HUD Bar */}
+      {/* Compact Warm Top HUD */}
       <header className="kr-topbar">
-        <div className="kr-topbar-inner">
-          <div className="kr-hud-left">
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                onBack();
-              }}
-              aria-label="Oyunlara dön"
-              className="kr-icon-btn kr-icon-btn--square"
-            >
-              <ArrowLeft size={18} />
-            </button>
+        <div className="kr-topbar-left">
+          <button
+            type="button"
+            onClick={() => {
+              clearTimers();
+              raceAudioRef.current?.setEngineState(0.4, false, false);
+              onBack();
+            }}
+            className="kr-icon-btn"
+            aria-label="Oyunlara dön"
+          >
+            <ArrowLeft size={18} strokeWidth={2.5} />
+          </button>
 
-            <div className="kr-progress-wrap" aria-label={`Tur ${currentLap} / ${TOTAL_LAPS}`}>
-              <div className="kr-progress-meta">
-                <span>{isRetryMode ? "Tekrar Yarışı" : `Lap ${currentLap}/${TOTAL_LAPS}`}</span>
-                <span>
-                  {Math.min(questionIndex + 1, totalQuestions)}/{totalQuestions}
-                </span>
-              </div>
-              <div className="kr-progress-track">
-                <div className="kr-progress-fill" style={{ width: `${progressPct}%` }} />
-                <span
-                  className="kr-progress-car"
-                  style={{ left: `${Math.max(4, Math.min(94, progressPct))}%` }}
-                  aria-hidden="true"
-                >
-                  <svg viewBox="0 0 24 14" width="20" height="12">
-                    <rect x="2" y="5" width="20" height="6" rx="3" fill="#EC4899" stroke="#FFFFFF" strokeWidth="1.2" />
-                    <path d="M6 5 L9 1.5 H16 L19 5 Z" fill="#FDE047" />
-                    <circle cx="7" cy="11.5" r="2.2" fill="#0F172A" />
-                    <circle cx="17" cy="11.5" r="2.2" fill="#0F172A" />
-                  </svg>
-                </span>
-                <span className="kr-progress-flag" aria-hidden="true">
-                  <Flag size={12} fill="#FFFFFF" color="#0F172A" />
-                </span>
-              </div>
-            </div>
+          <div className="kr-lap-badge" aria-label={`Tur ${lapInfo.currentLap} / ${lapInfo.totalLaps}`}>
+            <Flag size={13} strokeWidth={2.8} />
+            <span>
+              {isRetryMode ? "TEKRAR" : `TUR ${lapInfo.currentLap}/${lapInfo.totalLaps}`}
+            </span>
           </div>
 
-          <div className="kr-hud-right">
-            <div
-              className="kr-hearts"
-              aria-label={`Can: ${lives} / ${MAX_LIVES}`}
-            >
-              {Array.from({ length: MAX_LIVES }).map((_, idx) => (
-                <Heart
-                  key={idx}
-                  size={15}
-                  fill={idx < lives ? "#EF4444" : "rgba(255,255,255,0.2)"}
-                  color={idx < lives ? "#FECACA" : "rgba(255,255,255,0.35)"}
-                />
-              ))}
-            </div>
+          <div className="kr-rank-badge" aria-label={`Sıralama ${currentRank} / ${TOTAL_RACERS}`}>
+            <Trophy size={13} strokeWidth={2.6} />
+            <span>{currentRank}./{TOTAL_RACERS}</span>
+          </div>
+        </div>
 
+        <div className="kr-progress-wrap" aria-hidden="true">
+          <div className="kr-progress-track">
             <div
-              key={scoreBumpKey}
-              className={`kr-score-badge ${scoreBumpKey > 0 ? "kr-score-badge--bump" : ""}`}
-              aria-label={`Skor: ${score}`}
-            >
-              <Star size={14} fill="#F59E0B" color="#D97706" />
-              <span>{score}</span>
-            </div>
+              className="kr-progress-fill"
+              style={{ width: `${Math.round(lapInfo.overallProgress * 100)}%` }}
+            />
+          </div>
+        </div>
 
+        <div className="kr-topbar-right">
+          <span
+            key={scoreBumpKey}
+            className={`kr-stat-chip kr-stat-chip--score ${scoreBumpKey > 0 ? "kr-bump" : ""}`}
+            aria-label={`Skor: ${score}`}
+          >
+            {score} XP
+          </span>
+
+          <span className="kr-stat-chip kr-stat-chip--ok" aria-label={`Doğru: ${correctCount}`}>
+            ✓ {correctCount}
+          </span>
+
+          <span className="kr-hearts" aria-label={`Kalan can: ${lives}`}>
+            {Array.from({ length: MAX_LIVES }).map((_, i) => (
+              <Heart
+                key={i}
+                size={16}
+                strokeWidth={2.2}
+                fill={i < lives ? "#EA4C3A" : "transparent"}
+                color={i < lives ? "#EA4C3A" : "#C4B59E"}
+              />
+            ))}
+          </span>
+
+          <button
+            type="button"
+            onClick={toggleMute}
+            className="kr-icon-btn"
+            aria-label={muted ? "Sesi aç" : "Sesi kapat"}
+          >
+            {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+          </button>
+
+          {phase === "PLAYING" || phase === "PAUSED" ? (
             <button
               type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                audio.sfx("click");
-                setShowHelp(true);
-              }}
-              aria-label="Yardım"
+              onClick={togglePause}
               className="kr-icon-btn"
+              aria-label={phase === "PAUSED" ? "Devam et" : "Duraklat ve yardım"}
             >
-              <HelpCircle size={17} />
-              <span className="kr-hud-btn-label">Yardım</span>
+              {phase === "PAUSED" ? <Play size={18} /> : <Pause size={18} />}
             </button>
-
+          ) : (
             <button
               type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                handleToggleMute();
-              }}
-              aria-label={muted ? "Sesi aç" : "Sesi kapat"}
-              className={`kr-icon-btn kr-icon-btn--square ${muted ? "kr-icon-btn--muted" : ""}`}
+              onClick={() => setPhase("PAUSED")}
+              className="kr-icon-btn"
+              aria-label="Yardım"
             >
-              {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
+              <HelpCircle size={18} />
             </button>
-          </div>
+          )}
         </div>
       </header>
 
-      {/* Cream Question Card */}
-      {activeQuestion && (
-        <section className="kr-question-zone" aria-label="Soru kartı">
+      {/* Cream Question Card pinned cleanly above the track */}
+      {activeQuestion && (phase === "PLAYING" || phase === "PAUSED" || phase === "COUNTDOWN") && (
+        <section className="kr-question-strip" aria-live="polite">
           <div className="kr-question-card">
-            <h1 className="kr-question-text">
+            <div className="kr-question-meta">
+              <span>
+                Soru {lapInfo.questionInLap}/{lapInfo.questionsInLap}
+              </span>
+              <span className="kr-turbo-mini" aria-label={`Turbo enerjisi %${turboEnergy}`}>
+                <Zap size={12} fill={turboReady || turboActive ? "#EA6A3A" : "none"} />
+                <span className="kr-turbo-mini-track">
+                  <span
+                    className={`kr-turbo-mini-fill ${turboReady || turboActive ? "is-ready" : ""}`}
+                    style={{ width: `${turboActive ? 100 : turboEnergy}%` }}
+                  />
+                </span>
+                <span>{turboActive ? "AKTİF" : `${turboEnergy}%`}</span>
+              </span>
+            </div>
+            <h1 className="kr-question-title">
               {activeQuestion.promptPrefix}{" "}
               <span className="kr-question-highlight">{activeQuestion.promptHighlight}</span>{" "}
               {activeQuestion.promptSuffix}
@@ -1313,7 +1192,7 @@ export default function KartYarisiGame({
         <canvas ref={canvasRef} className="kr-canvas" aria-label="Kart yarışı pisti" />
 
         {/* Overhead 3-Lane Answer Signboards */}
-        {activeQuestion && (
+        {activeQuestion && (phase === "PLAYING" || phase === "PAUSED") && (
           <div className="kr-lanes-overlay" role="group" aria-label="Cevap şeritleri">
             {activeQuestion.options.map((opt) => {
               const isSelected = lane === opt.lane;
@@ -1327,18 +1206,18 @@ export default function KartYarisiGame({
                   stateClass = "kr-lane-sign--wrong";
                   statusText = "✕ Yanlış";
                 } else {
-                  stateClass = "kr-lane-sign--wrong-muted";
+                  stateClass = "kr-lane-sign--muted";
                 }
               } else if (isSelected) {
                 stateClass = "kr-lane-sign--active";
-                statusText = "Seçili Şerit";
+                statusText = "Seçili";
               }
 
               return (
                 <button
                   key={`${activeQuestion.id}_${opt.lane}`}
                   type="button"
-                  disabled={Boolean(feedback)}
+                  disabled={Boolean(feedback) || phase !== "PLAYING"}
                   onPointerDown={(e) => {
                     e.preventDefault();
                     pointerLockRef.current = true;
@@ -1364,7 +1243,7 @@ export default function KartYarisiGame({
         )}
 
         {/* Toast Feedback */}
-        {feedback && (
+        {feedback && phase === "PLAYING" && (
           <div
             role="status"
             aria-live="polite"
@@ -1380,100 +1259,206 @@ export default function KartYarisiGame({
           </div>
         )}
 
+        {/* 3 - 2 - 1 - BAŞLA Countdown Gantry Overlay */}
+        {phase === "COUNTDOWN" && (
+          <div className="kr-countdown-layer" aria-live="assertive">
+            <div className="kr-lights-box" aria-hidden="true">
+              <span className={`kr-light ${countdownVal <= 3 && countdownVal > 0 ? "is-red" : countdownVal === 0 ? "is-green" : ""}`} />
+              <span className={`kr-light ${countdownVal <= 2 && countdownVal > 0 ? "is-amber" : countdownVal === 0 ? "is-green" : ""}`} />
+              <span className={`kr-light ${countdownVal === 0 ? "is-green" : ""}`} />
+            </div>
+            <div key={countdownVal} className="kr-countdown-text">
+              {countdownVal === 0 ? "BAŞLA!" : countdownVal}
+            </div>
+          </div>
+        )}
+
         {/* Touch-First Bottom Controls (<, > and ⚡ Turbo) */}
-        <div className="kr-controls">
-          <div className="kr-steer-group">
+        {(phase === "PLAYING" || phase === "COUNTDOWN") && (
+          <div className="kr-controls">
+            <div className="kr-steer-group">
+              <button
+                type="button"
+                disabled={lane === 0 || Boolean(feedback) || phase !== "PLAYING"}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  steerDelta(-1);
+                }}
+                aria-label="Sol şeride geç"
+                className="kr-steer-btn"
+              >
+                <ChevronLeft size={34} strokeWidth={3} />
+              </button>
+              <button
+                type="button"
+                disabled={lane === 2 || Boolean(feedback) || phase !== "PLAYING"}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  steerDelta(1);
+                }}
+                aria-label="Sağ şeride geç"
+                className="kr-steer-btn"
+              >
+                <ChevronRight size={34} strokeWidth={3} />
+              </button>
+            </div>
+
             <button
               type="button"
-              disabled={lane === 0 || Boolean(feedback)}
+              disabled={!turboReady && !turboActive}
               onPointerDown={(e) => {
                 e.preventDefault();
-                steerDelta(-1);
+                activateTurbo();
               }}
-              aria-label="Sol şeride geç"
-              className="kr-steer-btn"
+              aria-label={
+                turboActive
+                  ? "Turbo aktif"
+                  : turboReady
+                    ? "Turbo kullan"
+                    : `Turbo doluyor: %${turboEnergy}`
+              }
+              className={`kr-turbo-btn ${
+                turboActive
+                  ? "kr-turbo-btn--active"
+                  : turboReady
+                    ? "kr-turbo-btn--ready"
+                    : "kr-turbo-btn--charging"
+              }`}
             >
-              <ChevronLeft size={32} strokeWidth={3} />
-            </button>
-            <button
-              type="button"
-              disabled={lane === 2 || Boolean(feedback)}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                steerDelta(1);
-              }}
-              aria-label="Sağ şeride geç"
-              className="kr-steer-btn"
-            >
-              <ChevronRight size={32} strokeWidth={3} />
+              <span
+                className="kr-turbo-fill"
+                style={{ width: `${turboActive ? 100 : turboEnergy}%` }}
+                aria-hidden="true"
+              />
+              <span className="kr-turbo-content">
+                <Zap size={22} fill={turboReady || turboActive ? "#FDE047" : "none"} />
+                <span>Turbo</span>
+                <span className="kr-turbo-sub">
+                  {turboActive ? "AKTİF!" : turboReady ? "HAZIR" : `%${turboEnergy}`}
+                </span>
+              </span>
             </button>
           </div>
-
-          <button
-            type="button"
-            disabled={turboCharges <= 0 && !turboActive}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              activateTurbo();
-            }}
-            aria-label={`Turbo kullan (${turboCharges} hak)`}
-            className={`kr-turbo-btn ${
-              turboActive
-                ? "kr-turbo-btn--active"
-                : turboCharges > 0
-                  ? "kr-turbo-btn--ready"
-                  : "kr-turbo-btn--empty"
-            }`}
-          >
-            <Zap size={22} fill={turboCharges > 0 || turboActive ? "#FDE047" : "none"} />
-            <span>Turbo</span>
-            <span className="kr-turbo-sub">
-              {turboActive ? "AKTİF!" : turboCharges > 0 ? `×${turboCharges}` : "0"}
-            </span>
-          </button>
-        </div>
+        )}
       </div>
 
-      {/* Help Modal */}
-      {showHelp && (
-        <div
-          className="kr-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="kr-help-title"
-          onClick={() => setShowHelp(false)}
-        >
-          <div className="kr-modal" onClick={(e) => e.stopPropagation()}>
-            <h2 id="kr-help-title" className="kr-modal-title">
-              Nasıl Oynanır?
-            </h2>
-            <ol className="kr-steps-list">
-              <li className="kr-step-item">
-                <span className="kr-step-num">1</span>
-                <span>Üstteki krem kartta sorulan İngilizce veya Türkçe kelimeyi oku.</span>
-              </li>
-              <li className="kr-step-item">
-                <span className="kr-step-num">2</span>
-                <span>Alt köşedeki <strong>&lt; &gt;</strong> butonları (veya klavyede A/D, Sol/Sağ ok) ile doğru şeride geç. Doğrudan şerit tabelasına da dokunabilirsin!</span>
-              </li>
-              <li className="kr-step-item">
-                <span className="kr-step-num">3</span>
-                <span>Doğru şerit <strong>+10 XP</strong> ve <strong>⚡ Turbo</strong> verir. Her 10 doğru cevap 1 turu tamamlar (Lap 1 → 2 → 3).</span>
-              </li>
-            </ol>
+      {/* TITLE MENU Overlay */}
+      {phase === "TITLE_MENU" && (
+        <div className="kr-overlay" role="dialog" aria-modal="true" aria-labelledby="kr-title-heading">
+          <div className="kr-modal kr-modal--title">
+            <div className="kr-cover-frame">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/games/cover-kart-yarisi.jpg"
+                alt="Kart Yarışı kapak görseli"
+                referrerPolicy="no-referrer"
+                className="kr-cover-img"
+              />
+            </div>
+
+            <h1 id="kr-title-heading" className="kr-modal-title">
+              Kart Yarışı
+            </h1>
+            <p className="kr-modal-sub">
+              3 şeritli pistte doğru cevaba sür, Turbo enerjisini doldur ve rakipleri sollayıp bitiş bayrağını kap!
+            </p>
+
+            <div className="kr-info-strip">
+              <div className="kr-info-box">
+                <span className="kr-info-val">3 Tur</span>
+                <span className="kr-info-lbl">{totalQuestions} soru</span>
+              </div>
+              <div className="kr-info-box">
+                <span className="kr-info-val">A · B · C</span>
+                <span className="kr-info-lbl">3 şerit</span>
+              </div>
+              <div className="kr-info-box">
+                <span className="kr-info-val">⚡ Turbo</span>
+                <span className="kr-info-lbl">2 doğruda dolar</span>
+              </div>
+            </div>
+
             <button
               type="button"
-              onClick={() => setShowHelp(false)}
-              className="kr-action-btn kr-action-btn--green"
+              onClick={startCountdown}
+              className="kr-action-btn kr-action-btn--primary"
             >
-              Yarışa Dön
+              <Play size={19} fill="currentColor" />
+              Yarışı Başlat!
+            </button>
+            <button
+              type="button"
+              onClick={onBack}
+              className="kr-action-btn kr-action-btn--cream"
+            >
+              Oyunlara Dön
             </button>
           </div>
         </div>
       )}
 
-      {/* Result Screen */}
-      {finishedResult && reward && (
+      {/* PAUSED / HELP Modal */}
+      {phase === "PAUSED" && (
+        <div
+          className="kr-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="kr-help-title"
+          onClick={togglePause}
+        >
+          <div className="kr-modal" onClick={(e) => e.stopPropagation()}>
+            <h2 id="kr-help-title" className="kr-modal-title">
+              {pausedByHidden ? "Yarış Duraklatıldı" : "Nasıl Oynanır?"}
+            </h2>
+            <p className="kr-modal-sub">
+              {pausedByHidden
+                ? "Sekme arka plana geçtiği için yarış güvenle durduruldu."
+                : "Kısa kontroller ve yarış kuralları:"}
+            </p>
+            <ol className="kr-steps-list">
+              <li className="kr-step-item">
+                <span className="kr-step-num">1</span>
+                <span>Üstteki soruyu oku ve A, B veya C şeridindeki doğru cevabı bul.</span>
+              </li>
+              <li className="kr-step-item">
+                <span className="kr-step-num">2</span>
+                <span>
+                  Klavyede <strong>A / D</strong> veya <strong>Sol / Sağ ok</strong>, mobilde{" "}
+                  <strong>&lt; &gt;</strong> butonlarını kullan. İstersen doğrudan şerit tabelasına dokun!
+                </span>
+              </li>
+              <li className="kr-step-item">
+                <span className="kr-step-num">3</span>
+                <span>
+                  Her doğru cevap <strong>+10 XP</strong> ve Turbo enerjisi kazandırır. %100 dolunca{" "}
+                  <strong>Space</strong> veya <strong>⚡ Turbo</strong> ile rakipleri solla!
+                </span>
+              </li>
+            </ol>
+            <div className="kr-result-actions">
+              <button
+                type="button"
+                onClick={togglePause}
+                className="kr-action-btn kr-action-btn--primary"
+              >
+                <Play size={18} fill="currentColor" />
+                Yarışa Dön
+              </button>
+              <button
+                type="button"
+                onClick={() => resetRace(words, false, true)}
+                className="kr-action-btn kr-action-btn--cream"
+              >
+                <RotateCcw size={17} />
+                Baştan Başlat
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Custom Race Result Podium Screen */}
+      {phase === "GAME_OVER" && finishedResult && reward && (
         <div
           className="kr-overlay"
           role="dialog"
@@ -1494,22 +1479,30 @@ export default function KartYarisiGame({
               referrerPolicy="no-referrer"
               className="kr-modal-mascot"
             />
-            <div>
+            <div className="kr-result-header">
+              <span className={`kr-reward-tag kr-reward-tag--${rewardSummary.tone}`}>
+                <Trophy size={14} />
+                {rewardSummary.badge}
+              </span>
               <h2 id="kr-result-title" className="kr-modal-title">
                 {endReason === "lives_out"
-                  ? "Yarış Bitti!"
+                  ? "Yarış Sona Erdi"
                   : wrongWords.length === 0
-                    ? "Şampiyon! Kusursuz Yarış!"
+                    ? "Kusursuz Şampiyonluk!"
                     : "Bitiş Çizgisine Ulaştın!"}
               </h2>
-              <p className="kr-modal-sub">
-                {endReason === "lives_out"
-                  ? `${correctCount} doğru şerit geçtin · Tekrar deneyip bitiş bayrağını gör!`
-                  : `Lap ${currentLap}/${TOTAL_LAPS} · ${correctCount}/${totalQuestions} doğru · +${reward.xp} XP`}
-              </p>
+              <p className="kr-modal-sub">{rewardSummary.title}</p>
             </div>
 
             <div className="kr-stats-grid">
+              <div className="kr-stat-tile kr-stat-tile--orange">
+                <span className="kr-tile-label">Sıra</span>
+                <span className="kr-tile-value">{currentRank}. / {TOTAL_RACERS}</span>
+              </div>
+              <div className="kr-stat-tile kr-stat-tile--lime">
+                <span className="kr-tile-label">Toplam XP</span>
+                <span className="kr-tile-value">+{reward.xp}</span>
+              </div>
               <div className="kr-stat-tile kr-stat-tile--green">
                 <span className="kr-tile-label">Doğru</span>
                 <span className="kr-tile-value">{correctCount}</span>
@@ -1519,13 +1512,13 @@ export default function KartYarisiGame({
                 <span className="kr-tile-value">{wrongCount}</span>
               </div>
               <div className="kr-stat-tile">
-                <span className="kr-tile-label">Skor</span>
-                <span className="kr-tile-value">{score}</span>
+                <span className="kr-tile-label">Doğruluk</span>
+                <span className="kr-tile-value">%{accuracyPct}</span>
               </div>
               <div className="kr-stat-tile kr-stat-tile--amber">
                 <span className="kr-tile-label">Yıldız</span>
                 <span className="kr-tile-value">
-                  <Star size={16} fill="#F59E0B" color="#F59E0B" />
+                  <Star size={16} fill="#E59E0B" color="#E59E0B" />
                   {reward.stars}
                 </span>
               </div>
@@ -1557,17 +1550,17 @@ export default function KartYarisiGame({
             <div className="kr-result-actions">
               <button
                 type="button"
-                onClick={handleNewRace}
-                className="kr-action-btn kr-action-btn--green"
+                onClick={() => resetRace(words, false, true)}
+                className="kr-action-btn kr-action-btn--primary"
               >
                 <RotateCcw size={17} />
                 Yeni Yarış Başlat
               </button>
               <button
                 type="button"
-                onClick={handleReplayWrong}
+                onClick={() => resetRace(wrongWords, true, true)}
                 disabled={wrongWords.length === 0}
-                className="kr-action-btn kr-action-btn--orange"
+                className="kr-action-btn kr-action-btn--lime"
               >
                 Yanlışlarımla Tekrar Oyna
                 {wrongWords.length > 0 ? ` (${wrongWords.length})` : ""}
@@ -1586,21 +1579,4 @@ export default function KartYarisiGame({
       )}
     </div>
   );
-}
-
-function roundRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
 }

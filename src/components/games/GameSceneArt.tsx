@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import type { GameItem } from "@/data/gamesCatalog";
 import { GameCover, type GameCoverKind } from "@/components/art/YamanVisuals";
 
@@ -19,6 +19,7 @@ export default function GameSceneArt({
   zoomOnHover = true,
   objectPosition = "center",
 }: GameSceneArtProps) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const mediaClass = [
     "w-full h-full object-cover",
     zoomOnHover
@@ -30,17 +31,21 @@ export default function GameSceneArt({
     .filter(Boolean)
     .join(" ");
 
-  if (game.image) {
+  if (game.image && failedSrc !== game.image) {
     return (
-      <img
-        src={game.image}
-        alt={game.title}
-        className={mediaClass}
-        style={{ objectPosition }}
-        loading="lazy"
-        decoding="async"
-        referrerPolicy="no-referrer"
-      />
+      <div className="w-full h-full bg-[#F5EFE0]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={game.image}
+          alt={game.title}
+          className={mediaClass}
+          style={{ objectPosition }}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setFailedSrc(game.image ?? null)}
+        />
+      </div>
     );
   }
 

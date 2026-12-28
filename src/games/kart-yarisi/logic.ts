@@ -5,7 +5,11 @@ export const TOTAL_LAPS = 3;
 export const TOTAL_QUESTIONS = QUESTIONS_PER_LAP * TOTAL_LAPS;
 export const POINTS_PER_CORRECT = 10;
 export const MAX_LIVES = 3;
-export const TURBO_DURATION_MS = 2800;
+export const TURBO_DURATION_MS = 3000;
+export const TURBO_ENERGY_MAX = 100;
+export const TURBO_ENERGY_PER_CORRECT = 50;
+export const TURBO_STREAK_BONUS = 10;
+export const TOTAL_RACERS = 5;
 
 export type LaneIndex = 0 | 1 | 2;
 export type QuestionDirection = "en-to-tr" | "tr-to-en";
@@ -25,6 +29,20 @@ export interface RaceQuestion {
   promptHighlight: string;
   promptSuffix: string;
   options: [RaceLaneOption, RaceLaneOption, RaceLaneOption];
+}
+
+export interface LapInfo {
+  currentLap: number;
+  totalLaps: number;
+  questionInLap: number;
+  questionsInLap: number;
+  overallProgress: number; // 0..1
+}
+
+export interface RaceRewardSummary {
+  title: string;
+  badge: string;
+  tone: "gold" | "silver" | "bronze" | "finish";
 }
 
 const LANE_LETTERS: ["A", "B", "C"] = ["A", "B", "C"];
@@ -116,8 +134,150 @@ export function getGateDurationMs(difficulty: Difficulty): number {
   return 10800;
 }
 
-export function getLapFromIndex(questionIndex: number): number {
-  return Math.min(TOTAL_LAPS, Math.floor(questionIndex / QUESTIONS_PER_LAP) + 1);
+export function getLapFromIndex(
+  questionIndex: number,
+  totalQuestions = TOTAL_QUESTIONS,
+  isRetryMode = false
+): number {
+  return getLapInfo(questionIndex, totalQuestions, isRetryMode).currentLap;
+}
+
+/**
+ * Dynamic lap calculation that cleanly supports standard 3x10=30 races,
+ * smaller teacher-created packs, and 1-lap wrong-answer retry races.
+ */
+export function getLapInfo(
+  questionIndex: number,
+  totalQuestions: number,
+  isRetryMode = false
+): LapInfo {
+  const safeTotal = Math.max(1, totalQuestions);
+  const clampedIdx = Math.max(0, Math.min(safeTotal - 1, questionIndex));
+
+  if (isRetryMode || safeTotal <= 5) {
+    return {
+      currentLap: 1,
+      totalLaps: 1,
+      questionInLap: clampedIdx + 1,
+      questionsInLap: safeTotal,
+      overallProgress: (clampedIdx + 1) / safeTotal,
+    };
+  }
+
+  const totalLaps = TOTAL_LAPS;
+  const basePerLap = Math.floor(safeTotal / totalLaps);
+  const remainder = safeTotal % totalLaps;
+
+  let cursor = 0;
+  for (let lap = 1; lap <= totalLaps; lap += 1) {
+    const lapSize = basePerLap + (lap <= remainder ? 1 : 0);
+    if (clampedIdx < cursor + lapSize || lap === totalLaps) {
+      return {
+        currentLap: lap,
+        totalLaps,
+        questionInLap: clampedIdx - cursor + 1,
+        questionsInLap: Math.max(1, lapSize),
+        overallProgress: (clampedIdx + 1) / safeTotal,
+      };
+    }
+    cursor += lapSize;
+  }
+
+  return {
+    currentLap: 1,
+    totalLaps,
+    questionInLap: 1,
+    questionsInLap: safeTotal,
+    overallProgress: (clampedIdx + 1) / safeTotal,
+  };
+}
+
+/**
+ * Computes player placement (1..totalRacers) from accuracy momentum, streak & turbo overtakes.
+ */
+export function computeRaceRank(
+  correct: number,
+  wrong: number,
+  streak: number,
+  overtakes: number,
+  turboActive: boolean,
+  totalRacers = TOTAL_RACERS
+): number {
+  const answered = correct + wrong;
+  if (answered === 0 && !turboActive) return Math.min(totalRacers, 4);
+
+  const rawPoints =
+    correct * 1.15 -
+    wrong * 1.65 +
+    Math.min(streak, 4) * 0.45 +
+    Math.min(overtakes, 6) * 0.15 +
+    (turboActive ? 1.1 : 0);
+
+  if (rawPoints >= 5.2) return 1;
+  if (rawPoints >= 3.2) return 2;
+  if (rawPoints >= 1.5) return 3;
+  if (rawPoints >= -0.2) return 4;
+  return totalRacers;
+}
+
+export function getRaceRewardSummary(
+  rank: number,
+  accuracy: number,
+  endReason: "completed" | "lives_out" | null
+): RaceRewardSummary {
+  if (endReason === "lives_out") {
+    return {
+      title: "Hızlı Pilot Rozeti",
+      badge: "Tekrar Dene",
+      tone: "finish",
+    };
+  }
+  if (rank === 1 && accuracy >= 85) {
+    return {
+      title: "Altın Kupa Şampiyonu",
+      badge: "1. Sıra · Altın",
+      tone: "gold",
+    };
+  }
+  if (rank <= 2 && accuracy >= 70) {
+    return {
+      title: "Gümüş Podyum Madalyası",
+      badge: `${rank}. Sıra · Gümüş`,
+      tone: "silver",
+    };
+  }
+  if (rank <= 3) {
+    return {
+      title: "Bronz Yarış Madalyası",
+      badge: `${rank}. Sıra · Bronz`,
+      tone: "bronze",
+    };
+  }
+  return {
+    title: "Bitiş Bayrağı Rozeti",
+    badge: `${rank}. Sıra`,
+    tone: "finish",
+  };
+}
+
+/**
+ * Smooth gentle track curvature for pseudo-3D perspective feel.
+ * Returns normalized curve amount in roughly [-1, 1].
+ */
+export function getTrackCurveAt(roadScroll: number): number {
+  return Math.sin(roadScroll * 0.11) * 0.55 + Math.sin(roadScroll * 0.047 + 1.2) * 0.35;
+}
+
+export function dedupeWords(words: Word[]): Word[] {
+  const seen = new Set<string>();
+  const out: Word[] = [];
+  for (const w of words) {
+    const key = normalizeKey(w.en);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(w);
+  }
+  return out;
 }
 
 function buildUniqueWordPool(primary: Word[], extras: Word[]): Word[] {
