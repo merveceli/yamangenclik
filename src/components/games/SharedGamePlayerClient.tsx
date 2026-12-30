@@ -77,10 +77,8 @@ export default function SharedGamePlayerClient({
     pack.payload.gameSlug === "bosluk-doldurma";
 
   const initialVocabSlug: VocabSlug =
-    pack.payload.gameSlug !== "all" &&
-    pack.payload.gameSlug !== "bosluk-doldurma"
-      ? pack.payload.gameSlug
-      : "balon-patlat";
+    VOCAB_MODES.find((m) => m.slug === pack.payload.gameSlug)?.slug ??
+    "balon-patlat";
 
   const [activeSlug, setActiveSlug] = useState<VocabSlug>(initialVocabSlug);
   const [difficulty, setDifficulty] = useState<Difficulty>(

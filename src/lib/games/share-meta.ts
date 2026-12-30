@@ -29,6 +29,12 @@ const MODE_LABELS: Record<ArcadeGameTargetSlug, { label: string; badge: string; 
   matching: { label: "Eşleştirme", badge: "Eşleştirme", accent: "#1D4ED8" },
   quiz_marathon: { label: "Quiz Maratonu", badge: "Quiz Maratonu", accent: "#7C3AED" },
   "bosluk-doldurma": { label: "Grammar Boşluk Doldurma", badge: "Grammar Testi", accent: "#FF7139" },
+  word_search: { label: "Kelime Avı", badge: "Kelime Avı", accent: "#0E7490" },
+  "bilgi-kartlari": { label: "Bilgi Kartları", badge: "Bilgi Kartları", accent: "#0F7A3E" },
+  true_false: { label: "Doğru / Yanlış", badge: "Doğru / Yanlış", accent: "#2563EB" },
+  ordering: { label: "Sıralama", badge: "Sıralama", accent: "#9333EA" },
+  grouping: { label: "Gruplama", badge: "Gruplama", accent: "#059669" },
+  crossword: { label: "Bulmaca", badge: "Çengel Bulmaca", accent: "#D97706" },
 };
 
 const DIFFICULTY_LABELS: Record<string, string> = {
