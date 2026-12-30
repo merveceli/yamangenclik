@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "English Club",
-    short_name: "English Club",
+    name: "EngTeach",
+    short_name: "EngTeach",
     description:
       "Yaman Dede İmam Hatip Ortaokulu 5. sınıf öğrencileri için etkileşimli İngilizce kelime ve grammar oyunları.",
     start_url: "/",
