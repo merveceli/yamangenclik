@@ -7,21 +7,11 @@ import TeacherAiStudio from "@/components/TeacherAiStudio";
 
 export const dynamic = "force-dynamic";
 
-export default async function TeacherAiStudioPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ topic?: string; tab?: string }>;
-}) {
+export default async function TeacherAiStudioPage() {
   const teacher = await getTeacherSession();
   if (!teacher) {
     redirect("/ogretmen/giris");
   }
-  const params = await searchParams;
-  const initialTopic =
-    typeof params?.topic === "string" ? params.topic.trim().slice(0, 160) : "";
-  const rawTab = params?.tab;
-  const initialTab =
-    rawTab === "story" || rawTab === "insights" ? rawTab : "worksheet";
 
   const supabase = await createSupabaseServerClient();
   const { data: units } = await supabase
@@ -57,11 +47,7 @@ export default async function TeacherAiStudioPage({
       </header>
 
       <div className="max-w-6xl mx-auto px-6 py-8">
-        <TeacherAiStudio
-          units={units ?? []}
-          initialTopic={initialTopic}
-          initialTab={initialTab}
-        />
+        <TeacherAiStudio units={units ?? []} />
       </div>
     </main>
   );

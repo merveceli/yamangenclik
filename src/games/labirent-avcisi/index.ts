@@ -4,11 +4,11 @@ const labirentAvcisiGame: GameDefinition = {
   id: "labirent-avcisi",
   name: "Labirent Avcısı",
   needs: "words",
-  minItems: 4,
+  minItems: 8,
   steps: [
-    "Üstteki soruda sorulan Türkçe kelimenin İngilizce karşılığını bul.",
-    "D-Pad, kaydırma veya ok/WASD tuşlarıyla yıldızı hareket ettirip doğru köşe odasına gir.",
-    "Pembe ve turuncu hayaletlere yakalanma! Doğru oda +10 XP verir, 3 canın var.",
+    "Üstteki Türkçe ipucuna göre doğru İngilizce kelimeyi bul.",
+    "Ok tuşları, WASD veya ekrandaki yön düğmeleriyle labirentte ilerle.",
+    "Sevimli bekçilere yakalanmadan doğru kelimeyi topla.",
   ],
   start: () => {
     // Rendered via LabirentAvcisiGame component

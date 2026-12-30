@@ -404,13 +404,13 @@ export default function StudentShell({
           <div className="ys-brand-row">
             <div className="ys-brand-logo">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/images/school/logo.png" alt="Yaman Gençlik" />
+              <img src="/images/school/logo.png" alt="PuhuLingo" />
             </div>
             <div className="ys-brand-text">
               <span className="ys-brand-name">
-                YAMAN<span className="ys-brand-dot">.</span>
+                PUHU<span className="ys-brand-dot">.</span>
               </span>
-              <span className="ys-brand-sub">Gençlik</span>
+              <span className="ys-brand-sub">Lingo</span>
             </div>
           </div>
         </Link>

@@ -14,21 +14,11 @@ import TeacherGameStudio from "@/components/TeacherGameStudio";
 
 export const dynamic = "force-dynamic";
 
-export default async function TeacherArcadeGamesPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ topic?: string; class?: string }>;
-}) {
+export default async function TeacherArcadeGamesPage() {
   const teacher = await getTeacherSession();
   if (!teacher) {
     redirect("/ogretmen/giris");
   }
-  const params = await searchParams;
-  const initialTopic =
-    typeof params?.topic === "string" ? params.topic.trim().slice(0, 120) : "";
-  const rawClass = typeof params?.class === "string" ? params.class.trim() : "";
-  const initialClassMode: "all" | "5A" | "5B" =
-    rawClass === "5A" || rawClass === "5B" ? rawClass : "all";
 
   const supabase = await createSupabaseServerClient();
   const admin = createSupabaseAdminClient();
@@ -116,8 +106,6 @@ export default async function TeacherArcadeGamesPage({
       initialDbWords={dbWords}
       initialPacks={packs}
       initialSubmissionCounts={submissionCounts}
-      initialTopic={initialTopic}
-      initialClassMode={initialClassMode}
     />
   );
 }

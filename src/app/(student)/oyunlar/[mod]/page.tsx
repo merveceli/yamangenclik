@@ -23,11 +23,6 @@ const ARCADE_MODES: ArcadeGameSlug[] = [
   "labirent-avcisi",
   "ucak-yolculugu",
   "hafiza-kartlari",
-  "kacis-odasi",
-  "kisa-cevap",
-  "blok-cek",
-  "kart-yarisi",
-  "patron-savasi",
 ];
 
 const VALID_MODES = [

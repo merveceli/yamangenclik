@@ -23,8 +23,8 @@ const NAV_ITEMS = [
   {
     key: "home",
     href: "/ogretmen",
-    label: "Ana Sayfa",
-    mobileLabel: "Ana",
+    label: "Özet",
+    mobileLabel: "Özet",
     icon: Home,
     match: (path: string) => path === "/ogretmen",
   },
@@ -128,13 +128,13 @@ export default function TeacherPanelShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname() ?? "/ogretmen";
-  const [guideOpen, setGuideOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(true);
 
   useEffect(() => {
     const id = window.setTimeout(() => {
       try {
-        if (window.localStorage.getItem(GUIDE_STORAGE_KEY) === "0") {
-          setGuideOpen(true);
+        if (window.localStorage.getItem(GUIDE_STORAGE_KEY) === "1") {
+          setGuideOpen(false);
         }
       } catch {
         // Ignore storage errors
@@ -169,7 +169,6 @@ export default function TeacherPanelShell({
     }
   };
 
-  const isHomeRoute = pathname === "/ogretmen";
   const isVocabArea =
     pathname.startsWith("/ogretmen/kelimeler") ||
     pathname.startsWith("/ogretmen/flash-kartlar") ||
@@ -184,10 +183,10 @@ export default function TeacherPanelShell({
         <div className="tps-topnav-inner">
           <Link href="/ogretmen" className="tps-brand">
             <span className="tps-brand-dot" aria-hidden="true">
-              YG
+              PL
             </span>
             <span className="tps-brand-text">
-              <span className="tps-brand-title">Yaman Gençlik</span>
+              <span className="tps-brand-title">PuhuLingo</span>
               <span className="tps-brand-sub">Öğretmen Paneli</span>
             </span>
           </Link>
@@ -227,10 +226,10 @@ export default function TeacherPanelShell({
       <header className="tps-mobile-top">
         <Link href="/ogretmen" className="tps-brand">
           <span className="tps-brand-dot" aria-hidden="true">
-            YG
+            PL
           </span>
           <span className="tps-brand-text">
-            <span className="tps-brand-title">Yaman Gençlik</span>
+            <span className="tps-brand-title">PuhuLingo</span>
             <span className="tps-brand-sub">Öğretmen</span>
           </span>
         </Link>
@@ -278,14 +277,12 @@ export default function TeacherPanelShell({
           </section>
         )}
 
-        {!isHomeRoute && (
-          <div className="tps-route-hint" role="note">
-            <div className="tps-route-hint-text">
-              <Info size={16} className="tps-route-hint-icon" aria-hidden="true" />
-              <span>{routeHint}</span>
-            </div>
+        <div className="tps-route-hint" role="note">
+          <div className="tps-route-hint-text">
+            <Info size={16} className="tps-route-hint-icon" aria-hidden="true" />
+            <span>{routeHint}</span>
           </div>
-        )}
+        </div>
 
         {isVocabArea && (
           <nav className="tps-subtabs" aria-label="Kelime ve kart sekmeleri">

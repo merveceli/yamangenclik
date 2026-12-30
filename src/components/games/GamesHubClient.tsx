@@ -375,11 +375,11 @@ export default function GamesHubClient({
               </button>
             )}
           </div>
-          <div className="flex flex-wrap gap-2 items-center max-w-full">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setSelectedUnitSlug("default")}
-              className={`min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-extrabold leading-tight border transition-colors whitespace-normal break-words ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-colors ${
                 selectedUnitSlug === "default"
                   ? "bg-[#202020] border-[#202020] text-[#F6F3EA]"
                   : "bg-white border-[#DDD7C8] text-[#202020] hover:border-[#202020]"
@@ -394,7 +394,7 @@ export default function GamesHubClient({
                   key={u.slug}
                   type="button"
                   onClick={() => setSelectedUnitSlug(u.slug)}
-                  className={`min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-extrabold leading-tight border transition-colors whitespace-normal break-words ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-colors ${
                     active
                       ? "bg-[#FF7139] border-[#FF7139] text-white"
                       : "bg-white border-[#DDD7C8] text-[#202020] hover:border-[#FF7139]"
@@ -413,7 +413,7 @@ export default function GamesHubClient({
                     : "/oyunlar/bosluk-doldurma"
                 )
               }
-              className="min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-black leading-tight bg-[#202020] text-[#C5EF54] hover:bg-[#353535] transition-colors whitespace-normal break-words w-full sm:w-auto sm:ml-auto"
+              className="px-3.5 py-1.5 rounded-xl text-xs font-black bg-[#202020] text-[#C5EF54] hover:bg-[#353535] transition-colors ml-auto"
             >
               Grammar Boşluk Doldurma Oyna →
             </button>
@@ -572,7 +572,7 @@ export default function GamesHubClient({
               </div>
 
               {/* Category tabs */}
-              <div className="flex flex-wrap items-center gap-2 max-w-full" role="tablist" aria-label="Oyun kategorileri">
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0" role="tablist" aria-label="Oyun kategorileri">
                 <TabButton
                   active={activeTab === "all"}
                   onClick={() => setActiveTab("all")}
@@ -871,7 +871,7 @@ export default function GamesHubClient({
                           <button
                             type="button"
                             onClick={() => openGameOrLock(game)}
-                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl font-[family-name:var(--font-sora)] font-bold text-sm opacity-100 sm:opacity-0 sm:group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:opacity-100 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7139]"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-[family-name:var(--font-sora)] font-bold text-sm opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:opacity-100 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7139]"
                             style={{ backgroundColor: cat.color, color: cat.textOnColor }}
                           >
                             <Play className="w-3.5 h-3.5 fill-current" />
@@ -891,38 +891,38 @@ export default function GamesHubClient({
       {/* PRE-GAME MODAL */}
       {selectedGame && (
         <div
-          className="fixed inset-0 z-50 bg-[#202020]/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+          className="fixed inset-0 z-50 bg-[#202020]/80 backdrop-blur-sm flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="modal-game-title"
           onClick={() => setSelectedGame(null)}
         >
           <div
-            className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-3xl bg-[#202020] border border-[#DDD7C8] overflow-hidden shadow-2xl"
+            className="w-full max-w-lg rounded-3xl bg-[#202020] border border-[#DDD7C8] overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="relative aspect-[16/9] w-full shrink-0 max-h-[200px] overflow-hidden">
+            <div className="relative aspect-[16/10] w-full">
               <GameSceneArt game={selectedGame} zoomOnHover={false} />
               <button
                 type="button"
                 onClick={() => setSelectedGame(null)}
                 aria-label="Kapat"
-                className="absolute top-3 right-3 w-11 h-11 rounded-xl bg-[#202020]/85 border border-[#DDD7C8] flex items-center justify-center text-[#F6F3EA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7139]"
+                className="absolute top-3 right-3 w-9 h-9 rounded-xl bg-[#202020]/85 border border-[#DDD7C8] flex items-center justify-center text-[#F6F3EA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7139]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4 overflow-y-auto flex-1">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="p-6 space-y-5">
+              <div className="flex items-center justify-between gap-3">
                 <h2
                   id="modal-game-title"
-                  className="font-[family-name:var(--font-sora)] text-xl sm:text-2xl font-extrabold text-[#F6F3EA] break-words"
+                  className="font-[family-name:var(--font-sora)] text-2xl font-extrabold text-[#F6F3EA]"
                 >
                   {selectedGame.title}
                 </h2>
                 <span
-                  className="px-3 py-1 rounded-full font-bold text-sm shrink-0"
+                  className="px-3 py-1 rounded-full font-bold text-sm"
                   style={{
                     backgroundColor: CATEGORIES[selectedGame.category].color,
                     color: CATEGORIES[selectedGame.category].textOnColor,
@@ -964,9 +964,9 @@ export default function GamesHubClient({
                         type="button"
                         onClick={() => handleSelectDifficulty(d)}
                         className={[
-                          "min-h-[44px] py-2.5 px-2 rounded-xl font-bold text-sm border transition-colors whitespace-normal break-words focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7139]",
+                          "py-2.5 rounded-xl font-bold text-sm border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7139]",
                           active
-                            ? "bg-[#C5EF54] border-[#C5EF54] text-[#202020]"
+                            ? "bg-[#C5EF54] border-[#C5EF54] text-[#F6F3EA]"
                             : "bg-[#202020] border-[#DDD7C8] text-[#68665F] hover:text-[#F6F3EA]",
                         ].join(" ")}
                       >
@@ -976,26 +976,26 @@ export default function GamesHubClient({
                   })}
                 </div>
               </div>
-            </div>
 
-            {/* Sticky Reward + Start Footer */}
-            <div className="p-4 border-t border-white/15 bg-[#1b1b1e] shrink-0 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-sm text-[#F6F3EA]">
-                <Trophy className="w-4 h-4 text-[#FF7139] shrink-0" />
-                <span>Ödül: {selectedGame.rewardRange}</span>
+              {/* Reward + Start */}
+              <div className="pt-2 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2 text-sm text-[#F6F3EA]">
+                  <Trophy className="w-4 h-4 text-[#FF7139]" />
+                  <span>Ödül: {selectedGame.rewardRange}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleStartGame(selectedGame)}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl font-[family-name:var(--font-sora)] font-bold text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7139]"
+                  style={{
+                    backgroundColor: CATEGORIES[selectedGame.category].color,
+                    color: CATEGORIES[selectedGame.category].textOnColor,
+                  }}
+                >
+                  <Play className="w-4 h-4 fill-current" />
+                  Başla
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => handleStartGame(selectedGame)}
-                className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-2xl font-[family-name:var(--font-sora)] font-bold text-base w-full sm:w-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7139]"
-                style={{
-                  backgroundColor: CATEGORIES[selectedGame.category].color,
-                  color: CATEGORIES[selectedGame.category].textOnColor,
-                }}
-              >
-                <Play className="w-4 h-4 fill-current" />
-                Başla
-              </button>
             </div>
           </div>
         </div>
@@ -1004,47 +1004,43 @@ export default function GamesHubClient({
       {/* LOCKED GAME INFO MODAL */}
       {lockedGame && (
         <div
-          className="fixed inset-0 z-50 bg-[#202020]/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+          className="fixed inset-0 z-50 bg-[#202020]/80 backdrop-blur-sm flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="modal-locked-title"
           onClick={() => setLockedGame(null)}
         >
           <div
-            className="w-full max-w-md max-h-[90dvh] flex flex-col overflow-hidden rounded-3xl bg-[#202020] border border-[#DDD7C8] text-center"
+            className="w-full max-w-md rounded-3xl bg-[#202020] border border-[#DDD7C8] p-6 space-y-4 text-center"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-6 space-y-4 overflow-y-auto flex-1">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-[#202020] border border-[#DDD7C8] flex items-center justify-center">
-                <Lock className="w-7 h-7 text-[#FF7139]" />
-              </div>
-              <h2
-                id="modal-locked-title"
-                className="font-[family-name:var(--font-sora)] text-xl font-bold text-[#F6F3EA]"
-              >
-                {lockedGame.title} Kilitli
-              </h2>
-              <p className="text-sm text-[#68665F]">
-                Bu oyun <span className="text-[#F6F3EA] font-bold">Seviye {lockedGame.unlockLevel}</span>&apos;de açılır. Şu an Seviye {studentLevel} konumundasın.
-              </p>
-              <div className="w-full h-3 rounded-full bg-[#202020] border border-[#DDD7C8] overflow-hidden">
-                <div
-                  className="h-full bg-[#FF7139]"
-                  style={{
-                    width: `${Math.min(100, Math.round((studentLevel / (lockedGame.unlockLevel ?? 1)) * 100))}%`,
-                  }}
-                />
-              </div>
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-[#202020] border border-[#DDD7C8] flex items-center justify-center">
+              <Lock className="w-7 h-7 text-[#FF7139]" />
             </div>
-            <div className="p-4 border-t border-white/15 shrink-0">
-              <button
-                type="button"
-                onClick={() => setLockedGame(null)}
-                className="w-full min-h-[44px] py-3 rounded-xl bg-[#C5EF54] text-[#202020] font-bold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7139]"
-              >
-                Anladım
-              </button>
+            <h2
+              id="modal-locked-title"
+              className="font-[family-name:var(--font-sora)] text-xl font-bold text-[#F6F3EA]"
+            >
+              {lockedGame.title} Kilitli
+            </h2>
+            <p className="text-sm text-[#68665F]">
+              Bu oyun <span className="text-[#F6F3EA] font-bold">Seviye {lockedGame.unlockLevel}</span>&apos;de açılır. Şu an Seviye {studentLevel} konumundasın.
+            </p>
+            <div className="w-full h-3 rounded-full bg-[#202020] border border-[#DDD7C8] overflow-hidden">
+              <div
+                className="h-full bg-[#FF7139]"
+                style={{
+                  width: `${Math.min(100, Math.round((studentLevel / (lockedGame.unlockLevel ?? 1)) * 100))}%`,
+                }}
+              />
             </div>
+            <button
+              type="button"
+              onClick={() => setLockedGame(null)}
+              className="w-full py-3 rounded-xl bg-[#C5EF54] text-[#F6F3EA] font-bold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7139]"
+            >
+              Anladım
+            </button>
           </div>
         </div>
       )}
@@ -1071,7 +1067,7 @@ function TabButton({
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className="min-h-[44px] px-3.5 py-2.5 rounded-xl font-bold text-sm leading-tight transition-colors border whitespace-normal break-words focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7139]"
+      className="px-4 py-2 rounded-xl font-bold text-sm shrink-0 transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7139]"
       style={
         active
           ? { backgroundColor: activeBg, color: activeText, borderColor: activeBg }

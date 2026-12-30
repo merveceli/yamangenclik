@@ -3,7 +3,6 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   devIndicators: false,
-  serverExternalPackages: ["mammoth", "word-extractor"],
   outputFileTracingIncludes: {
     "/api/og/game/[id]": [
       "./src/assets/fonts/**/*",

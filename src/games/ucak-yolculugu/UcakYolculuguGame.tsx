@@ -13,6 +13,7 @@ import {
   type CloudOption,
 } from "./logic";
 import { WordImageThumb } from "@/components/flashcards/FlashcardImage";
+import { useGameTheme } from "@/lib/games/game-themes";
 
 interface UcakYolculuguGameProps {
   words: Word[];
@@ -20,15 +21,6 @@ interface UcakYolculuguGameProps {
   difficulty: Difficulty;
   onBack: () => void;
   onOtherGame: () => void;
-}
-
-function shufflePool(list: Word[]): Word[] {
-  const arr = [...list];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
 }
 
 export default function UcakYolculuguGame({
@@ -39,9 +31,9 @@ export default function UcakYolculuguGame({
   onOtherGame,
 }: UcakYolculuguGameProps) {
   const audio = useMemo(() => createGameAudio(), []);
+  const { theme } = useGameTheme();
   const cfg = PLANE_DIFFICULTY[difficulty];
 
-  const [level, setLevel] = useState(1);
   const [questionPool, setQuestionPool] = useState<Word[]>(() =>
     words.slice(0, TOTAL_PLANE_QUESTIONS)
   );
@@ -64,13 +56,8 @@ export default function UcakYolculuguGame({
   const targetPlaneYRef = useRef(190);
   const cloudsRef = useRef<CloudOption[]>([]);
   const bgOffsetRef = useRef(0);
-  const propAngleRef = useRef(0);
   const reducedMotionRef = useRef(false);
-  const startTimeRef = useRef<number>(0);
-
-  useEffect(() => {
-    startTimeRef.current = Date.now();
-  }, []);
+  const startTimeRef = useRef<number>(Date.now());
 
   const currentWord = questionPool[questionIdx] ?? words[0];
 
@@ -119,29 +106,31 @@ export default function UcakYolculuguGame({
     spawnClouds(questionIdx, questionPool);
   }, [questionIdx, questionPool, spawnClouds]);
 
+  // Timer
   useEffect(() => {
     if (paused || result) return;
     const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
     return () => window.clearInterval(id);
   }, [paused, result]);
 
+  // Keyboard Up/Down
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (paused || result) return;
       const h = canvasRef.current?.height || 380;
       if (e.key === "ArrowUp") {
         e.preventDefault();
-        targetPlaneYRef.current = Math.max(30, targetPlaneYRef.current - 44);
+        targetPlaneYRef.current = Math.max(28, targetPlaneYRef.current - 44);
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
-        targetPlaneYRef.current = Math.min(h - 30, targetPlaneYRef.current + 44);
+        targetPlaneYRef.current = Math.min(h - 28, targetPlaneYRef.current + 44);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [paused, result]);
 
-  // 60fps Sunny Cloud Sky Canvas Loop
+  // 60fps Canvas loop
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -158,119 +147,65 @@ export default function UcakYolculuguGame({
       const w = canvas.width;
       const h = canvas.height;
       const reduced = reducedMotionRef.current;
-      const speedMult = Math.min(1.4, 1 + (level - 1) * 0.08);
-      const speed = (reduced ? cfg.speedPxPerSec * 0.6 : cfg.speedPxPerSec) * speedMult;
+      const speed = reduced ? cfg.speedPxPerSec * 0.6 : cfg.speedPxPerSec;
 
-      // Sunny daytime sky gradient
+      // Sky gradient
       const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, "#4EB3F0");
-      grad.addColorStop(0.62, "#C2E9FF");
-      grad.addColorStop(1, "#FFF6DE");
+      grad.addColorStop(0, theme.canvas.planeTop);
+      grad.addColorStop(1, theme.canvas.planeBottom);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
-      // Warm sun
-      const sunX = w - 62;
-      const sunY = 56;
-      const sunHalo = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 64);
-      sunHalo.addColorStop(0, "rgba(255, 245, 184, 0.92)");
-      sunHalo.addColorStop(0.55, "rgba(255, 224, 102, 0.34)");
-      sunHalo.addColorStop(1, "rgba(255, 224, 102, 0)");
-      ctx.fillStyle = sunHalo;
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, 64, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#FFD95A";
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, 24, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Parallax fluffy background clouds
+      // Parallax background clouds (disabled in reduced-motion)
       if (!paused && !result && !reduced) {
-        bgOffsetRef.current = (bgOffsetRef.current + 36 * dt) % (w + 180);
-        propAngleRef.current += dt * 28;
+        bgOffsetRef.current = (bgOffsetRef.current + 35 * dt) % (w + 180);
       }
-      ctx.fillStyle = "rgba(255,255,255,0.68)";
+      ctx.fillStyle = theme.canvas.cloudFill;
       for (let i = 0; i < 4; i++) {
         const bx = w - ((bgOffsetRef.current + i * 190) % (w + 180));
-        const by = 48 + i * 82;
+        const by = 45 + i * 85;
         ctx.beginPath();
-        ctx.arc(bx, by, 22, 0, Math.PI * 2);
-        ctx.arc(bx + 22, by - 7, 19, 0, Math.PI * 2);
-        ctx.arc(bx + 42, by, 20, 0, Math.PI * 2);
+        ctx.arc(bx, by, 24, 0, Math.PI * 2);
+        ctx.arc(bx + 24, by - 6, 20, 0, Math.PI * 2);
+        ctx.arc(bx + 44, by, 22, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Smooth plane movement
+      // Smooth plane movement clamped inside screen
       if (!paused && !result) {
-        planeYRef.current +=
-          (targetPlaneYRef.current - planeYRef.current) * Math.min(1, dt * 12);
-        planeYRef.current = Math.max(28, Math.min(h - 28, planeYRef.current));
+        planeYRef.current += (targetPlaneYRef.current - planeYRef.current) * Math.min(1, dt * 12);
+        planeYRef.current = Math.max(26, Math.min(h - 26, planeYRef.current));
       }
 
-      const planeX = 88;
+      const planeX = 84;
       const planeY = planeYRef.current;
 
-      // Soft wind trail behind plane
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
-      ctx.lineWidth = 4;
-      ctx.lineCap = "round";
+      // Draw plane with mascot owl (simple pilot goggles)
+      ctx.fillStyle = "#FF7139";
+      ctx.strokeStyle = "#202020";
+      ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.moveTo(planeX - 40, planeY + 2);
-      ctx.lineTo(planeX - 66, planeY + 2);
-      ctx.stroke();
-
-      // Friendly coral & gold plane
-      ctx.save();
-      ctx.shadowColor = "rgba(38, 60, 88, 0.22)";
-      ctx.shadowBlur = 8;
-      ctx.shadowOffsetY = 4;
-
-      // Tail fin
-      ctx.fillStyle = "#F5B82E";
-      ctx.strokeStyle = "#3A2512";
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(planeX - 28, planeY - 4);
-      ctx.lineTo(planeX - 40, planeY - 22);
-      ctx.lineTo(planeX - 18, planeY - 12);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Fuselage
-      ctx.fillStyle = "#FF7A3D";
-      ctx.beginPath();
-      ctx.roundRect(planeX - 34, planeY - 14, 66, 28, 13);
+      ctx.roundRect(planeX - 32, planeY - 14, 60, 28, 12);
       ctx.fill();
       ctx.stroke();
 
       // Wing
-      ctx.fillStyle = "#FFD95A";
+      ctx.fillStyle = "#FF7139";
       ctx.beginPath();
-      ctx.roundRect(planeX - 8, planeY - 22, 20, 44, 8);
-      ctx.fill();
-      ctx.stroke();
-
-      // Spinning propeller
-      const propH = 12 + Math.abs(Math.sin(propAngleRef.current)) * 14;
-      ctx.fillStyle = "#FFFDF5";
-      ctx.beginPath();
-      ctx.roundRect(planeX + 32, planeY - propH / 2, 5, propH, 3);
+      ctx.roundRect(planeX - 10, planeY - 22, 22, 44, 8);
       ctx.fill();
       ctx.stroke();
 
       // Owl pilot head + goggles
       ctx.fillStyle = "#8D6E63";
       ctx.beginPath();
-      ctx.arc(planeX + 6, planeY - 14, 12, 0, Math.PI * 2);
+      ctx.arc(planeX + 4, planeY - 14, 13, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#6BE28A";
-      ctx.fillRect(planeX - 1, planeY - 18, 15, 6);
-      ctx.restore();
+      ctx.fillStyle = "#C5EF54";
+      ctx.fillRect(planeX - 4, planeY - 18, 16, 6);
 
-      // Lane word clouds
+      // Update & draw lane clouds
       let questionResolved = false;
       let allPassed = true;
 
@@ -281,40 +216,26 @@ export default function UcakYolculuguGame({
         if (c.x + c.width / 2 > 0) allPassed = false;
         if (c.hit) continue;
 
-        ctx.save();
-        ctx.shadowColor = "rgba(44, 84, 122, 0.18)";
-        ctx.shadowBlur = 10;
-        ctx.shadowOffsetY = 5;
-        ctx.fillStyle = "#FFFDF7";
-        ctx.strokeStyle = "#6CB6E6";
-        ctx.lineWidth = 3;
+        // Draw cloud
+        ctx.fillStyle = theme.canvas.planeCloudBg;
+        ctx.strokeStyle = theme.canvas.planeCloudBorder;
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
         ctx.roundRect(
           c.x - c.width / 2,
           c.y - c.height / 2,
           c.width,
           c.height,
-          20
+          18
         );
         ctx.fill();
         ctx.stroke();
-        ctx.restore();
 
-        // Crisp multi-line word label
-        const label = c.word.en.trim();
-        const maxW = c.width - 18;
-        ctx.fillStyle = "#1D3B55";
-        ctx.font = "800 13.5px sans-serif";
+        ctx.fillStyle = theme.canvas.planeCloudText;
+        ctx.font = "bold 14px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        if (label.includes(" ") && ctx.measureText(label).width > maxW) {
-          const parts = label.split(/\s+/);
-          const mid = Math.ceil(parts.length / 2);
-          ctx.fillText(parts.slice(0, mid).join(" "), c.x, c.y - 8, maxW);
-          ctx.fillText(parts.slice(mid).join(" "), c.x, c.y + 8, maxW);
-        } else {
-          ctx.fillText(label, c.x, c.y, maxW);
-        }
+        ctx.fillText(c.word.en, c.x, c.y, c.width - 16);
 
         // Collision with plane
         if (
@@ -343,7 +264,7 @@ export default function UcakYolculuguGame({
             setFeedbackKey((k) => k + 1);
             setXpBurst({
               key: Date.now(),
-              label: nextStreak >= 2 ? `+10 · ${nextStreak}x` : "+10",
+              label: nextStreak >= 2 ? `+10 XP · ${nextStreak}x` : "+10 XP",
             });
             if (questionIdx + 1 >= questionPool.length) {
               finishGame(nextCorrect, wrongCount, wrongIds, nextScore);
@@ -391,7 +312,6 @@ export default function UcakYolculuguGame({
   }, [
     paused,
     result,
-    level,
     cfg.speedPxPerSec,
     audio,
     streak,
@@ -404,6 +324,7 @@ export default function UcakYolculuguGame({
     questionIdx,
     questionPool.length,
     finishGame,
+    theme,
   ]);
 
   const updatePlaneFromPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -412,8 +333,8 @@ export default function UcakYolculuguGame({
     const scaleY = canvasRef.current.height / Math.max(1, rect.height);
     const y = (e.clientY - rect.top) * scaleY;
     targetPlaneYRef.current = Math.max(
-      28,
-      Math.min(canvasRef.current.height - 28, y)
+      26,
+      Math.min(canvasRef.current.height - 26, y)
     );
   };
 
@@ -437,11 +358,10 @@ export default function UcakYolculuguGame({
 
   const nudgePlane = (delta: number) => {
     const h = canvasRef.current?.height || 380;
-    targetPlaneYRef.current = Math.max(28, Math.min(h - 28, targetPlaneYRef.current + delta));
+    targetPlaneYRef.current = Math.max(26, Math.min(h - 26, targetPlaneYRef.current + delta));
   };
 
-  const resetGame = (pool: Word[], nextLevel?: number) => {
-    if (typeof nextLevel === "number") setLevel(nextLevel);
+  const resetGame = (pool: Word[]) => {
     setQuestionPool(pool);
     setQuestionIdx(0);
     setScore(0);
@@ -459,8 +379,6 @@ export default function UcakYolculuguGame({
   return (
     <GameShell
       title="Uçak Yolculuğu"
-      variant="sky"
-      level={level}
       score={score}
       lives={lives}
       maxLives={cfg.lives}
@@ -475,44 +393,40 @@ export default function UcakYolculuguGame({
       onBack={onBack}
       howToPlaySteps={[
         "Üstte gösterilen Türkçe kelimenin İngilizcesini bul.",
-        "Parmağını sürükleyerek veya alt düğmelerle uçağı yönlendir.",
-        "Doğru kelimenin bulunduğu beyaz bulutun içinden geç!",
+        "Parmağını sürükleyerek veya yukarı/aşağı ok tuşlarıyla uçağı yönlendir.",
+        "Doğru kelimenin bulunduğu bulutun içinden geç!",
       ]}
       result={result}
-      onReplay={() => resetGame(shufflePool(words).slice(0, TOTAL_PLANE_QUESTIONS), level + 1)}
+      onReplay={() => resetGame(words.slice(0, TOTAL_PLANE_QUESTIONS))}
       onReplayWrong={() => {
         const wrongWords = words.filter((w) => result?.wrongItemIds.includes(w.id));
         resetGame(
-          wrongWords.length > 0
-            ? shufflePool(wrongWords)
-            : shufflePool(words).slice(0, TOTAL_PLANE_QUESTIONS)
+          wrongWords.length > 0 ? wrongWords : words.slice(0, TOTAL_PLANE_QUESTIONS)
         );
       }}
       onOtherGame={onOtherGame}
     >
-      <div className="flex-1 min-h-0 flex flex-col gap-2">
-        <div className="shrink-0 flex items-center justify-between gap-2.5 bg-[#FFFDF6]/95 border-2 border-[#8EC6EA] rounded-2xl px-3 py-2 shadow-[0_4px_0_rgba(78,163,223,0.18)]">
-          <div className="flex items-center gap-2.5 min-w-0">
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-3 bg-white/10 border border-white/15 rounded-2xl px-3.5 py-2.5">
+          <div className="flex items-center gap-3 min-w-0">
             <WordImageThumb
               english={currentWord.en}
               turkish={currentWord.tr}
               wordId={currentWord.id}
               imageUrl={currentWord.imageUrl}
-              size="sm"
-              className="border-[#B7DCF4] bg-[#EFF8FF] shrink-0"
+              size="md"
+              className="border-white/25 bg-white/10"
             />
             <div className="min-w-0">
-              <div className="text-[11px] font-bold text-[#4B7596] flex flex-wrap items-center gap-1.5">
-                <span>
-                  Soru {questionIdx + 1} / {questionPool.length}
-                </span>
+              <div className="text-xs text-slate-300">
+                Soru {questionIdx + 1} / {questionPool.length}
                 {streak >= 3 && (
-                  <span className="px-2 py-0.5 rounded-full bg-[#FFE066] border border-[#D39E24] text-[#5B3D00] font-extrabold text-[10px]">
-                    x2 Çarpan
+                  <span className="ml-2 px-2 py-0.5 rounded-full bg-[#FF7139] text-[#18181b] font-bold">
+                    Combo x2
                   </span>
                 )}
               </div>
-              <div className="game-prompt-safe font-[family-name:var(--font-sora)] font-extrabold text-[#1D3B55]">
+              <div className="game-prompt-safe font-[family-name:var(--font-sora)] font-bold">
                 {currentWord.tr}
               </div>
             </div>
@@ -525,35 +439,33 @@ export default function UcakYolculuguGame({
               audio.speak(currentWord.en);
             }}
             aria-label="Kelimeyi seslendir"
-            className="game-touch-target px-3 rounded-xl bg-[#FF7A3D] border-2 border-[#C85316] text-white flex items-center gap-1.5 font-extrabold active:scale-95 transition shrink-0 cursor-pointer shadow-[0_3px_0_#A6410F]"
+            className="game-touch-target px-3 rounded-xl bg-[#FF7139] text-[#18181b] flex items-center gap-2 font-bold active:scale-95 transition shrink-0 cursor-pointer"
           >
             <Volume2 className="w-5 h-5" />
-            <span className="hidden sm:inline text-xs">Dinle</span>
+            <span className="hidden sm:inline">Dinle</span>
           </button>
         </div>
 
-        <div className="flex-1 min-h-[190px] relative rounded-2xl overflow-hidden border-2 border-[#8EC6EA] shadow-[0_6px_0_rgba(78,163,223,0.18)]">
-          <canvas
-            ref={canvasRef}
-            width={640}
-            height={380}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            style={{ touchAction: "none" }}
-            className="w-full h-full cursor-ns-resize select-none touch-none block object-cover"
-          />
-        </div>
+        <canvas
+          ref={canvasRef}
+          width={640}
+          height={380}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          style={{ touchAction: "none" }}
+          className="w-full h-[270px] sm:h-[380px] rounded-2xl border-2 border-white/15 cursor-ns-resize select-none touch-none block"
+        />
 
-        {/* Warm Tactile Mobile Touch Controls */}
-        <div className="shrink-0 grid grid-cols-2 gap-2.5 sm:hidden">
+        {/* Mobile Touch Up/Down Controls */}
+        <div className="grid grid-cols-2 gap-3 sm:hidden">
           <button
             type="button"
             onPointerDown={(e) => {
               e.preventDefault();
-              nudgePlane(-58);
+              nudgePlane(-56);
             }}
             aria-label="Uçağı yukarı çıkar"
-            className="game-btn-3d min-h-[54px] rounded-2xl bg-[#FFFDF6] border-2 border-[#64B0E3] text-[#1D3B55] font-extrabold text-base shadow-[0_4px_0_#468DBE] active:bg-[#FF7A3D] active:text-white active:border-[#C85316] cursor-pointer"
+            className="min-h-[54px] rounded-2xl bg-white/15 border-2 border-white/25 text-white font-extrabold text-base active:bg-[#FF7139] active:text-[#18181b] transition touch-manipulation select-none"
           >
             Yukarı ▲
           </button>
@@ -561,10 +473,10 @@ export default function UcakYolculuguGame({
             type="button"
             onPointerDown={(e) => {
               e.preventDefault();
-              nudgePlane(58);
+              nudgePlane(56);
             }}
             aria-label="Uçağı aşağı indir"
-            className="game-btn-3d min-h-[54px] rounded-2xl bg-[#FFFDF6] border-2 border-[#64B0E3] text-[#1D3B55] font-extrabold text-base shadow-[0_4px_0_#468DBE] active:bg-[#FF7A3D] active:text-white active:border-[#C85316] cursor-pointer"
+            className="min-h-[54px] rounded-2xl bg-white/15 border-2 border-white/25 text-white font-extrabold text-base active:bg-[#FF7139] active:text-[#18181b] transition touch-manipulation select-none"
           >
             Aşağı ▼
           </button>

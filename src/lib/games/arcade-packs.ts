@@ -459,12 +459,8 @@ export async function resolveWordsForArcadeGame(params: {
   // 3) Teacher's default Arcade Planet vocab pack for this class & game slug
   const vocabPacks = packs.filter(
     (p) =>
-      (!p.payload.mode || p.payload.mode === "vocab") &&
+      p.payload.mode !== "grammar_fill" &&
       p.payload.gameSlug !== "bosluk-doldurma" &&
-      p.payload.gameSlug !== "true_false" &&
-      p.payload.gameSlug !== "ordering" &&
-      p.payload.gameSlug !== "grouping" &&
-      p.payload.gameSlug !== "crossword" &&
       p.payload.words.length >= 2
   );
   const defaultPack =

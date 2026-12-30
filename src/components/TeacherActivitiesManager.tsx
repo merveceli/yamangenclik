@@ -151,16 +151,12 @@ export default function TeacherActivitiesManager({
   initialActivities,
   students,
   approvedWordCount = 0,
-  initialTopic = "",
-  initialClassId = "",
 }: {
   classes: ClassItem[];
   units: UnitItem[];
   initialActivities: ActivityItem[];
   students: StudentRef[];
   approvedWordCount?: number;
-  initialTopic?: string;
-  initialClassId?: string;
 }) {
   const router = useRouter();
   const [activities, setActivities] =
@@ -170,13 +166,9 @@ export default function TeacherActivitiesManager({
   const [assignmentType, setAssignmentType] = useState<string>(
     ASSIGNMENT_TYPES[0].value
   );
-  const [targetMode, setTargetMode] = useState<"both" | string>(
-    initialClassId && classes.some((c) => c.id === initialClassId)
-      ? initialClassId
-      : "both"
-  );
+  const [targetMode, setTargetMode] = useState<"both" | string>("both");
   const [dueDate, setDueDate] = useState<string>(() => getOffsetDateInput(3));
-  const [title, setTitle] = useState(initialTopic);
+  const [title, setTitle] = useState("");
   const [unitId, setUnitId] = useState("");
   const [questionCount, setQuestionCount] = useState<number>(10);
   const [description, setDescription] = useState("");
@@ -199,7 +191,7 @@ export default function TeacherActivitiesManager({
   const [editDesc, setEditDesc] = useState("");
 
   const [busy, setBusy] = useState(false);
-  const [aiTopic, setAiTopic] = useState(initialTopic);
+  const [aiTopic, setAiTopic] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
@@ -255,12 +247,12 @@ export default function TeacherActivitiesManager({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setMsg({ type: "err", text: data.error ?? "Dosya okunamadı." });
+        setMsg({ type: "err", text: data.error ?? "Fotoğraf okunamadı." });
         return;
       }
       const list = Array.isArray(data.words) ? data.words : [];
       if (list.length === 0) {
-        setMsg({ type: "err", text: "Dosyada kelime bulunamadı." });
+        setMsg({ type: "err", text: "Fotoğrafta kelime bulunamadı." });
         return;
       }
       setCustomWords(
@@ -275,16 +267,15 @@ export default function TeacherActivitiesManager({
         const shortType =
           ASSIGNMENT_TYPES.find((t) => t.value === assignmentType)?.label ??
           "Ödev";
-        const isDoc = /\.(docx?|pdf|txt|csv)$/i.test(file.name);
-        setTitle(`${isDoc ? "Belge" : "Kitap Sayfası"} - ${shortType}`);
+        setTitle(`Kitap Sayfası - ${shortType}`);
       }
       setShowAdvanced(true);
       setMsg({
         type: "ok",
-        text: `${list.length} kelime "${file.name}" dosyasından okunup ödeve eklendi! Kontrol edip "Ödevi Yayınla"ya basabilirsiniz.`,
+        text: `${list.length} kelime fotoğraftan okunup ödeve eklendi! Kontrol edip "Ödevi Yayınla"ya basabilirsiniz.`,
       });
     } catch {
-      setMsg({ type: "err", text: "Dosya işlenirken hata oluştu." });
+      setMsg({ type: "err", text: "Fotoğraf işlenirken hata oluştu." });
     } finally {
       setAiBusy(false);
       e.target.value = "";
@@ -704,7 +695,7 @@ export default function TeacherActivitiesManager({
               }}
             >
               <Sparkles size={16} color="#FF7139" />
-              Yapay Zeka ile Hızlı Ödev Doldur (Fotoğraf, PDF, Word veya Konudan)
+              Yapay Zeka ile Hızlı Ödev Doldur (Fotoğraftan veya Konudan)
             </div>
             <div
               style={{
@@ -751,7 +742,7 @@ export default function TeacherActivitiesManager({
                   background: "#FF7139",
                   color: "#202020",
                   borderColor: "#202020",
-                  minHeight: "44px",
+                  height: "38px",
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "6px",
@@ -763,10 +754,10 @@ export default function TeacherActivitiesManager({
                 ) : (
                   <Camera size={14} />
                 )}
-                Fotoğraf / PDF / Word Yükle
+                Fotoğraf / PDF Yükle
                 <input
                   type="file"
-                  accept="image/*,.pdf,.docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
+                  accept="image/*,.pdf"
                   disabled={aiBusy || busy}
                   onChange={handleAiPhotoForHomework}
                   style={{ display: "none" }}

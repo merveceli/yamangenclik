@@ -79,17 +79,15 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  min-width: 0;
+  flex-wrap: nowrap;
 }
 
 .tps-nav-item {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 10px 14px;
-  min-height: 44px;
+  padding: 9px 13px;
+  min-height: 40px;
   border-radius: 11px;
   text-decoration: none;
   font-size: 13px;
@@ -97,9 +95,7 @@
   color: rgba(246, 243, 234, 0.8);
   border: 1.5px solid transparent;
   transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
-  white-space: normal;
-  word-break: break-word;
-  line-height: 1.25;
+  white-space: nowrap;
 }
 
 .tps-nav-item:hover {
@@ -302,17 +298,14 @@
   justify-content: center;
   gap: 6px;
   min-height: 44px;
-  padding: 10px 14px;
+  padding: 0 12px;
   border-radius: 10px;
   text-decoration: none;
   font-size: 13px;
   font-weight: 800;
   color: #5a554c;
   transition: background 0.14s ease, color 0.14s ease;
-  white-space: normal;
-  word-break: break-word;
-  line-height: 1.25;
-  text-align: center;
+  white-space: nowrap;
 }
 
 .tps-subtab:hover {
@@ -361,31 +354,13 @@
     top: 0;
     z-index: 40;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 10px;
     background: #202020;
     color: #f6f3ea;
     border-bottom: 2px solid #ff7139;
     padding: 10px 14px;
-    max-width: 100%;
-    box-sizing: border-box;
-  }
-
-  .tps-mobile-top .tps-brand {
-    min-width: 0;
-    flex: 1 1 auto;
-  }
-
-  .tps-mobile-top .tps-brand-text {
-    min-width: 0;
-  }
-
-  .tps-mobile-top .tps-brand-title {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .tps-util-wrap {
@@ -408,25 +383,19 @@
 
   .tps-help-btn {
     min-height: 44px;
-    padding: 10px 14px;
-    white-space: normal;
-    line-height: 1.25;
+    padding: 0 12px;
   }
 
   .tps-subtabs {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
   }
 
   .tps-subtab {
     font-size: 12px;
-    padding: 10px 8px;
+    padding: 0 6px;
     min-height: 44px;
-    white-space: normal;
-    word-break: break-word;
-    line-height: 1.25;
-    text-align: center;
   }
 
   /* Leave room for the fixed bottom bar */
@@ -443,14 +412,6 @@
   .tps-content input[type="password"],
   .tps-content input[type="search"] {
     min-height: 44px;
-    max-width: 100%;
-    box-sizing: border-box;
-  }
-
-  .tps-content button {
-    white-space: normal;
-    word-break: break-word;
-    line-height: 1.25;
   }
 
   .tps-content table {

@@ -83,7 +83,6 @@
   max-width: 960px;
   margin: 0 auto;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -94,20 +93,17 @@
   font-size: clamp(14px, 2.4vw, 19px);
   font-weight: 800;
   color: var(--yg-g-ink);
-  white-space: normal;
-  word-break: break-word;
-  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin: 0;
-  min-width: 0;
 }
 
 .yg-hud-group {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: 6px;
-  max-width: 100%;
+  flex-shrink: 0;
 }
 
 .yg-hud-chip {
@@ -137,9 +133,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 8px 10px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 8px;
   border-radius: 14px;
   background: var(--yg-g-cream-soft);
   border: 2px solid var(--yg-g-sand);
@@ -229,43 +225,37 @@
 }
 
 .yg-launcher-select {
-  min-height: 44px;
-  padding: 8px 12px;
+  min-height: 36px;
+  padding: 4px 10px;
   border-radius: 12px;
   background: var(--yg-g-cream);
   border: 2px solid var(--yg-g-sand);
   color: var(--yg-g-ink);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
-  max-width: 100%;
-  flex: 1 1 180px;
+  max-width: 210px;
   cursor: pointer;
 }
 
 .yg-diff-group {
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 4px;
+  gap: 4px;
+  padding: 3px;
   border-radius: 13px;
   background: var(--yg-g-cream-deep);
   border: 1.5px solid var(--yg-g-sand);
-  max-width: 100%;
 }
 
 .yg-diff-btn {
-  min-height: 44px;
-  padding: 8px 12px;
+  min-height: 30px;
+  padding: 4px 11px;
   border-radius: 10px;
   border: none;
   background: transparent;
   color: var(--yg-g-ink-soft);
   font-size: 12px;
   font-weight: 800;
-  line-height: 1.25;
-  white-space: normal;
-  word-break: break-word;
   cursor: pointer;
   transition: background 140ms ease, color 140ms ease, transform 100ms ease;
 }
@@ -285,7 +275,7 @@
   justify-content: center;
   gap: 8px;
   min-height: 48px;
-  padding: 10px 14px;
+  padding: 10px 18px;
   border-radius: 18px;
   border: 2.5px solid var(--yg-g-sand);
   border-bottom: 5px solid var(--yg-g-sand-dark);
@@ -293,10 +283,6 @@
   color: var(--yg-g-ink);
   font-weight: 800;
   font-size: 15px;
-  line-height: 1.25;
-  white-space: normal;
-  word-break: break-word;
-  text-align: center;
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
@@ -1004,32 +990,23 @@
   }
 
   .yg-launcher-bar {
-    padding: 8px;
-    gap: 8px;
+    padding: 6px 8px;
+    gap: 6px;
     border-radius: 14px;
-    flex-wrap: wrap;
-    overflow-x: visible;
+    flex-wrap: nowrap;
+    overflow-x: auto;
   }
 
   .yg-launcher-select {
-    max-width: 100%;
-    width: 100%;
-    font-size: 12.5px;
-    min-height: 44px;
-  }
-
-  .yg-diff-group {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    width: 100%;
+    max-width: 140px;
+    font-size: 11.5px;
+    min-height: 32px;
   }
 
   .yg-diff-btn {
-    padding: 8px 6px;
-    font-size: 12px;
-    min-height: 44px;
-    width: 100%;
-    justify-content: center;
+    padding: 3px 8px;
+    font-size: 11px;
+    min-height: 28px;
   }
 
   .yg-shell {
@@ -1050,15 +1027,15 @@
   }
 
   .yg-hud-chip {
-    min-height: 36px;
-    padding: 4px 8px;
+    min-height: 32px;
+    padding: 2px 7px;
     font-size: 12px;
     border-radius: 11px;
   }
 
   .yg-hud-btn {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: 36px;
+    min-height: 36px;
     border-radius: 11px;
   }
 
@@ -1123,3 +1100,452 @@
     transition: none !important;
   }
 }
+
+/* ==========================================================================
+   PUHULINGO — KULLANICI SEÇİMLİ OYUN TEMALARI & SORU/CEVAP RENKLENDİRMESİ
+   5 renkli, yüksek kontrastlı tema: Okyanus, Orman, Gün Batımı, Lavanta, Gece
+   ========================================================================== */
+[data-game-theme="ocean"],
+:root {
+  --gt-bg: radial-gradient(circle at 12% 10%, rgba(125, 211, 252, 0.55), transparent 42%),
+    radial-gradient(circle at 88% 90%, rgba(254, 215, 170, 0.45), transparent 46%),
+    linear-gradient(180deg, #e0f2fe 0%, #eaf6ff 52%, #e6f4f1 100%);
+  --gt-surface: #f4faff;
+  --gt-surface-alt: #e3f2fd;
+  --gt-border: #7cb9e8;
+  --gt-text: #0f2942;
+  --gt-text-muted: #3d5d7a;
+  --gt-header-bg: rgba(12, 45, 72, 0.94);
+  --gt-header-text: #f0f9ff;
+  --gt-header-border: rgba(125, 211, 252, 0.35);
+  --gt-accent: #0284c7;
+  --gt-accent-text: #ffffff;
+  --gt-progress-track: #cbe4f8;
+  --gt-shadow: 0 8px 24px rgba(12, 45, 72, 0.12);
+
+  /* Soru (İngilizce / Sol) — Net Gökyüzü Mavisi */
+  --gt-q-bg: #dbeafe;
+  --gt-q-border: #2563eb;
+  --gt-q-text: #1e3a8a;
+  --gt-q-badge-bg: #2563eb;
+  --gt-q-badge-text: #ffffff;
+  --gt-q-selected-bg: #1d4ed8;
+  --gt-q-selected-border: #1e3a8a;
+  --gt-q-selected-text: #ffffff;
+  --gt-q-selected-shadow: #1e40af;
+
+  /* Cevap (Türkçe / Sağ) — Net Sıcak Turuncu/Kehribar */
+  --gt-a-bg: #ffedd5;
+  --gt-a-border: #ea580c;
+  --gt-a-text: #7c2d12;
+  --gt-a-badge-bg: #ea580c;
+  --gt-a-badge-text: #ffffff;
+  --gt-a-hover-bg: #fed7aa;
+  --gt-a-shadow: #c2410c;
+}
+
+[data-game-theme="forest"] {
+  --gt-bg: radial-gradient(circle at 14% 12%, rgba(134, 239, 172, 0.5), transparent 44%),
+    radial-gradient(circle at 86% 88%, rgba(253, 230, 138, 0.5), transparent 46%),
+    linear-gradient(180deg, #dcfce7 0%, #eaf8e6 55%, #f4f7dd 100%);
+  --gt-surface: #f4fbf3;
+  --gt-surface-alt: #e1f5e0;
+  --gt-border: #6ab880;
+  --gt-text: #123524;
+  --gt-text-muted: #39624a;
+  --gt-header-bg: rgba(18, 53, 36, 0.94);
+  --gt-header-text: #f0fdf4;
+  --gt-header-border: rgba(134, 239, 172, 0.35);
+  --gt-accent: #15803d;
+  --gt-accent-text: #ffffff;
+  --gt-progress-track: #c5e8c8;
+  --gt-shadow: 0 8px 24px rgba(18, 53, 36, 0.12);
+
+  /* Soru (Yeşil) vs Cevap (Bal Sarısı) */
+  --gt-q-bg: #dcfce7;
+  --gt-q-border: #16a34a;
+  --gt-q-text: #14532d;
+  --gt-q-badge-bg: #16a34a;
+  --gt-q-badge-text: #ffffff;
+  --gt-q-selected-bg: #15803d;
+  --gt-q-selected-border: #14532d;
+  --gt-q-selected-text: #ffffff;
+  --gt-q-selected-shadow: #166534;
+
+  --gt-a-bg: #fef3c7;
+  --gt-a-border: #d97706;
+  --gt-a-text: #78350f;
+  --gt-a-badge-bg: #d97706;
+  --gt-a-badge-text: #ffffff;
+  --gt-a-hover-bg: #fde68a;
+  --gt-a-shadow: #b45309;
+}
+
+[data-game-theme="sunset"] {
+  --gt-bg: radial-gradient(circle at 12% 10%, rgba(253, 186, 116, 0.55), transparent 44%),
+    radial-gradient(circle at 90% 88%, rgba(153, 246, 228, 0.45), transparent 46%),
+    linear-gradient(180deg, #ffedd5 0%, #ffe8dc 52%, #fdf2f0 100%);
+  --gt-surface: #fff7f2;
+  --gt-surface-alt: #ffe6d5;
+  --gt-border: #eb9d71;
+  --gt-text: #3f1d0b;
+  --gt-text-muted: #7c4427;
+  --gt-header-bg: rgba(67, 20, 7, 0.94);
+  --gt-header-text: #fff7ed;
+  --gt-header-border: rgba(253, 186, 116, 0.35);
+  --gt-accent: #ea580c;
+  --gt-accent-text: #ffffff;
+  --gt-progress-track: #f7cfba;
+  --gt-shadow: 0 8px 24px rgba(124, 45, 18, 0.12);
+
+  /* Soru (Mercan/Turuncu) vs Cevap (Turkuaz) */
+  --gt-q-bg: #ffedd5;
+  --gt-q-border: #ea580c;
+  --gt-q-text: #7c2d12;
+  --gt-q-badge-bg: #ea580c;
+  --gt-q-badge-text: #ffffff;
+  --gt-q-selected-bg: #c2410c;
+  --gt-q-selected-border: #7c2d12;
+  --gt-q-selected-text: #ffffff;
+  --gt-q-selected-shadow: #9a3412;
+
+  --gt-a-bg: #ccfbf1;
+  --gt-a-border: #0d9488;
+  --gt-a-text: #134e4a;
+  --gt-a-badge-bg: #0d9488;
+  --gt-a-badge-text: #ffffff;
+  --gt-a-hover-bg: #99f6e4;
+  --gt-a-shadow: #0f766e;
+}
+
+[data-game-theme="lavender"] {
+  --gt-bg: radial-gradient(circle at 12% 12%, rgba(196, 181, 253, 0.55), transparent 44%),
+    radial-gradient(circle at 88% 86%, rgba(251, 207, 232, 0.52), transparent 46%),
+    linear-gradient(180deg, #ede9fe 0%, #f1edff 54%, #fce7f3 100%);
+  --gt-surface: #faf7ff;
+  --gt-surface-alt: #ece5ff;
+  --gt-border: #a78bfa;
+  --gt-text: #2e1065;
+  --gt-text-muted: #5b3b96;
+  --gt-header-bg: rgba(46, 16, 101, 0.94);
+  --gt-header-text: #f5f3ff;
+  --gt-header-border: rgba(196, 181, 253, 0.35);
+  --gt-accent: #7c3aed;
+  --gt-accent-text: #ffffff;
+  --gt-progress-track: #d9cff9;
+  --gt-shadow: 0 8px 24px rgba(76, 29, 149, 0.12);
+
+  /* Soru (Lavanta Moru) vs Cevap (Gül Pembe) */
+  --gt-q-bg: #ede9fe;
+  --gt-q-border: #7c3aed;
+  --gt-q-text: #4c1d95;
+  --gt-q-badge-bg: #7c3aed;
+  --gt-q-badge-text: #ffffff;
+  --gt-q-selected-bg: #6d28d9;
+  --gt-q-selected-border: #4c1d95;
+  --gt-q-selected-text: #ffffff;
+  --gt-q-selected-shadow: #5b21b6;
+
+  --gt-a-bg: #fce7f3;
+  --gt-a-border: #db2777;
+  --gt-a-text: #831843;
+  --gt-a-badge-bg: #db2777;
+  --gt-a-badge-text: #ffffff;
+  --gt-a-hover-bg: #fbcfe8;
+  --gt-a-shadow: #be185d;
+}
+
+[data-game-theme="night"] {
+  --gt-bg: radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.18), transparent 40%),
+    radial-gradient(circle at 88% 90%, rgba(251, 146, 60, 0.16), transparent 44%),
+    linear-gradient(180deg, #0f172a 0%, #172038 55%, #111827 100%);
+  --gt-surface: #1e293b;
+  --gt-surface-alt: #273449;
+  --gt-border: #475569;
+  --gt-text: #f1f5f9;
+  --gt-text-muted: #cbd5e1;
+  --gt-header-bg: rgba(15, 23, 42, 0.96);
+  --gt-header-text: #f8fafc;
+  --gt-header-border: rgba(148, 163, 184, 0.25);
+  --gt-accent: #ff7139;
+  --gt-accent-text: #111827;
+  --gt-progress-track: #334155;
+  --gt-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+
+  /* Soru (Koyu Safir) vs Cevap (Koyu Kehribar) */
+  --gt-q-bg: #1e3a5f;
+  --gt-q-border: #60a5fa;
+  --gt-q-text: #dbeafe;
+  --gt-q-badge-bg: #3b82f6;
+  --gt-q-badge-text: #ffffff;
+  --gt-q-selected-bg: #2563eb;
+  --gt-q-selected-border: #93c5fd;
+  --gt-q-selected-text: #ffffff;
+  --gt-q-selected-shadow: #1d4ed8;
+
+  --gt-a-bg: #452818;
+  --gt-a-border: #fb923c;
+  --gt-a-text: #ffedd5;
+  --gt-a-badge-bg: #f97316;
+  --gt-a-badge-text: #ffffff;
+  --gt-a-hover-bg: #5c341f;
+  --gt-a-shadow: #c2410c;
+}
+
+/* Themed stage wrapper for non-GameShell games (Curriculum, Grammar, Flashcards) */
+.gt-stage {
+  background: var(--gt-bg);
+  color: var(--gt-text);
+  border-radius: 24px;
+  padding: 18px;
+  border: 2px solid var(--gt-border);
+  box-shadow: var(--gt-shadow);
+  transition: background 220ms ease, border-color 220ms ease, color 180ms ease;
+}
+
+@media (max-width: 640px) {
+  .gt-stage {
+    padding: 12px;
+    border-radius: 18px;
+  }
+}
+
+.gt-card {
+  background: var(--gt-surface);
+  border: 2px solid var(--gt-border);
+  color: var(--gt-text);
+  box-shadow: var(--gt-shadow);
+}
+
+.gt-muted-text {
+  color: var(--gt-text-muted);
+}
+
+.gt-progress-track {
+  background: var(--gt-progress-track);
+}
+
+.gt-choice-btn {
+  background: var(--gt-surface);
+  border-color: var(--gt-border);
+  color: var(--gt-text);
+}
+
+.gt-choice-btn:hover:not(:disabled) {
+  background: var(--gt-surface-alt);
+  border-color: var(--gt-accent);
+}
+
+/* Theme Picker Control */
+.gt-picker {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 5px 10px;
+  border-radius: 14px;
+  max-width: 100%;
+}
+
+.gt-picker--auto {
+  background: var(--gt-surface);
+  border: 1.5px solid var(--gt-border);
+  color: var(--gt-text);
+}
+
+.gt-picker--light {
+  background: rgba(255, 255, 255, 0.88);
+  border: 1.5px solid rgba(32, 32, 32, 0.16);
+  color: #202020;
+}
+
+.gt-picker--dark {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  color: #f8fafc;
+}
+
+.gt-picker--compact {
+  padding: 4px 8px;
+  gap: 5px;
+}
+
+.gt-picker-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.gt-picker-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.gt-picker-swatches {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.gt-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 120ms ease, background 140ms ease, border-color 140ms ease;
+}
+
+.gt-picker--compact .gt-swatch {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 3px;
+  justify-content: center;
+}
+
+.gt-swatch:hover {
+  background: rgba(128, 128, 128, 0.12);
+}
+
+.gt-swatch.is-active {
+  border-color: currentColor;
+  background: rgba(128, 128, 128, 0.16);
+  transform: scale(1.04);
+}
+
+.gt-swatch-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  flex-shrink: 0;
+}
+
+/* Color-Coded Question / Answer Badges & Cards for Matching Games */
+.gt-col-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border-radius: 12px;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1.5px solid;
+}
+
+.gt-col-head--q {
+  background: var(--gt-q-bg);
+  border-color: var(--gt-q-border);
+  color: var(--gt-q-text);
+}
+
+.gt-col-head--a {
+  background: var(--gt-a-bg);
+  border-color: var(--gt-a-border);
+  color: var(--gt-a-text);
+}
+
+.gt-col-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+}
+
+.gt-col-chip--q {
+  background: var(--gt-q-badge-bg);
+  color: var(--gt-q-badge-text);
+}
+
+.gt-col-chip--a {
+  background: var(--gt-a-badge-bg);
+  color: var(--gt-a-badge-text);
+}
+
+.gt-match-q {
+  background: var(--gt-q-bg);
+  border-color: var(--gt-q-border);
+  color: var(--gt-q-text);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.08);
+}
+
+.gt-match-q:hover:not(:disabled) {
+  filter: brightness(0.97);
+}
+
+.gt-match-q.is-selected {
+  background: var(--gt-q-selected-bg);
+  border-color: var(--gt-q-selected-border);
+  color: var(--gt-q-selected-text);
+  box-shadow: 0 4px 0 var(--gt-q-selected-shadow);
+  transform: translateY(-1px);
+}
+
+.gt-match-a {
+  background: var(--gt-a-bg);
+  border-color: var(--gt-a-border);
+  color: var(--gt-a-text);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.08);
+}
+
+.gt-match-a:hover:not(:disabled) {
+  background: var(--gt-a-hover-bg);
+}
+
+/* Memory Card Color-Coded Faces */
+.gt-mem-q {
+  background: var(--gt-q-bg) !important;
+  border-color: var(--gt-q-border) !important;
+  color: var(--gt-q-text) !important;
+}
+
+.gt-mem-a {
+  background: var(--gt-a-bg) !important;
+  border-color: var(--gt-a-border) !important;
+  color: var(--gt-a-text) !important;
+}
+
+/* Public shared game wrapper theme support */
+.gt-public-bg {
+  background: var(--gt-bg);
+  color: var(--gt-text);
+  transition: background 220ms ease, color 180ms ease;
+}
+
+/* Hide theme text labels on very narrow mobile screens to keep header compact */
+@media (max-width: 560px) {
+  .gt-swatch-name {
+    display: none;
+  }
+  .gt-swatch {
+    min-width: 28px;
+    padding: 3px;
+    justify-content: center;
+  }
+}
+

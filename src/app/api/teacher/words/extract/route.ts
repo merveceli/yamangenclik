@@ -2,26 +2,16 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
 import {
   DEFAULT_GEMINI_MODEL,
-  FALLBACK_GEMINI_MODEL,
-  GEMINI_SINGLE_ATTEMPT_OPTIONS,
-  extractInteractionText,
   formatGeminiError,
   getGeminiClient,
-  isGeminiConfigured,
-  isGeminiFallbackEligibleError,
   parseJsonResponse,
-  sanitizeGeminiErrorMessage,
+  withGeminiRetry,
 } from "@/lib/ai/genai";
 import {
   WORD_LIST_JSON_SCHEMA,
   normalizeEnrichedWords,
   type EnrichedWordOutput,
 } from "@/lib/ai/gemini-words";
-import {
-  WordDocumentError,
-  extractWordDocumentText,
-  isWordFile,
-} from "@/lib/files/word-document";
 
 export interface ExtractedWord {
   english: string;
@@ -32,9 +22,6 @@ export interface ExtractedWord {
   memory_tip?: string;
   difficulty?: 1 | 2 | 3;
 }
-
-export const runtime = "nodejs";
-export const maxDuration = 60;
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_FILES = 5;
@@ -54,18 +41,10 @@ function parsePlainTextLines(text: string): ExtractedWord[] {
     .filter((item) => item.english.length > 0);
 }
 
-function getAllowedMime(file: File): { kind: "text" | "word" | "image" | "document"; mime: string } | null {
+function getAllowedMime(file: File): { kind: "text" | "image" | "document"; mime: string } | null {
   const mime = (file.type || "").toLowerCase();
   const name = file.name.toLowerCase();
 
-  if (isWordFile(file)) {
-    return {
-      kind: "word",
-      mime: name.endsWith(".doc")
-        ? "application/msword"
-        : "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    };
-  }
   if (mime.startsWith("text/") || name.endsWith(".txt") || name.endsWith(".csv")) {
     return { kind: "text", mime: "text/plain" };
   }
@@ -82,11 +61,7 @@ function getAllowedMime(file: File): { kind: "text" | "word" | "image" | "docume
         ? "image/png"
         : name.endsWith(".webp")
           ? "image/webp"
-          : name.endsWith(".heic")
-            ? "image/heic"
-            : name.endsWith(".heif")
-              ? "image/heif"
-              : "image/jpeg";
+          : "image/jpeg";
     return { kind: "image", mime: resolved };
   }
   return null;
@@ -119,7 +94,7 @@ export async function POST(request: NextRequest) {
 
   if (collected.length === 0) {
     return NextResponse.json(
-      { error: "Lütfen en az bir fotoğraf, PDF, Word (.docx/.doc) veya metin dosyası seçin." },
+      { error: "Lütfen en az bir fotoğraf, PDF veya metin dosyası seçin." },
       { status: 400 }
     );
   }
@@ -137,7 +112,7 @@ export async function POST(request: NextRequest) {
     if (!getAllowedMime(file)) {
       return NextResponse.json(
         {
-          error: `"${file.name}" desteklenmiyor. Fotoğraf (JPG, PNG, WEBP), PDF, Word (.docx, .doc) veya TXT/CSV yükleyin.`,
+          error: `"${file.name}" desteklenmiyor. Fotoğraf (JPG, PNG, WEBP), PDF veya TXT/CSV yükleyin.`,
         },
         { status: 400 }
       );
@@ -163,14 +138,6 @@ export async function POST(request: NextRequest) {
   }
 
   // Multimodal AI path (supports multiple textbook photos / PDF pages at once)
-  if (!isGeminiConfigured()) {
-    console.error("[words/extract] GEMINI_API_KEY tanımlı değil.");
-    return NextResponse.json(
-      { error: "GEMINI_API_KEY tanımlı değil. Lütfen sunucu ortam değişkenlerini kontrol edin." },
-      { status: 500 }
-    );
-  }
-
   try {
     const ai = getGeminiClient();
     const contentBlocks: Array<
@@ -181,13 +148,7 @@ export async function POST(request: NextRequest) {
 
     for (const file of files) {
       const info = getAllowedMime(file)!;
-      if (info.kind === "word") {
-        const extractedWord = await extractWordDocumentText(file, 16_000);
-        contentBlocks.push({
-          type: "text",
-          text: `Word belgesi içeriği (${file.name}):\n${extractedWord.text}`,
-        });
-      } else if (info.kind === "text") {
+      if (info.kind === "text") {
         const text = await file.text();
         contentBlocks.push({
           type: "text",
@@ -214,7 +175,7 @@ export async function POST(request: NextRequest) {
 
     contentBlocks.push({
       type: "text",
-      text: `Verilen görsel/PDF/Word/metin içeriklerindeki TÜM önemli İngilizce kelimeleri ve ifadeleri (el yazısı, defter, ders kitabı, Word belgesi veya tahta fotoğrafı dahil) dikkatlice oku.
+      text: `Verilen görsel/PDF/metin içeriklerindeki TÜM önemli İngilizce kelimeleri ve ifadeleri (el yazısı, defter, ders kitabı veya tahta fotoğrafı dahil) dikkatlice oku.
 Tekrarlanan kelimeleri birleştir. 5. sınıf (10-11 yaş) öğrencileri için her kelimeye şu alanları üret:
 - "english": İngilizce kelime veya kısa kalıp (doğru yazımlı)
 - "turkish": En uygun Türkçe anlamı (belgede varsa onu temel al)
@@ -226,55 +187,26 @@ Tekrarlanan kelimeleri birleştir. 5. sınıf (10-11 yaş) öğrencileri için h
 ${customNote ? `\nÖğretmenin ek notu: ${customNote}` : ""}`,
     });
 
-    const baseParams = {
-      input: contentBlocks,
-      system_instruction:
-        "Sen Türkiye'deki 5. sınıf İngilizce öğretmeninin OCR ve müfredat asistanısın. Görsel, PDF ve Word belgelerinden eksiksiz kelime çıkarır, yalnızca istenen JSON dizisini döndürürsün.",
-      response_format: {
-        type: "text" as const,
-        mime_type: "application/json" as const,
-        schema: WORD_LIST_JSON_SCHEMA,
-      },
-      store: false,
-    };
-
-    let interaction;
-    try {
-      interaction = await ai.interactions.create(
-        {
-          ...baseParams,
-          model: DEFAULT_GEMINI_MODEL,
-          generation_config: { thinking_level: "low" },
+    const interaction = await withGeminiRetry(() =>
+      ai.interactions.create({
+        model: DEFAULT_GEMINI_MODEL,
+        input: contentBlocks,
+        system_instruction:
+          "Sen Türkiye'deki 5. sınıf İngilizce öğretmeninin OCR ve müfredat asistanısın. Görsel ve PDF'lerden eksiksiz kelime çıkarır, yalnızca istenen JSON dizisini döndürürsün.",
+        generation_config: { thinking_level: "low" },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: WORD_LIST_JSON_SCHEMA,
         },
-        { ...GEMINI_SINGLE_ATTEMPT_OPTIONS, timeout_ms: 26_000 }
-      );
-    } catch (primaryErr) {
-      if (!isGeminiFallbackEligibleError(primaryErr)) {
-        throw primaryErr;
-      }
-      console.warn(
-        `[words/extract] Primary model (${DEFAULT_GEMINI_MODEL}) failed, trying fallback (${FALLBACK_GEMINI_MODEL}):`,
-        sanitizeGeminiErrorMessage(primaryErr)
-      );
-      interaction = await ai.interactions.create(
-        {
-          ...baseParams,
-          model: FALLBACK_GEMINI_MODEL,
-          generation_config: { thinking_level: "minimal" },
-        },
-        { ...GEMINI_SINGLE_ATTEMPT_OPTIONS, timeout_ms: 22_000 }
-      );
-    }
+        store: false,
+      })
+    );
 
-    const rawOutputText = extractInteractionText(interaction);
-    if (!rawOutputText) {
-      return NextResponse.json(
-        { error: "Yapay zeka boş yanıt döndürdü (502). Lütfen daha net bir dosya ile tekrar deneyin." },
-        { status: 502 }
-      );
-    }
-
-    const parsed = parseJsonResponse<EnrichedWordOutput[]>(rawOutputText, []);
+    const parsed = parseJsonResponse<EnrichedWordOutput[]>(
+      interaction.output_text,
+      []
+    );
     const cleaned = normalizeEnrichedWords(parsed);
 
     return NextResponse.json({
@@ -282,13 +214,6 @@ ${customNote ? `\nÖğretmenin ek notu: ${customNote}` : ""}`,
       fileCount: files.length,
     });
   } catch (err) {
-    if (err instanceof WordDocumentError) {
-      return NextResponse.json(
-        { error: err.message },
-        { status: err.status }
-      );
-    }
-    console.error("[words/extract] error:", sanitizeGeminiErrorMessage(err));
     const formatted = formatGeminiError(err);
     return NextResponse.json(
       { error: formatted.message },

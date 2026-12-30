@@ -3,24 +3,11 @@ import { getTeacherSession } from "@/lib/auth/teacher-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   DEFAULT_GEMINI_MODEL,
-  FALLBACK_GEMINI_MODEL,
-  GEMINI_SINGLE_ATTEMPT_OPTIONS,
-  extractInteractionText,
   formatGeminiError,
   getGeminiClient,
-  isGeminiConfigured,
-  isGeminiFallbackEligibleError,
   parseJsonResponse,
-  sanitizeGeminiErrorMessage,
+  withGeminiRetry,
 } from "@/lib/ai/genai";
-import {
-  WordDocumentError,
-  extractWordDocumentText,
-  isWordFile,
-} from "@/lib/files/word-document";
-
-export const runtime = "nodejs";
-export const maxDuration = 60;
 
 const WORKSHEET_SCHEMA = {
   type: "object",
@@ -115,16 +102,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Yetkisiz erişim." }, { status: 401 });
   }
 
-  if (!isGeminiConfigured()) {
-    console.error("[ai/assistant] GEMINI_API_KEY tanımlı değil.");
-    return NextResponse.json(
-      {
-        error: "GEMINI_API_KEY tanımlı değil. Lütfen sunucu ortam değişkenlerini kontrol edin.",
-      },
-      { status: 500 }
-    );
-  }
-
   const contentType = request.headers.get("content-type") || "";
   let mode = "";
   let topic = "";
@@ -136,16 +113,7 @@ export async function POST(request: NextRequest) {
   let uploadedFile: File | null = null;
 
   if (contentType.includes("multipart/form-data")) {
-    let formData: FormData;
-    try {
-      formData = await request.formData();
-    } catch (err) {
-      console.error("[ai/assistant] formData parse error:", sanitizeGeminiErrorMessage(err));
-      return NextResponse.json(
-        { error: "Gönderilen dosya verisi okunamadı." },
-        { status: 400 }
-      );
-    }
+    const formData = await request.formData();
     mode = String(formData.get("mode") ?? "");
     topic = String(formData.get("topic") ?? "").trim();
     text = String(formData.get("text") ?? "").trim();
@@ -183,34 +151,6 @@ export async function POST(request: NextRequest) {
   try {
     const ai = getGeminiClient();
 
-    const runWithFallback = async (
-      params: Parameters<typeof ai.interactions.create>[0]
-    ) => {
-      try {
-        return await ai.interactions.create(
-          { ...params, model: DEFAULT_GEMINI_MODEL, store: false },
-          { ...GEMINI_SINGLE_ATTEMPT_OPTIONS, timeout_ms: 26_000 }
-        );
-      } catch (primaryErr) {
-        if (!isGeminiFallbackEligibleError(primaryErr)) {
-          throw primaryErr;
-        }
-        console.warn(
-          `[ai/assistant] Primary model (${DEFAULT_GEMINI_MODEL}) failed, trying fallback (${FALLBACK_GEMINI_MODEL}):`,
-          sanitizeGeminiErrorMessage(primaryErr)
-        );
-        return await ai.interactions.create(
-          {
-            ...params,
-            model: FALLBACK_GEMINI_MODEL,
-            generation_config: { thinking_level: "minimal" },
-            store: false,
-          },
-          { ...GEMINI_SINGLE_ATTEMPT_OPTIONS, timeout_ms: 22_000 }
-        );
-      }
-    };
-
     if (mode === "worksheet") {
       let unitWordsText = "";
       if (unitId) {
@@ -232,7 +172,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             error:
-              "Lütfen bir konu yazın, ünite seçin, metin yapıştırın veya fotoğraf/PDF/Word dosyası yükleyin.",
+              "Lütfen bir konu yazın, ünite seçin, metin yapıştırın veya ders kitabı fotoğrafı yükleyin.",
           },
           { status: 400 }
         );
@@ -247,55 +187,21 @@ export async function POST(request: NextRequest) {
       if (uploadedFile) {
         const mime = (uploadedFile.type || "").toLowerCase();
         const name = uploadedFile.name.toLowerCase();
-        const isWord = isWordFile(uploadedFile);
         const isPdf = mime === "application/pdf" || name.endsWith(".pdf");
-        const isImage =
-          mime.startsWith("image/") ||
-          /\.(jpg|jpeg|png|webp|heic|heif)$/i.test(name);
-
-        if (!isWord && !isPdf && !isImage) {
-          return NextResponse.json(
-            {
-              error:
-                "Desteklenmeyen dosya türü. Fotoğraf (JPG, PNG, WEBP), PDF veya Word (.docx, .doc) yükleyin.",
-            },
-            { status: 400 }
-          );
-        }
-
-        if (isWord) {
-          const extractedWord = await extractWordDocumentText(uploadedFile, 16_000);
+        const buf = await uploadedFile.arrayBuffer();
+        const base64Data = Buffer.from(buf).toString("base64");
+        if (isPdf) {
           blocks.push({
-            type: "text",
-            text: `Word belgesi içeriği (${uploadedFile.name}):\n${extractedWord.text}`,
+            type: "document",
+            mime_type: "application/pdf",
+            data: base64Data,
           });
         } else {
-          const buf = await uploadedFile.arrayBuffer();
-          const base64Data = Buffer.from(buf).toString("base64");
-          if (isPdf) {
-            blocks.push({
-              type: "document",
-              mime_type: "application/pdf",
-              data: base64Data,
-            });
-          } else {
-            const resolvedMime = mime.startsWith("image/")
-              ? mime
-              : name.endsWith(".png")
-                ? "image/png"
-                : name.endsWith(".webp")
-                  ? "image/webp"
-                  : name.endsWith(".heic")
-                    ? "image/heic"
-                    : name.endsWith(".heif")
-                      ? "image/heif"
-                      : "image/jpeg";
-            blocks.push({
-              type: "image",
-              mime_type: resolvedMime,
-              data: base64Data,
-            });
-          }
+          blocks.push({
+            type: "image",
+            mime_type: mime.startsWith("image/") ? mime : "image/jpeg",
+            data: base64Data,
+          });
         }
       }
 
@@ -309,7 +215,7 @@ ${unitWordsText ? `Ünite Kelimeleri: ${unitWordsText}` : ""}
 ${text ? `Kaynak Metin:\n${text.slice(0, 8000)}` : ""}
 ${
   uploadedFile
-    ? "Yukarıdaki ders kitabı/defter görselindeki, PDF'deki veya Word belgesindeki içerikleri ve kelimeleri temel al."
+    ? "Yukarıdaki ders kitabı/defter görselindeki veya PDF'deki içerikleri ve kelimeleri temel al."
     : ""
 }
 
@@ -321,34 +227,23 @@ Her soru için:
 - "explanation": Kısa Türkçe çözüm açıklaması`,
       });
 
-      const interaction = await runWithFallback({
-        model: DEFAULT_GEMINI_MODEL,
-        input: blocks,
-        system_instruction:
-          "Sen Türkiye'deki 5. sınıf İngilizce öğretmeninin ölçme-değerlendirme asistanısın. Pedagojik olarak doğru, yaşa uygun sorular üretirsin.",
-        generation_config: { thinking_level: "low" },
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: WORKSHEET_SCHEMA,
-        },
-        store: false,
-      });
+      const interaction = await withGeminiRetry(() =>
+        ai.interactions.create({
+          model: DEFAULT_GEMINI_MODEL,
+          input: blocks,
+          system_instruction:
+            "Sen Türkiye'deki 5. sınıf İngilizce öğretmeninin ölçme-değerlendirme asistanısın. Pedagojik olarak doğru, yaşa uygun sorular üretirsin.",
+          generation_config: { thinking_level: "low" },
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: WORKSHEET_SCHEMA,
+          },
+          store: false,
+        })
+      );
 
-      const rawText = extractInteractionText(interaction);
-      if (!rawText) {
-        return NextResponse.json(
-          { error: "Yapay zeka boş yanıt döndürdü (502). Lütfen tekrar deneyin." },
-          { status: 502 }
-        );
-      }
-      const worksheet = parseJsonResponse(rawText, null);
-      if (!worksheet) {
-        return NextResponse.json(
-          { error: "Çalışma kağıdı yanıtı işlenemedi (502). Lütfen tekrar deneyin." },
-          { status: 502 }
-        );
-      }
+      const worksheet = parseJsonResponse(interaction.output_text, null);
       return NextResponse.json({ worksheet });
     }
 
@@ -365,35 +260,9 @@ Her soru için:
         unitWords = words ?? [];
       }
 
-      let storyDocText = "";
-      if (uploadedFile) {
-        if (isWordFile(uploadedFile)) {
-          const extractedWord = await extractWordDocumentText(uploadedFile, 12_000);
-          storyDocText = extractedWord.text;
-        } else {
-          const name = uploadedFile.name.toLowerCase();
-          const mime = (uploadedFile.type || "").toLowerCase();
-          if (
-            mime.startsWith("text/") ||
-            name.endsWith(".txt") ||
-            name.endsWith(".csv")
-          ) {
-            storyDocText = (await uploadedFile.text()).slice(0, 12_000);
-          } else {
-            return NextResponse.json(
-              {
-                error:
-                  "Hikaye / diyalog için Word (.docx, .doc) veya TXT/CSV dosyası yükleyin.",
-              },
-              { status: 400 }
-            );
-          }
-        }
-      }
-
-      if (!topic && !text && !storyDocText && unitWords.length === 0) {
+      if (!topic && !text && unitWords.length === 0) {
         return NextResponse.json(
-          { error: "Lütfen bir konu yazın, kelimeler girin, Word dosyası yükleyin veya bir ünite seçin." },
+          { error: "Lütfen bir konu yazın, kelimeler girin veya bir ünite seçin." },
           { status: 400 }
         );
       }
@@ -403,9 +272,10 @@ Her soru için:
           ? "iki veya üç arkadaş arasında eğlenceli bir diyalog"
           : "kısa, eğlenceli ve pozitif bir hikaye";
 
-      const interaction = await runWithFallback({
-        model: DEFAULT_GEMINI_MODEL,
-        input: `5. sınıf (A1 seviye, 10-11 yaş) İngilizce öğrencileri için ${formatLabel} yaz.
+      const interaction = await withGeminiRetry(() =>
+        ai.interactions.create({
+          model: DEFAULT_GEMINI_MODEL,
+          input: `5. sınıf (A1 seviye, 10-11 yaş) İngilizce öğrencileri için ${formatLabel} yaz.
 ${topic ? `Tema/Konu: ${topic}` : ""}
 ${
   unitWords.length > 0
@@ -415,7 +285,6 @@ ${
     : ""
 }
 ${text ? `Öğretmenin ek kelimeleri / notları: ${text.slice(0, 3000)}` : ""}
-${storyDocText ? `Eklenen Word/metin belgesi içeriği (buradaki kelimeleri/konuyu kullan):\n${storyDocText}` : ""}
 
 Çıktı alanları:
 - "title": İlgi çekici İngilizce başlık
@@ -425,31 +294,19 @@ ${storyDocText ? `Eklenen Word/metin belgesi içeriği (buradaki kelimeleri/konu
 - "targetWords": Metinde geçen önemli hedef kelimeler ve Türkçe anlamları
 - "questions": Metinle ilgili 3-4 kısa İngilizce okuduğunu anlama sorusu ve cevapları
 - "classroomActivity": Derste 5-10 dakikada uygulanabilecek yaratıcı Türkçe etkinlik önerisi`,
-        system_instruction:
-          "Sen ilköğretim 5. sınıf İngilizce ders materyali üreten yaratıcı bir eğitimcisin.",
-        generation_config: { thinking_level: "low" },
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: STORY_SCHEMA,
-        },
-        store: false,
-      });
+          system_instruction:
+            "Sen ilköğretim 5. sınıf İngilizce ders materyali üreten yaratıcı bir eğitimcisin.",
+          generation_config: { thinking_level: "low" },
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: STORY_SCHEMA,
+          },
+          store: false,
+        })
+      );
 
-      const rawText = extractInteractionText(interaction);
-      if (!rawText) {
-        return NextResponse.json(
-          { error: "Yapay zeka boş yanıt döndürdü (502). Lütfen tekrar deneyin." },
-          { status: 502 }
-        );
-      }
-      const story = parseJsonResponse(rawText, null);
-      if (!story) {
-        return NextResponse.json(
-          { error: "Hikaye/diyalog yanıtı işlenemedi (502). Lütfen tekrar deneyin." },
-          { status: 502 }
-        );
-      }
+      const story = parseJsonResponse(interaction.output_text, null);
       return NextResponse.json({ story });
     }
 
@@ -528,37 +385,26 @@ ${storyDocText ? `Eklenen Word/metin belgesi içeriği (buradaki kelimeleri/konu
         teacherQuestion: topic || undefined,
       };
 
-      const interaction = await runWithFallback({
-        model: DEFAULT_GEMINI_MODEL,
-        input: `Aşağıdaki gerçek sınıf verilerini inceleyerek İngilizce öğretmenine Türkçe, somut ve motive edici bir sınıf analiz raporu hazırla. Öğrenci adları verilmediğinden genel ve sınıf bazlı öneriler sun.
+      const interaction = await withGeminiRetry(() =>
+        ai.interactions.create({
+          model: DEFAULT_GEMINI_MODEL,
+          input: `Aşağıdaki gerçek sınıf verilerini inceleyerek İngilizce öğretmenine Türkçe, somut ve motive edici bir sınıf analiz raporu hazırla. Öğrenci adları verilmediğinden genel ve sınıf bazlı öneriler sun.
 
 Veri Özeti:
 ${JSON.stringify(snapshot, null, 2)}`,
-        system_instruction:
-          "Sen ilköğretim İngilizce eğitiminde uzman bir veri ve pedagoji danışmanısın. Sadece veriye dayalı, uygulanabilir ve sıcak bir Türkçe rapor üret.",
-        generation_config: { thinking_level: "low" },
-        response_format: {
-          type: "text",
-          mime_type: "application/json",
-          schema: INSIGHTS_SCHEMA,
-        },
-        store: false,
-      });
+          system_instruction:
+            "Sen ilköğretim İngilizce eğitiminde uzman bir veri ve pedagoji danışmanısın. Sadece veriye dayalı, uygulanabilir ve sıcak bir Türkçe rapor üret.",
+          generation_config: { thinking_level: "low" },
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: INSIGHTS_SCHEMA,
+          },
+          store: false,
+        })
+      );
 
-      const rawText = extractInteractionText(interaction);
-      if (!rawText) {
-        return NextResponse.json(
-          { error: "Yapay zeka boş analiz yanıtı döndürdü (502). Lütfen tekrar deneyin." },
-          { status: 502 }
-        );
-      }
-      const insights = parseJsonResponse(rawText, null);
-      if (!insights) {
-        return NextResponse.json(
-          { error: "Sınıf analizi yanıtı işlenemedi (502). Lütfen tekrar deneyin." },
-          { status: 502 }
-        );
-      }
+      const insights = parseJsonResponse(interaction.output_text, null);
       return NextResponse.json({
         insights,
         stats: {
@@ -576,13 +422,6 @@ ${JSON.stringify(snapshot, null, 2)}`,
       { status: 400 }
     );
   } catch (err) {
-    if (err instanceof WordDocumentError) {
-      return NextResponse.json(
-        { error: err.message },
-        { status: err.status }
-      );
-    }
-    console.error("[ai/assistant] error:", sanitizeGeminiErrorMessage(err));
     const formatted = formatGeminiError(err);
     return NextResponse.json(
       { error: formatted.message },

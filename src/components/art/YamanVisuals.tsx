@@ -23,7 +23,7 @@ export function HeroWorld({ className = "" }: { className?: string }) {
   return (
     <svg
       role="img"
-      aria-label="Yaman Gençlik English Club vitrin görseli"
+      aria-label="PuhuLingo English Studio vitrin görseli"
       viewBox="0 0 560 440"
       className={className}
       fill="none"
@@ -360,7 +360,7 @@ export function GameCover({
             fontWeight="700"
             letterSpacing="2"
           >
-            YAMAN STUDIO · ARCADE
+            PUHULINGO · ARCADE
           </text>
         </g>
       )}

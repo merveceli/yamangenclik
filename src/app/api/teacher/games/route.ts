@@ -9,15 +9,8 @@ import {
   type ArcadePackPayload,
 } from "@/lib/games/arcade-packs";
 import {
-  getArcadePackItemCount,
   normalizeGameOptions,
-  resolveModeForGameSlug,
   type ArcadeGameOptions,
-  type ArcadePackMode,
-  type CrosswordItem,
-  type GroupingItem,
-  type OrderingItem,
-  type TrueFalseItem,
 } from "@/lib/games/arcade-pack-shared";
 import type { Difficulty, Word } from "@/games/types";
 import type { GrammarBlankQuestion } from "@/data/grammarQuestions";
@@ -32,20 +25,9 @@ const VALID_GAME_SLUGS = new Set<ArcadeGameTargetSlug>([
   "labirent-avcisi",
   "ucak-yolculugu",
   "hafiza-kartlari",
-  "bilgi-kartlari",
-  "kacis-odasi",
-  "kisa-cevap",
-  "blok-cek",
-  "kart-yarisi",
-  "patron-savasi",
   "matching",
   "quiz_marathon",
-  "word_search",
   "bosluk-doldurma",
-  "true_false",
-  "ordering",
-  "grouping",
-  "crossword",
 ]);
 
 function normalizeGrammarQuestions(raw: unknown): GrammarBlankQuestion[] {
@@ -107,10 +89,6 @@ function normalizeWords(raw: unknown, idPrefix = "custom"): Word[] {
       typeof obj.emoji === "string" && obj.emoji.trim()
         ? obj.emoji.trim().slice(0, 8)
         : undefined;
-    const imageUrl =
-      typeof obj.imageUrl === "string" && obj.imageUrl.trim()
-        ? obj.imageUrl.trim()
-        : undefined;
     out.push({
       id:
         typeof obj.id === "string" && obj.id.trim()
@@ -123,114 +101,6 @@ function normalizeWords(raw: unknown, idPrefix = "custom"): Word[] {
           ? obj.category.trim()
           : "Genel",
       ...(emoji ? { emoji } : {}),
-      ...(imageUrl ? { imageUrl } : {}),
-    });
-  });
-  return out;
-}
-
-function normalizeTrueFalseItems(raw: unknown): TrueFalseItem[] {
-  if (!Array.isArray(raw)) return [];
-  const out: TrueFalseItem[] = [];
-  raw.forEach((item, idx) => {
-    if (!item || typeof item !== "object") return;
-    const obj = item as Partial<TrueFalseItem>;
-    const statement = String(obj.statement ?? "").trim();
-    if (!statement) return;
-    const imageUrl =
-      typeof obj.imageUrl === "string" && obj.imageUrl.trim()
-        ? obj.imageUrl.trim()
-        : undefined;
-    out.push({
-      id:
-        typeof obj.id === "string" && obj.id.trim()
-          ? obj.id.trim()
-          : `tf_${Date.now()}_${idx}`,
-      statement,
-      isTrue: Boolean(obj.isTrue),
-      explanation: String(obj.explanation ?? "").trim(),
-      ...(imageUrl ? { imageUrl } : {}),
-    });
-  });
-  return out;
-}
-
-function normalizeOrderingItems(raw: unknown): OrderingItem[] {
-  if (!Array.isArray(raw)) return [];
-  const out: OrderingItem[] = [];
-  raw.forEach((item, idx) => {
-    if (!item || typeof item !== "object") return;
-    const obj = item as Partial<OrderingItem>;
-    const items = Array.isArray(obj.items)
-      ? obj.items.map((x) => String(x).trim()).filter(Boolean).slice(0, 10)
-      : [];
-    if (items.length < 2) return;
-    const imageUrl =
-      typeof obj.imageUrl === "string" && obj.imageUrl.trim()
-        ? obj.imageUrl.trim()
-        : undefined;
-    out.push({
-      id:
-        typeof obj.id === "string" && obj.id.trim()
-          ? obj.id.trim()
-          : `ord_${Date.now()}_${idx}`,
-      prompt: String(obj.prompt ?? "").trim() || "Doğru sıraya dizin",
-      items,
-      hint: String(obj.hint ?? "").trim(),
-      ...(imageUrl ? { imageUrl } : {}),
-    });
-  });
-  return out;
-}
-
-function normalizeGroupingItems(raw: unknown): GroupingItem[] {
-  if (!Array.isArray(raw)) return [];
-  const out: GroupingItem[] = [];
-  raw.forEach((item, idx) => {
-    if (!item || typeof item !== "object") return;
-    const obj = item as Partial<GroupingItem>;
-    const name = String(obj.name ?? "").trim();
-    const words = Array.isArray(obj.words)
-      ? Array.from(
-          new Set(obj.words.map((x) => String(x).trim()).filter(Boolean))
-        ).slice(0, 14)
-      : [];
-    if (!name || words.length < 1) return;
-    out.push({
-      id:
-        typeof obj.id === "string" && obj.id.trim()
-          ? obj.id.trim()
-          : `grp_${Date.now()}_${idx}`,
-      name,
-      words,
-    });
-  });
-  return out;
-}
-
-function normalizeCrosswordItems(raw: unknown): CrosswordItem[] {
-  if (!Array.isArray(raw)) return [];
-  const seen = new Set<string>();
-  const out: CrosswordItem[] = [];
-  raw.forEach((item, idx) => {
-    if (!item || typeof item !== "object") return;
-    const obj = item as Partial<CrosswordItem>;
-    const answer = String(obj.answer ?? "")
-      .trim()
-      .replace(/[^a-zA-Z0-9-]/g, "")
-      .toUpperCase();
-    const clue = String(obj.clue ?? "").trim();
-    if (answer.length < 2 || !clue) return;
-    const key = answer.toLowerCase();
-    if (seen.has(key)) return;
-    seen.add(key);
-    out.push({
-      id:
-        typeof obj.id === "string" && obj.id.trim()
-          ? obj.id.trim()
-          : `cw_${Date.now()}_${idx}`,
-      answer,
-      clue,
     });
   });
   return out;
@@ -240,6 +110,7 @@ function normalizeDueDate(raw?: string | null): string | null {
   if (!raw || typeof raw !== "string") return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
+  // Accept YYYY-MM-DD or full ISO timestamp
   const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
     ? `${trimmed}T23:59:59.000Z`
     : trimmed;
@@ -270,20 +141,7 @@ export async function GET() {
     .map(parseArcadePackRow)
     .filter((p): p is NonNullable<typeof p> => Boolean(p));
 
-  const submissionCounts: Record<string, number> = {};
-  if (packs.length > 0) {
-    const ids = packs.map((p) => p.id);
-    const { data: subs } = await supabase
-      .from("activity_submissions")
-      .select("activity_id")
-      .in("activity_id", ids);
-    for (const s of subs ?? []) {
-      const aid = String(s.activity_id ?? "");
-      if (aid) submissionCounts[aid] = (submissionCounts[aid] ?? 0) + 1;
-    }
-  }
-
-  return NextResponse.json({ packs, submissionCounts });
+  return NextResponse.json({ packs });
 }
 
 export async function POST(request: NextRequest) {
@@ -293,10 +151,8 @@ export async function POST(request: NextRequest) {
   }
 
   let body: {
-    duplicateFromId?: string;
     title?: string;
-    topic?: string;
-    mode?: ArcadePackMode;
+    mode?: "vocab" | "grammar_fill";
     gameSlug?: ArcadeGameTargetSlug;
     unitSlug?: string | null;
     unitId?: string | null;
@@ -310,10 +166,6 @@ export async function POST(request: NextRequest) {
     options?: Partial<ArcadeGameOptions>;
     dueDate?: string | null;
     grammarQuestions?: unknown;
-    trueFalseItems?: unknown;
-    orderingItems?: unknown;
-    groupingItems?: unknown;
-    crosswordItems?: unknown;
   };
   try {
     body = await request.json();
@@ -321,168 +173,45 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Geçersiz veri." }, { status: 400 });
   }
 
-  const supabase = await createSupabaseServerClient();
-
-  // Duplicate existing game pack as a fresh DRAFT
-  if (body.duplicateFromId) {
-    const { data: sourceRow, error: sourceErr } = await supabase
-      .from("activities")
-      .select(ACTIVITY_SELECT)
-      .eq("id", body.duplicateFromId)
-      .eq("school_id", teacher.school_id)
-      .eq("type", "game")
-      .single();
-
-    if (sourceErr || !sourceRow) {
-      return NextResponse.json(
-        { error: "Kopyalanacak etkinlik bulunamadı." },
-        { status: 404 }
-      );
-    }
-
-    const parsedSource = parseArcadePackRow(sourceRow);
-    if (!parsedSource) {
-      return NextResponse.json(
-        { error: "Etkinlik verisi geçersiz." },
-        { status: 400 }
-      );
-    }
-
-    const clonedPayload: ArcadePackPayload = {
-      ...parsedSource.payload,
-      useAsDefault: false,
-    };
-    const copyTitle = `${parsedSource.title} (Kopya)`.slice(0, 120);
-
-    const { data: insertedCopy, error: copyErr } = await supabase
-      .from("activities")
-      .insert({
-        school_id: teacher.school_id,
-        teacher_id: teacher.id,
-        title: copyTitle,
-        description: serializeArcadePack(clonedPayload),
-        type: "game",
-        target_class_ids: parsedSource.targetClassIds,
-        question_count: getArcadePackItemCount(clonedPayload),
-        time_limit_sec: clonedPayload.options?.timeLimitSec ?? null,
-        due_date: null,
-        is_published: false,
-      })
-      .select(ACTIVITY_SELECT)
-      .single();
-
-    if (copyErr || !insertedCopy) {
-      return NextResponse.json(
-        { error: copyErr?.message ?? "Etkinlik kopyalanamadı." },
-        { status: 500 }
-      );
-    }
-
-    return NextResponse.json({
-      ok: true,
-      pack: parseArcadePackRow(insertedCopy),
-    });
-  }
-
   const title = body.title?.trim();
   if (!title) {
     return NextResponse.json(
-      { error: "Etkinlik başlığı zorunludur." },
+      { error: "Oyun başlığı zorunludur." },
       { status: 400 }
     );
   }
 
-  const resolvedMode: ArcadePackMode = (() => {
-    if (
-      body.mode === "grammar_fill" ||
-      body.mode === "true_false" ||
-      body.mode === "ordering" ||
-      body.mode === "grouping" ||
-      body.mode === "crossword" ||
-      body.mode === "vocab"
-    ) {
-      return body.mode;
-    }
-    if (body.gameSlug) return resolveModeForGameSlug(body.gameSlug);
-    return "vocab";
-  })();
+  const isGrammar =
+    body.mode === "grammar_fill" || body.gameSlug === "bosluk-doldurma";
+  const words = isGrammar ? [] : normalizeWords(body.words, "word");
+  const distractors = isGrammar
+    ? []
+    : normalizeWords(body.distractors, "dist");
+  const grammarQuestions = isGrammar
+    ? normalizeGrammarQuestions(body.grammarQuestions)
+    : [];
 
-  const words = resolvedMode === "vocab" ? normalizeWords(body.words, "word") : [];
-  const distractors =
-    resolvedMode === "vocab" ? normalizeWords(body.distractors, "dist") : [];
-  const grammarQuestions =
-    resolvedMode === "grammar_fill"
-      ? normalizeGrammarQuestions(body.grammarQuestions)
-      : [];
-  const trueFalseItems =
-    resolvedMode === "true_false"
-      ? normalizeTrueFalseItems(body.trueFalseItems)
-      : [];
-  const orderingItems =
-    resolvedMode === "ordering"
-      ? normalizeOrderingItems(body.orderingItems)
-      : [];
-  const groupingItems =
-    resolvedMode === "grouping"
-      ? normalizeGroupingItems(body.groupingItems)
-      : [];
-  const crosswordItems =
-    resolvedMode === "crossword"
-      ? normalizeCrosswordItems(body.crosswordItems)
-      : [];
-
-  if (resolvedMode === "grammar_fill" && grammarQuestions.length < 2) {
+  if (isGrammar && grammarQuestions.length < 2) {
     return NextResponse.json(
-      { error: "Boşluk doldurma oyunu için en az 2 soru eklemelisiniz." },
+      {
+        error:
+          "Grammar boşluk doldurma oyunu için en az 2 soru eklemelisiniz.",
+      },
       { status: 400 }
     );
   }
-  if (resolvedMode === "true_false" && trueFalseItems.length < 2) {
-    return NextResponse.json(
-      { error: "Doğru / Yanlış oyunu için en az 2 ifade eklemelisiniz." },
-      { status: 400 }
-    );
-  }
-  if (resolvedMode === "ordering" && orderingItems.length < 1) {
-    return NextResponse.json(
-      { error: "Sıralama oyunu için en az 1 soru eklemelisiniz." },
-      { status: 400 }
-    );
-  }
-  if (resolvedMode === "grouping" && groupingItems.length < 2) {
-    return NextResponse.json(
-      { error: "Gruplandırma oyunu için en az 2 kategori grubu eklemelisiniz." },
-      { status: 400 }
-    );
-  }
-  if (resolvedMode === "crossword" && crosswordItems.length < 2) {
-    return NextResponse.json(
-      { error: "Bulmaca için en az 2 kelime eklemelisiniz." },
-      { status: 400 }
-    );
-  }
-  if (resolvedMode === "vocab" && words.length < 2) {
+  if (!isGrammar && words.length < 2) {
     return NextResponse.json(
       { error: "Bir oyun oluşturmak için en az 2 kelime eklemelisiniz." },
       { status: 400 }
     );
   }
 
-  const gameSlug: ArcadeGameTargetSlug =
-    resolvedMode === "grammar_fill"
-      ? "bosluk-doldurma"
-      : resolvedMode === "true_false"
-        ? "true_false"
-        : resolvedMode === "ordering"
-          ? "ordering"
-          : resolvedMode === "grouping"
-            ? "grouping"
-            : resolvedMode === "crossword"
-              ? "crossword"
-              : body.gameSlug && VALID_GAME_SLUGS.has(body.gameSlug)
-                ? body.gameSlug
-                : "all";
-
+  const gameSlug: ArcadeGameTargetSlug = isGrammar
+    ? "bosluk-doldurma"
+    : body.gameSlug && VALID_GAME_SLUGS.has(body.gameSlug)
+      ? body.gameSlug
+      : "all";
   const difficulty: Difficulty =
     body.difficulty === "medium" || body.difficulty === "hard"
       ? body.difficulty
@@ -492,9 +221,8 @@ export async function POST(request: NextRequest) {
   const dueDate = normalizeDueDate(body.dueDate);
 
   const payload: ArcadePackPayload = {
-    mode: resolvedMode,
+    mode: isGrammar ? "grammar_fill" : "vocab",
     gameSlug,
-    ...(body.topic?.trim() ? { topic: body.topic.trim() } : {}),
     unitSlug: body.unitSlug || null,
     unitId: body.unitId || null,
     difficulty,
@@ -503,16 +231,14 @@ export async function POST(request: NextRequest) {
     words,
     ...(distractors.length > 0 ? { distractors } : {}),
     options,
-    ...(grammarQuestions.length > 0 ? { grammarQuestions } : {}),
-    ...(trueFalseItems.length > 0 ? { trueFalseItems } : {}),
-    ...(orderingItems.length > 0 ? { orderingItems } : {}),
-    ...(groupingItems.length > 0 ? { groupingItems } : {}),
-    ...(crosswordItems.length > 0 ? { crosswordItems } : {}),
+    grammarQuestions: isGrammar ? grammarQuestions : undefined,
   };
 
   const targetClassIds = Array.isArray(body.targetClassIds)
     ? body.targetClassIds.filter((id) => typeof id === "string" && id.trim())
     : [];
+
+  const supabase = await createSupabaseServerClient();
 
   if (payload.useAsDefault) {
     const { data: existingRows } = await supabase
@@ -541,9 +267,6 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // Default to DRAFT (is_published = false) unless explicitly requested as true
-  const isPublished = body.isPublished === true;
-
   const { data: inserted, error } = await supabase
     .from("activities")
     .insert({
@@ -553,17 +276,17 @@ export async function POST(request: NextRequest) {
       description: serializeArcadePack(payload),
       type: "game",
       target_class_ids: targetClassIds,
-      question_count: getArcadePackItemCount(payload),
+      question_count: isGrammar ? grammarQuestions.length : words.length,
       time_limit_sec: options.timeLimitSec,
       due_date: dueDate,
-      is_published: isPublished,
+      is_published: body.isPublished !== false,
     })
     .select(ACTIVITY_SELECT)
     .single();
 
   if (error || !inserted) {
     return NextResponse.json(
-      { error: error?.message ?? "Etkinlik kaydedilemedi." },
+      { error: error?.message ?? "Oyun kaydedilemedi." },
       { status: 500 }
     );
   }
@@ -585,20 +308,12 @@ export async function PATCH(request: NextRequest) {
     isPublished?: boolean;
     useAsDefault?: boolean;
     title?: string;
-    topic?: string;
-    notes?: string;
-    difficulty?: Difficulty;
     gameSlug?: ArcadeGameTargetSlug;
     options?: Partial<ArcadeGameOptions>;
     dueDate?: string | null;
     targetClassIds?: string[];
     words?: unknown;
     distractors?: unknown;
-    grammarQuestions?: unknown;
-    trueFalseItems?: unknown;
-    orderingItems?: unknown;
-    groupingItems?: unknown;
-    crosswordItems?: unknown;
   };
   try {
     body = await request.json();
@@ -607,7 +322,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   if (!body.id) {
-    return NextResponse.json({ error: "Etkinlik ID gerekli." }, { status: 400 });
+    return NextResponse.json({ error: "Oyun ID gerekli." }, { status: 400 });
   }
 
   const supabase = await createSupabaseServerClient();
@@ -620,7 +335,7 @@ export async function PATCH(request: NextRequest) {
     .single();
 
   if (fetchErr || !row) {
-    return NextResponse.json({ error: "Etkinlik bulunamadı." }, { status: 404 });
+    return NextResponse.json({ error: "Oyun bulunamadı." }, { status: 404 });
   }
 
   const parsed = parseArcadePackRow(row);
@@ -633,8 +348,6 @@ export async function PATCH(request: NextRequest) {
 
   const updates: Record<string, unknown> = {};
   const nextPayload: ArcadePackPayload = { ...parsed.payload };
-  const mode: ArcadePackMode =
-    nextPayload.mode ?? resolveModeForGameSlug(nextPayload.gameSlug);
   let payloadChanged = false;
 
   if (typeof body.title === "string" && body.title.trim()) {
@@ -651,24 +364,8 @@ export async function PATCH(request: NextRequest) {
       (id) => typeof id === "string" && id.trim()
     );
   }
-  if (body.topic !== undefined) {
-    nextPayload.topic = body.topic.trim() || undefined;
-    payloadChanged = true;
-  }
-  if (body.notes !== undefined) {
-    nextPayload.notes = body.notes.trim();
-    payloadChanged = true;
-  }
-  if (
-    body.difficulty === "easy" ||
-    body.difficulty === "medium" ||
-    body.difficulty === "hard"
-  ) {
-    nextPayload.difficulty = body.difficulty;
-    payloadChanged = true;
-  }
 
-  if (body.words !== undefined && mode === "vocab") {
+  if (body.words !== undefined && nextPayload.mode !== "grammar_fill") {
     const normalized = normalizeWords(body.words, "word");
     if (normalized.length < 2) {
       return NextResponse.json(
@@ -681,75 +378,9 @@ export async function PATCH(request: NextRequest) {
     payloadChanged = true;
   }
 
-  if (body.distractors !== undefined && mode === "vocab") {
+  if (body.distractors !== undefined && nextPayload.mode !== "grammar_fill") {
     const normalizedDist = normalizeWords(body.distractors, "dist");
-    nextPayload.distractors =
-      normalizedDist.length > 0 ? normalizedDist : undefined;
-    payloadChanged = true;
-  }
-
-  if (body.grammarQuestions !== undefined && mode === "grammar_fill") {
-    const normalized = normalizeGrammarQuestions(body.grammarQuestions);
-    if (normalized.length < 2) {
-      return NextResponse.json(
-        { error: "En az 2 boşluk doldurma sorusu olmalıdır." },
-        { status: 400 }
-      );
-    }
-    nextPayload.grammarQuestions = normalized;
-    updates.question_count = normalized.length;
-    payloadChanged = true;
-  }
-
-  if (body.trueFalseItems !== undefined && mode === "true_false") {
-    const normalized = normalizeTrueFalseItems(body.trueFalseItems);
-    if (normalized.length < 2) {
-      return NextResponse.json(
-        { error: "En az 2 Doğru / Yanlış ifadesi olmalıdır." },
-        { status: 400 }
-      );
-    }
-    nextPayload.trueFalseItems = normalized;
-    updates.question_count = normalized.length;
-    payloadChanged = true;
-  }
-
-  if (body.orderingItems !== undefined && mode === "ordering") {
-    const normalized = normalizeOrderingItems(body.orderingItems);
-    if (normalized.length < 1) {
-      return NextResponse.json(
-        { error: "En az 1 sıralama sorusu olmalıdır." },
-        { status: 400 }
-      );
-    }
-    nextPayload.orderingItems = normalized;
-    updates.question_count = normalized.length;
-    payloadChanged = true;
-  }
-
-  if (body.groupingItems !== undefined && mode === "grouping") {
-    const normalized = normalizeGroupingItems(body.groupingItems);
-    if (normalized.length < 2) {
-      return NextResponse.json(
-        { error: "En az 2 kategori grubu olmalıdır." },
-        { status: 400 }
-      );
-    }
-    nextPayload.groupingItems = normalized;
-    updates.question_count = normalized.length;
-    payloadChanged = true;
-  }
-
-  if (body.crosswordItems !== undefined && mode === "crossword") {
-    const normalized = normalizeCrosswordItems(body.crosswordItems);
-    if (normalized.length < 2) {
-      return NextResponse.json(
-        { error: "En az 2 bulmaca kelimesi olmalıdır." },
-        { status: 400 }
-      );
-    }
-    nextPayload.crosswordItems = normalized;
-    updates.question_count = normalized.length;
+    nextPayload.distractors = normalizedDist.length > 0 ? normalizedDist : undefined;
     payloadChanged = true;
   }
 
@@ -765,29 +396,16 @@ export async function PATCH(request: NextRequest) {
 
   // Template switch ("Şablon Değiştir")
   if (body.gameSlug && VALID_GAME_SLUGS.has(body.gameSlug)) {
-    const targetMode = resolveModeForGameSlug(body.gameSlug);
-    if (mode !== "vocab" && targetMode !== mode) {
+    if (nextPayload.mode === "grammar_fill" && body.gameSlug !== "bosluk-doldurma") {
       return NextResponse.json(
-        {
-          error:
-            "Bu oyun türü yalnızca kendi veri yapısıyla oynanabilir. İçerik formatı değiştirilemez.",
-        },
-        { status: 400 }
-      );
-    }
-    if (mode === "vocab" && targetMode !== "vocab") {
-      return NextResponse.json(
-        {
-          error:
-            "Kelime paketleri yalnızca kelime tabanlı oyun şablonlarına dönüştürülebilir.",
-        },
+        { error: "Grammar soruları sadece Grammar Boşluk Doldurma şablonunda kullanılabilir." },
         { status: 400 }
       );
     }
     nextPayload.gameSlug = body.gameSlug;
+    // Automatically populate cross-unit distractors when switching to target/distractor games
     if (
-      (body.gameSlug === "kostebek-yakala" ||
-        body.gameSlug === "balon-patlat") &&
+      (body.gameSlug === "kostebek-yakala" || body.gameSlug === "balon-patlat") &&
       (!nextPayload.distractors || nextPayload.distractors.length === 0)
     ) {
       const auto = getOtherUnitLessonDistractors(
@@ -867,7 +485,7 @@ export async function DELETE(request: NextRequest) {
 
   const id = request.nextUrl.searchParams.get("id");
   if (!id) {
-    return NextResponse.json({ error: "Etkinlik ID gerekli." }, { status: 400 });
+    return NextResponse.json({ error: "Oyun ID gerekli." }, { status: 400 });
   }
 
   const supabase = await createSupabaseServerClient();

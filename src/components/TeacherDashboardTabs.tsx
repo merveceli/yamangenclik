@@ -1,19 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   BarChart3,
-  BookOpen,
+  BookText,
+  Camera,
   ClipboardCheck,
   Clock,
-  FolderKanban,
   Gamepad2,
   LayoutGrid,
   Layers,
   Mic,
-  PlusCircle,
   Radio,
   Sparkles,
   Users,
@@ -24,12 +23,6 @@ import TeacherSessionsPanel, {
 } from "@/components/TeacherSessionsPanel";
 import TeacherTributeNote from "@/components/TeacherTributeNote";
 import PWAInstallButton from "@/components/PWAInstallButton";
-import TeacherArcadeCreator, {
-  type CreationMeta,
-} from "@/components/TeacherArcadeCreator";
-import TeacherMyActivities from "@/components/TeacherMyActivities";
-import TeacherGameWorkspace from "@/components/TeacherGameWorkspace";
-import type { ArcadeGamePack } from "@/lib/games/arcade-pack-shared";
 import "./TeacherDashboardTabs.css";
 
 export interface DashboardClassStat {
@@ -41,8 +34,7 @@ export interface DashboardClassStat {
   totalPoints: number;
 }
 
-type PrimaryView = "create" | "activities";
-type SecondaryView = "classes" | "logs" | "modules";
+type DashboardTab = "summary" | "logs" | "modules";
 
 export default function TeacherDashboardTabs({
   teacherName,
@@ -50,316 +42,252 @@ export default function TeacherDashboardTabs({
   sessions,
   rosterTotals,
   loadError,
-  initialPacks = [],
-  initialSubmissionCounts = {},
 }: {
   teacherName: string;
   classStats: DashboardClassStat[];
   sessions: StudentSessionRecord[];
   rosterTotals: { total5A: number; total5B: number };
   loadError: string | null;
-  initialPacks?: ArcadeGamePack[];
-  initialSubmissionCounts?: Record<string, number>;
 }) {
-  const [primaryView, setPrimaryView] = useState<PrimaryView>("create");
-  const [secondaryView, setSecondaryView] = useState<SecondaryView>("classes");
-
-  const [packs, setPacks] = useState<ArcadeGamePack[]>(initialPacks);
-  const [submissionCounts] = useState<Record<string, number>>(
-    initialSubmissionCounts
-  );
-
-  const [workspacePack, setWorkspacePack] = useState<ArcadeGamePack | null>(null);
-  const [workspaceTab, setWorkspaceTab] = useState<"preview" | "edit" | "ai">(
-    "preview"
-  );
-  const [creationMeta, setCreationMeta] = useState<CreationMeta | null>(null);
-
-  const firstName = useMemo(
-    () => teacherName.trim() || "Öğretmenim",
-    [teacherName]
-  );
-
-  const handleCreated = (pack: ArcadeGamePack, meta: CreationMeta) => {
-    setPacks((prev) => [pack, ...prev]);
-    setCreationMeta(meta);
-    setWorkspaceTab("preview");
-    setWorkspacePack(pack);
-  };
-
-  const handleOpenWorkspace = (
-    pack: ArcadeGamePack,
-    tab: "preview" | "edit" | "ai"
-  ) => {
-    setCreationMeta(null);
-    setWorkspaceTab(tab);
-    setWorkspacePack(pack);
-  };
-
-  const handlePackUpdated = (updated: ArcadeGamePack) => {
-    setPacks((prev) =>
-      prev.map((item) => (item.id === updated.id ? updated : item))
-    );
-    setWorkspacePack(updated);
-  };
+  const [activeTab, setActiveTab] = useState<DashboardTab>("summary");
 
   return (
-    <main className="yts-page">
-      {/* A. Welcome Header */}
-      <header className="yts-header">
-        <div className="yts-welcome-block">
-          <h1 className="yts-title">Hoş geldiniz, {firstName}</h1>
-          <p className="yts-subtitle">
-            İçeriği verin, sınıfı ve oyunu seçin; oluşturup önizleyin ve hazır
-            olduğunda öğrencilerinize yayınlayın.
+    <main className="tdt-page">
+      {/* Compact Welcome Header */}
+      <header className="tdt-header">
+        <div>
+          <h1 className="tdt-title">Öğretmen Yönetim Paneli</h1>
+          <p className="tdt-welcome">
+            Hoş geldiniz, <strong>{teacherName}</strong>
           </p>
         </div>
-
-        <div className="yts-header-actions">
+        <div className="tdt-header-actions">
           <PWAInstallButton variant="dark" />
           <TeacherLogoutButton />
         </div>
       </header>
 
-      {/* B. Primary Padlet Arcade Switch: Yeni Etkinlik Oluştur | Etkinliklerim */}
-      <section aria-label="Etkinlik oluşturma ve yönetim">
-        <div className="yts-workspace-head" style={{ marginBottom: 16 }}>
-          <nav
-            className="yts-secondary-tabs"
-            aria-label="Ana görünüm"
-            role="tablist"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={primaryView === "create"}
-              className={`yts-tab-btn ${
-                primaryView === "create" ? "is-active" : ""
-              }`}
-              onClick={() => setPrimaryView("create")}
-            >
-              <PlusCircle size={15} />
-              <span>Yeni Etkinlik Oluştur</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={primaryView === "activities"}
-              className={`yts-tab-btn ${
-                primaryView === "activities" ? "is-active" : ""
-              }`}
-              onClick={() => setPrimaryView("activities")}
-            >
-              <FolderKanban size={15} />
-              <span>Etkinliklerim ({packs.length})</span>
-            </button>
-          </nav>
+      {/* Single-Section Tab Bar */}
+      <nav className="tdt-tabs" aria-label="Panel bölümleri" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "summary"}
+          className={`tdt-tab-btn ${activeTab === "summary" ? "is-active" : ""}`}
+          onClick={() => setActiveTab("summary")}
+        >
+          <Sparkles size={16} />
+          <span>Özet</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "logs"}
+          className={`tdt-tab-btn ${activeTab === "logs" ? "is-active" : ""}`}
+          onClick={() => setActiveTab("logs")}
+        >
+          <Clock size={16} />
+          <span>Giriş Logları</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "modules"}
+          className={`tdt-tab-btn ${activeTab === "modules" ? "is-active" : ""}`}
+          onClick={() => setActiveTab("modules")}
+        >
+          <LayoutGrid size={16} />
+          <span>Tüm Modüller</span>
+        </button>
+      </nav>
 
-          <Link href="/ogretmen/raporlar" className="yts-reports-link">
-            <BarChart3 size={15} />
-            <span>Sınıf Raporları</span>
-          </Link>
-        </div>
-
-        {primaryView === "create" ? (
-          <TeacherArcadeCreator
-            classStats={classStats}
-            onCreated={handleCreated}
-          />
-        ) : (
-          <TeacherMyActivities
-            packs={packs}
-            submissionCounts={submissionCounts}
-            classStats={classStats}
-            onOpenWorkspace={handleOpenWorkspace}
-            onGoCreate={() => setPrimaryView("create")}
-            onPacksChange={setPacks}
-          />
-        )}
-      </section>
-
-      {/* C. Preserved Secondary Management Area */}
-      <section
-        className="yts-workspace"
-        aria-label="Sınıf özeti ve yönetim araçları"
-      >
-        <div className="yts-workspace-head">
-          <nav
-            className="yts-secondary-tabs"
-            aria-label="Yönetim görünümleri"
-            role="tablist"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={secondaryView === "classes"}
-              className={`yts-tab-btn ${
-                secondaryView === "classes" ? "is-active" : ""
-              }`}
-              onClick={() => setSecondaryView("classes")}
-            >
-              <Users size={15} />
-              <span>Sınıflarım</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={secondaryView === "logs"}
-              className={`yts-tab-btn ${
-                secondaryView === "logs" ? "is-active" : ""
-              }`}
-              onClick={() => setSecondaryView("logs")}
-            >
-              <Clock size={15} />
-              <span>Giriş Logları</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={secondaryView === "modules"}
-              className={`yts-tab-btn ${
-                secondaryView === "modules" ? "is-active" : ""
-              }`}
-              onClick={() => setSecondaryView("modules")}
-            >
-              <LayoutGrid size={15} />
-              <span>Tüm Modüller</span>
-            </button>
-          </nav>
-        </div>
-
-        {secondaryView === "classes" && (
-          <div className="yts-secondary-body">
-            <div className="yts-class-grid">
-              {classStats.map((cls) => (
-                <article key={cls.id} className="yts-class-card">
-                  <div className="yts-class-meta">
-                    <span className="yts-class-name">
-                      {cls.classCode} · {cls.gender} Sınıfı
-                    </span>
-                    <div className="yts-class-number">
-                      {cls.studentCount} öğrenci
-                    </div>
-                    <div className="yts-class-points">
-                      Toplam puan: {cls.totalPoints.toLocaleString("tr-TR")}
-                    </div>
-                  </div>
-                  <Link
-                    href={`/ogretmen/siniflar?classId=${cls.id}`}
-                    className="yts-manage-link"
-                  >
-                    <span>Sınıfı Yönet</span>
-                    <ArrowRight size={15} />
-                  </Link>
-                </article>
-              ))}
-            </div>
-
-            <TeacherTributeNote />
+      {/* TAB 1: SUMMARY & CLASSES */}
+      {activeTab === "summary" && (
+        <section className="tdt-panel" aria-label="Özet ve sınıf durumu">
+          <div className="tdt-section-head">
+            <h2 className="tdt-section-title">Sınıf Durumu &amp; Hızlı Başlangıç</h2>
+            <p className="tdt-section-hint">
+              5A ve 5B sınıflarının mevcudunu görebilir, tek dokunuşla öğrenci
+              yönetimine veya fotoğraf taramaya geçebilirsiniz.
+            </p>
           </div>
-        )}
 
-        {secondaryView === "logs" && (
-          <div className="yts-secondary-body">
-            <div className="yts-log-intro">
-              <h3 className="yts-sub-title">Haftalık Giriş ve Çıkış Kayıtları</h3>
-              <p className="yts-section-desc">
-                Pazartesi–Pazar tüm öğrenci giriş ve çıkış saatlerini sınıf veya
-                gün filtresiyle inceleyin.
+          <div className="tdt-class-grid">
+            {classStats.map((cls) => (
+              <article key={cls.id} className="tdt-class-card">
+                <div>
+                  <span className="tdt-class-pill">
+                    {cls.classCode} · {cls.gender} Sınıfı
+                  </span>
+                  <div className="tdt-class-count">{cls.studentCount} Öğrenci</div>
+                  <div className="tdt-class-points">
+                    Toplam Sınıf Puanı: {cls.totalPoints}
+                  </div>
+                </div>
+                <Link
+                  href={`/ogretmen/siniflar?classId=${cls.id}`}
+                  className="tdt-manage-btn"
+                >
+                  Yönet
+                  <ArrowRight size={15} />
+                </Link>
+              </article>
+            ))}
+          </div>
+
+          <section className="tdt-ai-banner">
+            <div className="tdt-ai-copy">
+              <div className="tdt-ai-kicker">
+                <Sparkles size={15} />
+                Yeni Yapay Zeka Araçları
+              </div>
+              <h3 className="tdt-ai-title">
+                Fotoğraftan kelime, sınav ve hikaye üretin — tek tek yazmayın!
+              </h3>
+              <p className="tdt-ai-desc">
+                Ders kitabı fotoğrafı yükleyin, yazdırılabilir A4 çalışma kağıdı
+                veya flash kart destesini saniyeler içinde oluşturun.
               </p>
             </div>
-            <TeacherSessionsPanel
-              sessions={sessions}
-              roster={rosterTotals}
-              loadError={loadError}
-            />
-          </div>
-        )}
-
-        {secondaryView === "modules" && (
-          <div className="yts-secondary-body">
-            <div className="yts-modules-grid">
-              <Link href="/ogretmen/oyunlar" className="yts-mod-link">
-                <Gamepad2 size={18} />
-                <div>
-                  <strong>Oyun ve Ödev Stüdyosu</strong>
-                  <span>Çoklu oyun şablonları, ödev atama ve paylaşım</span>
-                </div>
+            <div className="tdt-ai-actions">
+              <Link
+                href="/ogretmen/kelimeler"
+                className="tdt-cta-btn tdt-cta-btn--orange"
+              >
+                <Camera size={16} />
+                Fotoğraftan Kelime Tara
               </Link>
-              <Link href="/ogretmen/yapay-zeka" className="yts-mod-link">
-                <Sparkles size={18} />
-                <div>
-                  <strong>Yapay Zeka Stüdyosu</strong>
-                  <span>A4 çalışma kağıdı, hikaye/diyalog ve sınıf analizi</span>
-                </div>
-              </Link>
-              <Link href="/ogretmen/flash-kartlar" className="yts-mod-link">
-                <Layers size={18} />
-                <div>
-                  <strong>Flash Kart Yönetimi</strong>
-                  <span>Deste oluşturma, sınıf ataması ve performans takibi</span>
-                </div>
-              </Link>
-              <Link href="/ogretmen/kelimeler" className="yts-mod-link">
-                <BookOpen size={18} />
-                <div>
-                  <strong>Ortak Kelime Havuzu</strong>
-                  <span>Toplu giriş, fotoğraf/PDF/Word tarama ve onay</span>
-                </div>
-              </Link>
-              <Link href="/ogretmen/telaffuz" className="yts-mod-link">
-                <Mic size={18} />
-                <div>
-                  <strong>Telaffuz Testi Kelimeleri</strong>
-                  <span>Mikrofonlu telaffuz listesi ve Word aktarımı</span>
-                </div>
-              </Link>
-              <Link href="/ogretmen/canli" className="yts-mod-link">
-                <Radio size={18} />
-                <div>
-                  <strong>Canlı Sınıf Yarışması</strong>
-                  <span>Takım yarışması başlatma ve anlık duyuru</span>
-                </div>
-              </Link>
-              <Link href="/ogretmen/raporlar" className="yts-mod-link">
-                <BarChart3 size={18} />
-                <div>
-                  <strong>Sınıf ve Öğrenci Raporları</strong>
-                  <span>5A ve 5B ödev tamamlama ve katılım istatistikleri</span>
-                </div>
-              </Link>
-              <Link href="/ogretmen/siniflar" className="yts-mod-link">
-                <Users size={18} />
-                <div>
-                  <strong>Sınıf ve Öğrenci Yönetimi</strong>
-                  <span>Excel/CSV/Word ile öğrenci ekleme ve şube listeleri</span>
-                </div>
-              </Link>
-              <Link href="/ogretmen/etkinlikler" className="yts-mod-link">
-                <ClipboardCheck size={18} />
-                <div>
-                  <strong>Etkinlikler ve Sınavlar</strong>
-                  <span>Klasik ödev, kelime testi ve değerlendirme takibi</span>
-                </div>
+              <Link
+                href="/ogretmen/yapay-zeka"
+                className="tdt-cta-btn tdt-cta-btn--lime"
+              >
+                <Sparkles size={16} />
+                AI Stüdyosunu Aç
               </Link>
             </div>
-          </div>
-        )}
-      </section>
+          </section>
 
-      {/* D. Preview, Inline Edit & AI Chat Workspace */}
-      {workspacePack && (
-        <TeacherGameWorkspace
-          pack={workspacePack}
-          classStats={classStats}
-          creationMeta={creationMeta}
-          initialTab={workspaceTab}
-          onClose={() => {
-            setWorkspacePack(null);
-            setCreationMeta(null);
-          }}
-          onPackUpdated={handlePackUpdated}
-        />
+          <TeacherTributeNote />
+        </section>
+      )}
+
+      {/* TAB 2: STUDENT LOGIN LOGS (Mon–Sun incl. Sat/Sun) */}
+      {activeTab === "logs" && (
+        <section className="tdt-panel" aria-label="Öğrenci giriş logları">
+          <div className="tdt-section-head">
+            <h2 className="tdt-section-title">Haftalık Giriş / Çıkış Logları</h2>
+            <p className="tdt-section-hint">
+              Pazartesi–Pazar (Cumartesi ve Pazar dahil) tüm öğrenci giriş ve
+              çıkış saatlerini sınıf veya gün filtresiyle inceleyebilirsiniz.
+            </p>
+          </div>
+
+          <TeacherSessionsPanel
+            sessions={sessions}
+            roster={rosterTotals}
+            loadError={loadError}
+          />
+        </section>
+      )}
+
+      {/* TAB 3: ALL MODULES GRID */}
+      {activeTab === "modules" && (
+        <section className="tdt-panel" aria-label="Tüm öğretmen araçları">
+          <div className="tdt-section-head">
+            <h2 className="tdt-section-title">Tüm Modüller</h2>
+            <p className="tdt-section-hint">
+              İhtiyacınız olan yönetim aracına dokunarak doğrudan ilgili ekranı
+              açabilirsiniz.
+            </p>
+          </div>
+
+          <div className="tdt-modules-grid">
+            <Link
+              href="/ogretmen/oyunlar"
+              className="tdt-mod-card tdt-mod-card--orange"
+            >
+              <Gamepad2 size={28} color="#D44E18" />
+              <h3 className="tdt-mod-title">Oyun &amp; Ödev Stüdyosu</h3>
+              <p className="tdt-mod-desc">
+                Tek içerikten çoklu oyun şablonu üret, 5A/5B sınıflarına ödev ata
+                ve WhatsApp&apos;tan duyur.
+              </p>
+            </Link>
+
+            <Link
+              href="/ogretmen/yapay-zeka"
+              className="tdt-mod-card tdt-mod-card--dark"
+            >
+              <Sparkles size={28} color="#C5EF54" />
+              <h3 className="tdt-mod-title">Yapay Zeka Stüdyosu</h3>
+              <p className="tdt-mod-desc">
+                Fotoğraftan A4 sınav/çalışma kağıdı, hikaye/diyalog üretici ve
+                akıllı sınıf analizi.
+              </p>
+            </Link>
+
+            <Link href="/ogretmen/flash-kartlar" className="tdt-mod-card">
+              <Layers size={28} color="#F26E35" />
+              <h3 className="tdt-mod-title">Flash Kart Yönetimi</h3>
+              <p className="tdt-mod-desc">
+                Deste oluştur, ünite veya fotoğraftan kelime ekle ve 5A/5B
+                sınıflarına ata.
+              </p>
+            </Link>
+
+            <Link href="/ogretmen/kelimeler" className="tdt-mod-card">
+              <BookText size={28} color="#202020" />
+              <h3 className="tdt-mod-title">Ortak Kelime Havuzu &amp; AI</h3>
+              <p className="tdt-mod-desc">
+                Toplu kelime girişi, anlam/fonetik üretimi ve onay kuyruğu.
+              </p>
+            </Link>
+
+            <Link
+              href="/ogretmen/telaffuz"
+              className="tdt-mod-card tdt-mod-card--green"
+            >
+              <Mic size={28} color="#3F6212" />
+              <h3 className="tdt-mod-title">Telaffuz Testi Kelimeleri</h3>
+              <p className="tdt-mod-desc">
+                Öğrencilerin mikrofonlu telaffuz listesini 5 üniteden belirle.
+              </p>
+            </Link>
+
+            <Link href="/ogretmen/canli" className="tdt-mod-card">
+              <Radio size={28} color="#E11D48" />
+              <h3 className="tdt-mod-title">Canlı Sınıf Yarışması</h3>
+              <p className="tdt-mod-desc">
+                Takım yarışması başlat, anlık bildirim gönder ve WhatsApp&apos;tan
+                duyur.
+              </p>
+            </Link>
+
+            <Link href="/ogretmen/raporlar" className="tdt-mod-card">
+              <BarChart3 size={28} color="#202020" />
+              <h3 className="tdt-mod-title">Sınıf &amp; Öğrenci Raporları</h3>
+              <p className="tdt-mod-desc">
+                5A ve 5B sekmeleriyle tamamlanan ödev ve giriş sayılarını incele.
+              </p>
+            </Link>
+
+            <Link href="/ogretmen/siniflar" className="tdt-mod-card">
+              <Users size={28} color="#202020" />
+              <h3 className="tdt-mod-title">Sınıf &amp; Öğrenci Yönetimi</h3>
+              <p className="tdt-mod-desc">
+                Excel/CSV ile öğrenci yükle, 5A ve 5B listelerini düzenle.
+              </p>
+            </Link>
+
+            <Link href="/ogretmen/etkinlikler" className="tdt-mod-card">
+              <ClipboardCheck size={28} color="#059669" />
+              <h3 className="tdt-mod-title">Etkinlikler &amp; Sınavlar</h3>
+              <p className="tdt-mod-desc">
+                Ödev, kelime testi, sınav oluşturma ve otomatik değerlendirme.
+              </p>
+            </Link>
+          </div>
+        </section>
       )}
     </main>
   );

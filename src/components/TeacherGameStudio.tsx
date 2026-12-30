@@ -13,13 +13,11 @@ import {
   Eye,
   EyeOff,
   Layers,
-  Loader2,
   Plus,
   RefreshCw,
   Share2,
   Sparkles,
   Trash2,
-  Upload,
   Volume2,
   X,
 } from "lucide-react";
@@ -138,16 +136,12 @@ export default function TeacherGameStudio({
   initialDbWords,
   initialPacks,
   initialSubmissionCounts = {},
-  initialTopic = "",
-  initialClassMode = "all",
 }: {
   initialClasses: BuilderClassItem[];
   initialUnits: BuilderDbUnit[];
   initialDbWords: BuilderDbWord[];
   initialPacks: ArcadeGamePack[];
   initialSubmissionCounts?: Record<string, number>;
-  initialTopic?: string;
-  initialClassMode?: "all" | "5A" | "5B";
 }) {
   const seqRef = useRef(1);
   const nextLocalId = (prefix: string) => {
@@ -172,7 +166,6 @@ export default function TeacherGameStudio({
   const [grammarRows, setGrammarRows] = useState<EditableGrammarRow[]>([]);
   const [showBulkPaste, setShowBulkPaste] = useState(false);
   const [bulkPasteText, setBulkPasteText] = useState("");
-  const [wordImporting, setWordImporting] = useState(false);
   const [openEmojiFor, setOpenEmojiFor] = useState<string | null>(null);
 
   // Step 3: options state
@@ -181,10 +174,10 @@ export default function TeacherGameStudio({
   });
 
   // Step 4: assignment & publish state
-  const [title, setTitle] = useState(initialTopic);
+  const [title, setTitle] = useState("");
   const [difficulty, setDifficulty] = useState<Difficulty>("easy");
   const [targetClassMode, setTargetClassMode] = useState<"all" | "5A" | "5B">(
-    initialClassMode
+    "all"
   );
   const [dueDate, setDueDate] = useState("");
   const [notes, setNotes] = useState("");
@@ -378,89 +371,6 @@ export default function TeacherGameStudio({
       setTitle(`${lesson.number}. Ünite Grammar Boşluk Doldurma`);
     }
     setWizardError(null);
-  };
-
-  const handleImportWordFile = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file || wordImporting) return;
-
-    setWordImporting(true);
-    setWizardError(null);
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-
-      if (activeTemplate.editorKind === "grammar_fill") {
-        const res = await fetch("/api/teacher/files/extract-text", {
-          method: "POST",
-          body: fd,
-        });
-        const data = (await res.json().catch(() => ({}))) as {
-          text?: string;
-          error?: string;
-        };
-        if (!res.ok) {
-          setWizardError(data.error ?? "Word dosyası okunamadı.");
-          return;
-        }
-        const extracted = String(data.text ?? "").trim();
-        if (!extracted) {
-          setWizardError("Word dosyasında okunabilir metin bulunamadı.");
-          return;
-        }
-        setBulkPasteText((prev) =>
-          prev.trim() ? `${prev.trim()}\n${extracted}` : extracted
-        );
-        setShowBulkPaste(true);
-        return;
-      }
-
-      const res = await fetch("/api/teacher/words/extract", {
-        method: "POST",
-        body: fd,
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        words?: Array<{ english?: string; turkish?: string }>;
-        error?: string;
-      };
-      if (!res.ok) {
-        setWizardError(data.error ?? "Word dosyası taranamadı.");
-        return;
-      }
-      const list = Array.isArray(data.words) ? data.words : [];
-      if (list.length === 0) {
-        setWizardError("Word dosyasında kelime bulunamadı.");
-        return;
-      }
-      const added: EditableWordRow[] = list
-        .filter((w) => String(w.english ?? "").trim())
-        .map((w) => ({
-          localId: nextLocalId("tw"),
-          en: String(w.english ?? "").trim(),
-          tr: String(w.turkish ?? "").trim(),
-          emoji: "",
-          category:
-            UNIT_LESSONS.find((u) => u.slug === importUnitSlug)?.titleTr ??
-            "Word Dosyası",
-        }));
-      setTargetRows((prev) => {
-        const seen = new Set(prev.map((r) => r.en.trim().toLowerCase()));
-        const next = [...prev];
-        for (const row of added) {
-          if (seen.has(row.en.trim().toLowerCase())) continue;
-          seen.add(row.en.trim().toLowerCase());
-          next.push(row);
-        }
-        return next;
-      });
-    } catch {
-      setWizardError("Word dosyası işlenirken bağlantı hatası oluştu.");
-    } finally {
-      setWordImporting(false);
-    }
   };
 
   // Apply bulk paste text (CSV / pipe / dash / line-by-line)
@@ -1212,32 +1122,6 @@ export default function TeacherGameStudio({
                           : "Toplu Yapıştır (CSV / Alt Alta)"}
                       </button>
                     )}
-
-                    <label
-                      className="tgs-btn"
-                      style={{
-                        cursor: wordImporting ? "wait" : "pointer",
-                        background: "#fff7f3",
-                        borderColor: "#ff7139",
-                        color: "#202020",
-                      }}
-                    >
-                      {wordImporting ? (
-                        <Loader2 size={14} className="animate-spin" />
-                      ) : (
-                        <Upload size={14} />
-                      )}
-                      {wordImporting
-                        ? "Word Okunuyor..."
-                        : "Word'den Aktar (.docx / .doc)"}
-                      <input
-                        type="file"
-                        accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
-                        disabled={wordImporting}
-                        onChange={handleImportWordFile}
-                        style={{ display: "none" }}
-                      />
-                    </label>
                   </div>
 
                   {showBulkPaste &&

@@ -47,7 +47,8 @@ import {
   playTapSfx,
   playWrongSfx,
 } from "@/games/audio";
-import "./CurriculumGameEngine.css";
+import { useGameTheme } from "@/lib/games/game-themes";
+import GameThemePicker from "@/components/games/GameThemePicker";
 
 interface AnswerLog {
   wordId: string;
@@ -170,12 +171,15 @@ function displaySpelling(word: string, letters: LetterTile[]): string {
 function SentenceWithBlank({ sentence }: { sentence: string }) {
   const parts = sentence.split(/(_{3,})/);
   return (
-    <p className="text-lg sm:text-2xl font-extrabold leading-relaxed text-[#322214]">
+    <p
+      className="text-xl font-black leading-relaxed sm:text-2xl"
+      style={{ color: "var(--gt-text)" }}
+    >
       {parts.map((part, idx) =>
         /^_{3,}$/.test(part) ? (
           <span
             key={idx}
-            className="mx-1 inline-block min-w-20 rounded-xl border-2 border-dashed border-[#D39E32] bg-[#FFF4D6] px-2.5 py-0.5 text-center text-[#6B4600]"
+            className="mx-1 inline-block min-w-24 rounded-xl border-2 border-dashed border-[#DDD7C8] bg-[#FFFDF7] px-3 py-0.5 text-center text-[#202020]"
           >
             _____
           </span>
@@ -189,6 +193,7 @@ function SentenceWithBlank({ sentence }: { sentence: string }) {
 
 export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
   const router = useRouter();
+  const { themeId, setTheme } = useGameTheme();
   const {
     weakWords,
     ready,
@@ -226,97 +231,73 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
   const [matchLeft, setMatchLeft] = useState<string | null>(null);
   const [matchedIds, setMatchedIds] = useState<string[]>([]);
   const [weakWordIds, setWeakWordIds] = useState<string[]>([]);
-  const [level, setLevel] = useState(1);
-  const [roundWrongIds, setRoundWrongIds] = useState<string[]>([]);
   const startedAt = useRef(0);
   const questionStartedAt = useRef(0);
   const weakAtStart = useRef(new Set<string>());
   const hasSubmitted = useRef(false);
   const initializedMode = useRef<string | null>(null);
 
-  const setupRound = useCallback(
-    (selected: CurriculumWord[], nextLevel?: number) => {
-      if (typeof nextLevel === "number") setLevel(nextLevel);
-      const optionMap: Record<string, string[]> = {};
-      const letterMap: Record<string, LetterTile[]> = {};
+  const startGame = useCallback(() => {
+    const questionCount = mode === "matching" ? 4 : 8;
+    // 10-year-old friendly pool: keep word_hunt and letter_order to <= 10-letter words
+    const eligiblePool =
+      mode === "word_hunt" || mode === "letter_order"
+        ? curriculumData.filter(
+            (item) => item.word.replace(/[^A-Z]/gi, "").length <= 10
+          )
+        : curriculumData;
 
-      selected.forEach((question) => {
-        optionMap[question.id] = shuffle([
-          question.word,
-          ...question.distractors,
-        ]);
-        letterMap[question.id] = shuffle(
-          [...question.word.replace(/\s+/g, "")].map((letter, idx) => ({
-            letter,
-            index: idx,
-          }))
-        );
-      });
+    const selected = selectQuestions(eligiblePool, questionCount);
+    const optionMap: Record<string, string[]> = {};
+    const letterMap: Record<string, LetterTile[]> = {};
 
-      const weakIds = selected
-        .filter((question) => weakWords.includes(question.id))
-        .map((question) => question.id);
-      weakAtStart.current = new Set(weakIds);
-      setWeakWordIds(weakIds);
-      startedAt.current = Date.now();
-      questionStartedAt.current = startedAt.current;
-      hasSubmitted.current = false;
-      setWords(selected);
-      setChoiceOptions(optionMap);
-      setScrambledLetters(letterMap);
-      setMatchingRightIds(shuffle(selected.map((question) => question.id)));
-      setIndex(0);
-      setAnswers([]);
-      setRoundWrongIds([]);
-      setFeedback(null);
-      setFeedbackWordId(null);
-      setShowHint(false);
-      setCombo(0);
-      setXpBurst(null);
-      setFinished(false);
-      setResult(null);
-      setSubmitError(null);
-      setSelectedLetters([]);
-      setSelectedCells([]);
-      setIsDraggingGrid(false);
-      setMatchLeft(null);
-      setMatchedIds([]);
-      setLoading(false);
-    },
-    [weakWords]
-  );
+    selected.forEach((question) => {
+      optionMap[question.id] = shuffle([
+        question.word,
+        ...question.distractors,
+      ]);
+      letterMap[question.id] = shuffle(
+        [...question.word.replace(/\s+/g, "")].map((letter, idx) => ({
+          letter,
+          index: idx,
+        }))
+      );
+    });
 
-  const startGame = useCallback(
-    (nextLevel?: number) => {
-      const questionCount = mode === "matching" ? 4 : 8;
-      const eligiblePool =
-        mode === "word_hunt" || mode === "letter_order"
-          ? curriculumData.filter(
-              (item) => item.word.replace(/[^A-Z]/gi, "").length <= 10
-            )
-          : curriculumData;
-
-      const selected = selectQuestions(eligiblePool, questionCount);
-      setupRound(selected, nextLevel);
-    },
-    [mode, selectQuestions, setupRound]
-  );
-
-  const startWrongReplay = useCallback(() => {
-    const wrongWords = curriculumData.filter((item) =>
-      roundWrongIds.includes(item.id)
-    );
-    if (wrongWords.length > 0) {
-      setupRound(shuffle(wrongWords));
-    } else {
-      startGame(level + 1);
-    }
-  }, [roundWrongIds, setupRound, startGame, level]);
+    const weakIds = selected
+      .filter((question) => weakWords.includes(question.id))
+      .map((question) => question.id);
+    weakAtStart.current = new Set(weakIds);
+    setWeakWordIds(weakIds);
+    startedAt.current = Date.now();
+    questionStartedAt.current = startedAt.current;
+    hasSubmitted.current = false;
+    setWords(selected);
+    setChoiceOptions(optionMap);
+    setScrambledLetters(letterMap);
+    setMatchingRightIds(shuffle(selected.map((question) => question.id)));
+    setIndex(0);
+    setAnswers([]);
+    setFeedback(null);
+    setFeedbackWordId(null);
+    setShowHint(false);
+    setCombo(0);
+    setXpBurst(null);
+    setFinished(false);
+    setResult(null);
+    setSubmitError(null);
+    setSelectedLetters([]);
+    setSelectedCells([]);
+    setIsDraggingGrid(false);
+    setMatchLeft(null);
+    setMatchedIds([]);
+    setLoading(false);
+  }, [mode, selectQuestions, weakWords]);
 
   useEffect(() => {
     if (!ready || initializedMode.current === mode) return;
     initializedMode.current = mode;
-    const timer = window.setTimeout(() => startGame(1), 0);
+    const timer = window.setTimeout(startGame, 0);
     return () => window.clearTimeout(timer);
   }, [mode, ready, startGame]);
 
@@ -382,9 +363,6 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
     (question: CurriculumWord) => {
       recordAnswer(question.id, false, weakAtStart.current.has(question.id));
       playWrongSfx();
-      setRoundWrongIds((prev) =>
-        prev.includes(question.id) ? prev : [...prev, question.id]
-      );
       setCombo(0);
       setXpBurst(null);
       setFeedback("wrong");
@@ -592,24 +570,30 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
 
   if (loading) {
     return (
-      <div className="cge-shell items-center justify-center text-center">
-        <p className="font-extrabold text-[#5B4126]">Sorular hazırlanıyor...</p>
+      <div
+        data-game-theme={themeId}
+        className="gt-stage p-10 text-center font-bold gt-muted-text"
+      >
+        Müfredat soruları hazırlanıyor...
       </div>
     );
   }
 
   if (words.length === 0) {
     return (
-      <div className="cge-shell items-center justify-center text-center gap-4">
-        <p className="text-lg font-extrabold text-[#3A2413]">
+      <div
+        data-game-theme={themeId}
+        className="gt-stage space-y-4 p-10 text-center"
+      >
+        <p className="text-lg font-black" style={{ color: "var(--gt-text)" }}>
           Bu oyun için henüz soru bulunmuyor.
         </p>
         <Link
           href="/oyunlar"
-          className="cge-action-cream inline-flex items-center gap-2 px-5 py-2.5 text-sm"
+          className="inline-flex items-center gap-2 rounded-2xl bg-[#202020] px-5 py-2.5 text-sm font-bold text-[#F6F3EA] hover:bg-[#333333] transition"
         >
           <ArrowLeft className="h-4 w-4" />
-          Farklı Oyun Seç
+          Oyunlara Dön
         </Link>
       </div>
     );
@@ -617,103 +601,50 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
 
   if (finished) {
     const correctCount = answers.filter((answer) => answer.isCorrect).length;
-    const wrongWordsList = curriculumData.filter((item) =>
-      roundWrongIds.includes(item.id)
-    );
     return (
-      <div className="cge-shell items-center justify-center">
-        <div className="cge-result-card">
-          <div className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-4">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-[#FFE9A6] border-2 border-[#D99E28] text-[#7A4D00] shadow-[0_4px_0_rgba(180,126,20,0.2)]">
-              <Trophy className="h-9 w-9" />
-            </div>
-            <div>
-              <h2 className="text-2xl font-extrabold text-[#342213]">
-                Harika İş! Tur Tamamlandı
-              </h2>
-              <p className="text-xs font-bold text-[#7A5D3B] mt-1">
-                Seviye {level} tamamlandı · {correctCount} kelimeyi başarıyla geçtin
-              </p>
-            </div>
-            {result && (
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="rounded-2xl bg-[#EEF8D6] border-2 border-[#A6CA5B] p-3">
-                  <div className="text-[11px] font-bold text-[#496A16]">Puan</div>
-                  <div className="text-xl font-extrabold text-[#2F520E]">
-                    +{result.score}
-                  </div>
-                </div>
-                <div className="rounded-2xl bg-[#FFF6DC] border-2 border-[#E5C163] p-3">
-                  <div className="text-[11px] font-bold text-[#7A5400]">Yıldız</div>
-                  <div className="text-xl font-extrabold text-[#613F00]">
-                    +{result.starsEarned}
-                  </div>
-                </div>
-              </div>
-            )}
-            {wrongWordsList.length > 0 && (
-              <div className="rounded-2xl bg-[#FFF9ED] border-2 border-[#E2C899] p-3 text-left space-y-2">
-                <div className="text-xs font-extrabold text-[#8A4F19]">
-                  Zorlandığın Kelimeler ({wrongWordsList.length})
-                </div>
-                {wrongWordsList.map((w) => (
-                  <div
-                    key={w.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white border border-[#E6D3B0] px-2.5 py-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="game-text-safe font-extrabold text-[#312113]">
-                        {w.word}
-                      </div>
-                      <div className="game-text-safe text-[#6D553B]">
-                        {w.turkishMeaning}
-                      </div>
-                    </div>
-                    <AddToNotebookButton
-                      word={w.word}
-                      meaning={w.turkishMeaning}
-                      unit={w.theme}
-                      example={fullSentence(w)}
-                      compact
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-            {submitError && (
-              <p
-                role="alert"
-                className="rounded-2xl bg-[#FFEAE0] border border-[#E79572] p-3 text-sm font-bold text-[#943B16]"
-              >
-                {submitError}
-              </p>
-            )}
+      <div
+        data-game-theme={themeId}
+        className="gt-stage mx-auto max-w-lg w-full max-h-[90dvh] flex flex-col overflow-hidden text-center !p-0"
+      >
+        <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-4">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-amber-100 text-amber-600">
+            <Trophy className="h-9 w-9" />
           </div>
-          <div className="shrink-0 border-t-2 border-[#E2CFA9] bg-[#F5EBD8] p-4 flex flex-col gap-2">
-            <button
-              type="button"
-              onPointerDown={() => startGame(level + 1)}
-              className="cge-action-primary w-full inline-flex cursor-pointer items-center justify-center gap-2 px-5 py-2.5 text-sm"
+          <h2 className="text-2xl font-black" style={{ color: "var(--gt-text)" }}>
+            Harika İş!
+          </h2>
+          <p className="text-sm font-bold gt-muted-text">
+            {correctCount} kelimeyi başarıyla tamamladın.
+          </p>
+          {result && (
+            <div className="rounded-2xl bg-[#FFFDF7] border border-[#DDD7C8] p-4 font-extrabold text-[#202020]">
+              +{result.score} Puan ve +{result.starsEarned} Yıldız kazandın!
+            </div>
+          )}
+          {submitError && (
+            <p
+              role="alert"
+              className="rounded-2xl bg-amber-50 p-3 text-sm font-bold text-amber-900"
             >
-              <RotateCcw className="h-4 w-4 shrink-0" />
-              Sonraki Seviye / Yeni Tur
-            </button>
-            {roundWrongIds.length > 0 && (
-              <button
-                type="button"
-                onPointerDown={startWrongReplay}
-                className="cge-action-warm w-full cursor-pointer px-5 py-2.5 text-sm"
-              >
-                Yanlışlarımla Tekrar Oyna
-              </button>
-            )}
-            <Link
-              href="/oyunlar"
-              className="cge-action-cream w-full inline-flex items-center justify-center px-5 py-2.5 text-sm"
-            >
-              Farklı Oyun Seç
-            </Link>
-          </div>
+              {submitError}
+            </p>
+          )}
+        </div>
+        <div className="sticky bottom-0 shrink-0 border-t border-[#DDD7C8] bg-[#FAF7F0] p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5">
+          <button
+            type="button"
+            onClick={startGame}
+            className="min-h-[48px] inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#202020] px-5 py-3 text-sm font-extrabold text-[#F6F3EA] hover:bg-[#333333] transition touch-manipulation"
+          >
+            <RotateCcw className="h-4 w-4" />
+            Tekrar Oyna
+          </button>
+          <Link
+            href="/oyunlar"
+            className="min-h-[48px] inline-flex items-center justify-center rounded-2xl bg-white border border-[#DDD7C8] px-5 py-3 text-sm font-extrabold text-slate-800 hover:bg-slate-100 touch-manipulation"
+          >
+            Oyunlara Dön
+          </Link>
         </div>
       </div>
     );
@@ -730,7 +661,8 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
 
   return (
     <div
-      className="cge-shell game-touch-stage"
+      data-game-theme={themeId}
+      className="gt-stage game-touch-stage relative mx-auto w-full max-w-[min(48rem,100vw)] overflow-x-clip space-y-4 pb-10 sm:pb-6"
       onPointerUp={() => setIsDraggingGrid(false)}
       onPointerCancel={() => setIsDraggingGrid(false)}
     >
@@ -738,29 +670,28 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
         <div
           key={xpBurst.key}
           aria-hidden="true"
-          className="game-float-xp pointer-events-none absolute top-14 left-1/2 z-30 -translate-x-1/2 rounded-full bg-[#FFE066] border-2 border-[#C48E15] px-3.5 py-1 text-sm font-black text-[#4E3100] shadow-md"
+          className="game-float-xp pointer-events-none absolute top-14 left-1/2 z-30 -translate-x-1/2 rounded-full bg-[#C5EF54] px-3.5 py-1 text-sm font-black text-[#202020] shadow-md"
         >
           {xpBurst.label}
         </div>
       )}
 
-      <div className="cge-topbar">
-        <div className="cge-topbar-row">
-          <div className="flex items-center gap-2">
-            <Link
-              href="/oyunlar"
-              className="game-touch-target inline-flex items-center gap-1.5 rounded-xl bg-[#FFFDF7] border-2 border-[#D4BF99] px-3 text-sm font-extrabold text-[#47301C] hover:bg-[#F5EBD6] shadow-[0_2px_0_rgba(148,118,74,0.16)]"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span className="hidden xs:inline">Oyunlar</span>
-            </Link>
-            <span className="cge-pill-level">Seviye {level}</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link
+            href="/oyunlar"
+            style={{ color: "var(--gt-text)" }}
+            className="inline-flex min-h-[44px] items-center gap-1.5 px-2 text-sm font-extrabold hover:opacity-80 touch-manipulation"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Çıkış
+          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <GameThemePicker themeId={themeId} onSelect={setTheme} compact />
             {combo >= 2 && (
-              <span className="inline-flex items-center gap-1 rounded-xl bg-[#FFE5D6] border-2 border-[#D76F3E] px-2.5 py-1 text-xs font-black text-[#9A3A18]">
-                <Flame className="h-3.5 w-3.5 fill-current text-[#E85D2F]" />
-                {combo}x
+              <span className="inline-flex items-center gap-1 rounded-xl bg-[#FF7139] px-3 py-1.5 text-xs font-black text-[#18181b]">
+                <Flame className="h-3.5 w-3.5 fill-current" />
+                {combo}x Seri
               </span>
             )}
             {hintWord && (
@@ -771,43 +702,41 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                   playTapSfx();
                   setShowHint((prev) => !prev);
                 }}
-                className={`game-touch-target inline-flex cursor-pointer items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+                className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold transition touch-manipulation ${
                   showHint
-                    ? "border-[#D4982F] bg-[#FFE8A8] text-[#5C3A00]"
-                    : "border-[#E1C98D] bg-[#FFF8E4] text-[#6B4A10] hover:bg-[#FFEFCA]"
+                    ? "border-amber-400 bg-amber-100 text-amber-900"
+                    : "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
                 }`}
               >
                 <Lightbulb className="h-3.5 w-3.5" />
-                {showHint ? "Gizle" : "İpucu"}
+                {showHint ? "İpucunu Gizle" : "İpucu Al"}
               </button>
             )}
             {isReviewWord && mode !== "matching" && (
-              <span className="rounded-xl border border-[#E5B85B] bg-[#FFF4D6] px-2.5 py-1 text-[11px] font-extrabold text-[#754B00]">
-                Tekrar
+              <span className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-extrabold text-amber-800">
+                Tekrar Kelimesi
               </span>
             )}
-            <span className="rounded-xl border-2 border-[#D8C7A8] bg-[#FFFDF7] px-2.5 py-1 text-xs font-extrabold text-[#47301C]">
+            <span className="gt-card rounded-xl px-3.5 py-1.5 text-xs font-extrabold">
               {mode === "matching"
-                ? `${Math.min(matchedIds.length + 1, words.length)}/${words.length}`
-                : `${index + 1}/${words.length}`}
+                ? `${Math.min(matchedIds.length + 1, words.length)} / ${words.length} eşleştirme`
+                : `Soru ${index + 1} / ${words.length}`}
             </span>
           </div>
         </div>
         <div
-          className="h-2 w-full overflow-hidden rounded-full bg-[#E3D5BC]"
+          className="gt-progress-track h-1.5 w-full overflow-hidden rounded-full"
           role="progressbar"
           aria-valuenow={progressPct}
           aria-valuemin={0}
           aria-valuemax={100}
         >
           <div
-            className="h-full rounded-full bg-gradient-to-r from-[#FF823F] via-[#F4B942] to-[#74B43A] transition-all duration-300"
+            className="h-full rounded-full bg-gradient-to-r from-[#FF7139] to-[#C5EF54] transition-all duration-300"
             style={{ width: `${progressPct}%` }}
           />
         </div>
       </div>
-
-      <div className="cge-body">
 
       {/* İpucu Kutusu */}
       {showHint && hintWord && (
@@ -861,7 +790,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
       {currentWord && mode === "listen_find" && (
         <section
           key={shakeKey}
-          className={`cge-card space-y-4 text-center ${
+          className={`gt-card space-y-5 rounded-3xl p-6 text-center sm:p-8 ${
             feedback === "wrong"
               ? "game-shake"
               : feedback === "correct"
@@ -869,35 +798,32 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                 : ""
           }`}
         >
-          <div className="space-y-2.5">
-            <span className="cge-pill-theme">{currentWord.theme}</span>
-            <p className="text-xs sm:text-sm font-bold text-[#6E5940]">
-              Cümleyi dinle, duyduğun kelimeyi seç.
+          <div className="space-y-3">
+            <span className="inline-flex rounded-full bg-[#FFFDF7] px-3 py-1 text-xs font-black text-[#202020]">
+              {currentWord.theme}
+            </span>
+            <p className="gt-muted-text text-sm font-bold">
+              Cümleyi dinle, duyduğun kelimeyi ve görseli seç. İstediğin kelimenin
+              yanındaki ses butonuna basarak tek tek de dinleyebilirsin!
             </p>
             <SentenceWithBlank sentence={currentWord.contextSentence} />
           </div>
-          <div className="flex flex-wrap justify-center gap-2.5">
+          <div className="flex flex-wrap justify-center gap-3">
             <button
               type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                speak(fullSentence(currentWord), 1);
-              }}
-              className="cge-action-primary inline-flex cursor-pointer items-center gap-2 px-4 py-2.5 text-sm"
+              onClick={() => speak(fullSentence(currentWord), 1)}
+              className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl bg-[#202020] px-5 py-3 font-extrabold text-[#F6F3EA] hover:bg-[#333] touch-manipulation"
             >
               <Volume2 className="h-5 w-5" />
-              Normal Dinle
+              Normal Hız (1.0x)
             </button>
             <button
               type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                speak(fullSentence(currentWord), 0.75);
-              }}
-              className="cge-action-cream inline-flex cursor-pointer items-center gap-2 px-4 py-2.5 text-sm"
+              onClick={() => speak(fullSentence(currentWord), 0.75)}
+              className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl border-2 border-[#DDD7C8] bg-[#FFFDF7] px-5 py-3 font-extrabold text-[#202020] hover:bg-[#F2EDE2] touch-manipulation"
             >
               <Volume2 className="h-5 w-5" />
-              Yavaş Dinle
+              Yavaş Dinle (0.75x)
             </button>
           </div>
           <WordChoices
@@ -918,7 +844,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
       {currentWord && (mode === "quick_fill" || mode === "quiz_marathon") && (
         <section
           key={shakeKey}
-          className={`cge-card space-y-4 text-center ${
+          className={`gt-card space-y-5 rounded-3xl p-6 text-center sm:p-8 ${
             feedback === "wrong"
               ? "game-shake"
               : feedback === "correct"
@@ -926,23 +852,22 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                 : ""
           }`}
         >
-          <div className="space-y-2.5">
-            <span className="cge-pill-theme">{currentWord.theme}</span>
-            <p className="text-xs sm:text-sm font-bold text-[#6E5940]">
+          <div className="space-y-3">
+            <span className="inline-flex rounded-full bg-amber-50 px-3 py-1 text-xs font-black text-amber-800">
+              {currentWord.theme}
+            </span>
+            <p className="gt-muted-text text-sm font-bold">
               {mode === "quiz_marathon"
-                ? "Cümleyi oku ve boşluğa gelen doğru kelimeyi seç."
-                : "Cümleyi tamamlayan doğru kelimeyi seç."}
+                ? "Karma quiz: Cümleyi oku ve doğru kelimeyi seç."
+                : "Cümleyi oku ve anlamına uygun kelimeyi seç."}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
               <SentenceWithBlank sentence={currentWord.contextSentence} />
               <button
                 type="button"
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  speak(currentWord.contextSentence.replace(/_{3,}/g, "blank"), 0.95);
-                }}
+                onClick={() => speak(currentWord.contextSentence.replace(/_{3,}/g, "blank"), 0.95)}
                 title="Cümleyi dinle"
-                className="game-touch-target inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#FFF3D8] border-2 border-[#DEC083] px-3 py-1.5 text-xs font-extrabold text-[#5B3D00] hover:bg-[#FFE9B8]"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-extrabold text-slate-700 hover:bg-[#FFFDF7] hover:text-[#202020]"
               >
                 <Volume2 className="h-4 w-4" />
                 Dinle
@@ -966,7 +891,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
       {currentWord && mode === "word_hunt" && wordHuntGrid && (
         <section
           key={shakeKey}
-          className={`cge-card space-y-3 text-center ${
+          className={`gt-card space-y-5 rounded-3xl p-5 text-center sm:p-7 ${
             feedback === "wrong"
               ? "game-shake"
               : feedback === "correct"
@@ -974,39 +899,43 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                 : ""
           }`}
         >
-          <div className="space-y-1.5">
-            <span className="cge-pill-theme">{currentWord.theme}</span>
-            <p className="text-xs sm:text-sm font-bold text-[#6E5940]">
-              Kelimeyi harf tablosunda sürükleyerek veya dokunarak bul.
+          <div className="space-y-2">
+            <span className="inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-800">
+              {currentWord.theme}
+            </span>
+            <p className="gt-muted-text text-sm font-bold">
+              İpucunu oku, kelimeyi harf tablosunda sürükleyerek veya harflere
+              dokunarak bul.
             </p>
-            <div className="flex items-center justify-center gap-3 pt-1">
+            <div className="flex justify-center pt-1">
               <WordImageThumb
                 english={currentWord.word}
                 turkish={currentWord.turkishMeaning}
                 exampleSentence={fullSentence(currentWord)}
-                size="md"
-                className="border-[#D8C7A8] shadow-sm shrink-0"
+                size="lg"
+                className="border-[#DDD7C8] shadow-sm"
               />
-              <div className="text-left min-w-0">
-                <p className="game-text-safe text-base sm:text-lg font-extrabold text-[#322214]">
-                  {currentWord.englishDefinition}
-                </p>
-                <button
-                  type="button"
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    speak(currentWord.word, 0.9);
-                  }}
-                  className="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#E9F4D4] border border-[#9DC065] px-2.5 py-1 text-xs font-extrabold text-[#2F5511]"
-                >
-                  <Volume2 className="h-3.5 w-3.5" />
-                  Dinle
-                </button>
-              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <p
+                className="text-lg font-black sm:text-xl"
+                style={{ color: "var(--gt-text)" }}
+              >
+                {currentWord.englishDefinition}
+              </p>
+              <button
+                type="button"
+                onClick={() => speak(currentWord.word, 0.9)}
+                title="Aranan kelimeyi dinle"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100"
+              >
+                <Volume2 className="h-4 w-4" />
+                Kelimeyi Dinle
+              </button>
             </div>
           </div>
 
-          <div className="mx-auto inline-flex min-h-9 items-center justify-center rounded-xl border-2 border-[#A7CB67] bg-[#EEF8D6] px-4 py-1 font-mono text-sm sm:text-base font-black tracking-widest text-[#2D520E]">
+          <div className="mx-auto inline-flex min-h-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-1.5 font-mono text-base font-black tracking-widest text-emerald-800">
             {selectedCells.length > 0
               ? selectedCells
                   .map((key) => {
@@ -1021,68 +950,65 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
           </div>
 
           <div className="w-full overflow-x-auto pb-1">
-            <div
-              role="group"
-              aria-label="Kelime harf tablosu"
-              className="mx-auto grid w-full min-w-[270px] max-w-[520px] select-none touch-none gap-1"
-              style={{
-                gridTemplateColumns: `repeat(${wordHuntGrid.cols}, minmax(0, 1fr))`,
-              }}
-              onPointerMove={(event) => {
-                if (!isDraggingGrid) return;
-                const target = document.elementFromPoint(
-                  event.clientX,
-                  event.clientY
-                ) as HTMLElement | null;
-                const cid = target?.getAttribute("data-cell-id");
-                if (cid) handleCellPick(cid);
-              }}
-            >
-              {wordHuntGrid.cells.map((cell) => {
-                const cellId = `${cell.row}-${cell.column}`;
-                const selected = selectedCells.includes(cellId);
-                const isHintFirst =
-                  showHint && cellId === wordHuntGrid.firstCellId && !selected;
-                return (
-                  <button
-                    type="button"
-                    key={cellId}
-                    data-cell-id={cellId}
-                    disabled={feedback === "correct"}
-                    aria-label={`Satır ${cell.row + 1}, sütun ${cell.column + 1}, ${cell.letter} harfi`}
-                    aria-pressed={selected}
-                    onPointerDown={(event) => {
-                      event.preventDefault();
-                      setIsDraggingGrid(true);
+          <div
+            role="group"
+            aria-label="Kelime harf tablosu"
+            className="mx-auto grid w-full min-w-[290px] max-w-[540px] select-none touch-none gap-1 sm:gap-1.5"
+            style={{
+              gridTemplateColumns: `repeat(${wordHuntGrid.cols}, minmax(0, 1fr))`,
+            }}
+            onPointerMove={(event) => {
+              if (!isDraggingGrid) return;
+              const target = document.elementFromPoint(
+                event.clientX,
+                event.clientY
+              ) as HTMLElement | null;
+              const cid = target?.getAttribute("data-cell-id");
+              if (cid) handleCellPick(cid);
+            }}
+          >
+            {wordHuntGrid.cells.map((cell) => {
+              const cellId = `${cell.row}-${cell.column}`;
+              const selected = selectedCells.includes(cellId);
+              const isHintFirst =
+                showHint && cellId === wordHuntGrid.firstCellId && !selected;
+              return (
+                <button
+                  type="button"
+                  key={cellId}
+                  data-cell-id={cellId}
+                  disabled={feedback === "correct"}
+                  aria-label={`Satır ${cell.row + 1}, sütun ${cell.column + 1}, ${cell.letter} harfi`}
+                  aria-pressed={selected}
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    setIsDraggingGrid(true);
+                    handleCellPick(cellId);
+                  }}
+                  onPointerEnter={() => {
+                    if (isDraggingGrid) {
                       handleCellPick(cellId);
-                    }}
-                    onPointerEnter={() => {
-                      if (isDraggingGrid) {
-                        handleCellPick(cellId);
-                      }
-                    }}
-                    className={`cge-hunt-cell text-xs sm:text-base cursor-pointer ${
-                      selected
-                        ? "is-selected"
-                        : isHintFirst
-                          ? "is-hint"
-                          : ""
-                    }`}
-                  >
-                    {cell.letter}
-                  </button>
-                );
-              })}
-            </div>
+                    }
+                  }}
+                  className={`aspect-square min-w-0 cursor-pointer rounded-md sm:rounded-lg text-xs font-black transition-colors sm:text-base touch-none ${
+                    selected
+                      ? "bg-emerald-500 text-white shadow-sm"
+                      : isHintFirst
+                        ? "border-2 border-amber-400 bg-amber-100 text-amber-900"
+                        : "bg-slate-100 text-slate-800 hover:bg-emerald-100"
+                  }`}
+                >
+                  {cell.letter}
+                </button>
+              );
+            })}
+          </div>
           </div>
           {selectedCells.length > 0 && (
             <button
               type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                setSelectedCells([]);
-              }}
-              className="cge-action-cream px-4 py-1.5 text-xs"
+              onClick={() => setSelectedCells([])}
+              className="rounded-xl px-4 py-2 text-sm font-extrabold text-slate-500 hover:bg-slate-100"
             >
               Seçimi Temizle
             </button>
@@ -1093,7 +1019,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
       {mode === "matching" && (
         <section
           key={shakeKey}
-          className={`cge-card space-y-4 ${
+          className={`gt-card space-y-5 rounded-3xl p-5 sm:p-7 ${
             feedback === "wrong"
               ? "game-shake"
               : feedback === "correct"
@@ -1101,14 +1027,24 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                 : ""
           }`}
         >
-          <div className="space-y-1.5 text-center">
-            <span className="cge-pill-theme">5. Sınıf Kelime Eşleştirme</span>
-            <h2 className="text-base sm:text-lg font-extrabold text-[#322214]">
-              Açıklamayı doğru İngilizce kelimeyle eşleştir
+          <div className="space-y-2 text-center">
+            <span className="inline-flex rounded-full bg-[#FFFDF7] px-3 py-1 text-xs font-black text-[#202020]">
+              MEB 5. Sınıf Temaları
+            </span>
+            <h2 className="text-lg font-black" style={{ color: "var(--gt-text)" }}>
+              İngilizce açıklamayı doğru İngilizce kelimeyle eşleştir.
             </h2>
+            <p className="gt-muted-text text-sm font-semibold">
+              Önce soldan bir <strong style={{ color: "var(--gt-q-badge-bg)" }}>Soru (S)</strong>, sonra sağdan ona uyan{" "}
+              <strong style={{ color: "var(--gt-a-badge-bg)" }}>Cevap (C)</strong> kartına dokun.
+            </p>
           </div>
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-            <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            <div className="space-y-2.5">
+              <div className="gt-col-head gt-col-head--q">
+                <span className="gt-col-chip gt-col-chip--q">S</span>
+                <span>Soru · Açıklama</span>
+              </div>
               {words.map((word) => {
                 const done = matchedIds.includes(word.id);
                 const active = matchLeft === word.id;
@@ -1125,12 +1061,12 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                       setFeedback(null);
                       setFeedbackWordId(null);
                     }}
-                    className={`game-btn-3d game-text-safe min-h-[64px] w-full cursor-pointer rounded-2xl border-2 p-2.5 text-left font-bold ${
+                    className={`game-text-safe min-h-[64px] w-full cursor-pointer rounded-2xl border-2 p-2.5 sm:p-3 text-left font-bold transition-all touch-manipulation select-none ${
                       done
-                        ? "border-[#84B643] bg-[#EAF6D2] text-[#2B520E]"
+                        ? "border-emerald-500 bg-emerald-50 text-emerald-900 opacity-80"
                         : active
-                          ? "border-[#C85316] bg-[#FF823F] text-white shadow-[0_3px_0_#A3400D]"
-                          : "border-[#DAC7A4] bg-[#FFFDF7] text-[#352414] shadow-[0_3px_0_#C9B188] hover:border-[#D97A3A]"
+                          ? "gt-match-q is-selected"
+                          : "gt-match-q"
                     }`}
                   >
                     {word.englishDefinition}
@@ -1138,7 +1074,11 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                 );
               })}
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2.5">
+              <div className="gt-col-head gt-col-head--a">
+                <span className="gt-col-chip gt-col-chip--a">C</span>
+                <span>Cevap · Kelime</span>
+              </div>
               {matchingRightIds.map((id) => {
                 const word = words.find((item) => item.id === id);
                 if (!word) return null;
@@ -1153,10 +1093,10 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                         e.preventDefault();
                         selectMatchingWord(word.id);
                       }}
-                      className={`game-btn-3d game-text-safe flex min-h-[64px] flex-1 min-w-0 cursor-pointer flex-col sm:flex-row items-center justify-center gap-1.5 rounded-2xl border-2 p-2 text-center font-extrabold disabled:cursor-not-allowed disabled:opacity-60 ${
+                      className={`game-text-safe flex min-h-[64px] flex-1 min-w-0 cursor-pointer flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2.5 rounded-2xl border-2 p-2 text-center font-black transition-all touch-manipulation select-none ${
                         done
-                          ? "border-[#84B643] bg-[#EAF6D2] text-[#2B520E]"
-                          : "border-[#CBB38A] bg-[#FFF9ED] text-[#352414] shadow-[0_3px_0_#B89C70] hover:border-[#76AC36]"
+                          ? "border-emerald-500 bg-emerald-50 text-emerald-900 opacity-80"
+                          : "gt-match-a disabled:cursor-not-allowed disabled:opacity-65"
                       }`}
                     >
                       <WordImageThumb
@@ -1175,7 +1115,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                       }}
                       title={`${word.word} kelimesini dinle`}
                       aria-label={`${word.word} kelimesini dinle`}
-                      className="game-touch-target flex w-12 shrink-0 cursor-pointer items-center justify-center rounded-2xl border-2 border-[#D4BF99] bg-[#FFFDF7] text-[#47301C] shadow-[0_3px_0_#C2A97D]"
+                      className="gt-choice-btn flex min-h-[48px] w-12 shrink-0 cursor-pointer items-center justify-center rounded-2xl border-2 touch-manipulation"
                     >
                       <Volume2 className="h-4 w-4" />
                     </button>
@@ -1190,7 +1130,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
       {currentWord && mode === "letter_order" && (
         <section
           key={shakeKey}
-          className={`cge-card space-y-4 text-center ${
+          className={`gt-card space-y-5 rounded-3xl p-6 text-center sm:p-8 ${
             feedback === "wrong"
               ? "game-shake"
               : feedback === "correct"
@@ -1199,42 +1139,45 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
           }`}
         >
           <div className="space-y-2">
-            <span className="cge-pill-theme">{currentWord.theme}</span>
-            <p className="text-xs sm:text-sm font-bold text-[#6E5940]">
-              Harflere sırayla dokunarak doğru kelimeyi oluştur.
+            <span className="inline-flex rounded-full bg-pink-50 px-3 py-1 text-xs font-black text-pink-800">
+              {currentWord.theme}
+            </span>
+            <p className="gt-muted-text text-sm font-bold">
+              İpucuna göre harfleri sıraya koyarak kelimeyi oluştur.
             </p>
-            <div className="flex items-center justify-center gap-3 pt-1">
+            <div className="flex justify-center pt-1">
               <WordImageThumb
                 english={currentWord.word}
                 turkish={currentWord.turkishMeaning}
                 exampleSentence={fullSentence(currentWord)}
-                size="md"
-                className="border-[#D8C7A8] shadow-sm shrink-0"
+                size="lg"
+                className="border-[#DDD7C8] shadow-sm"
               />
-              <div className="text-left min-w-0">
-                <p className="game-text-safe text-base font-extrabold text-[#322214]">
-                  {currentWord.englishDefinition}
-                </p>
-                <button
-                  type="button"
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    speak(currentWord.word, 0.9);
-                  }}
-                  className="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#FFF3D8] border border-[#DEC083] px-2.5 py-1 text-xs font-extrabold text-[#5B3D00]"
-                >
-                  <Volume2 className="h-3.5 w-3.5" />
-                  Dinle
-                </button>
-              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <p
+                className="text-base font-bold"
+                style={{ color: "var(--gt-text)" }}
+              >
+                {currentWord.englishDefinition}
+              </p>
+              <button
+                type="button"
+                onClick={() => speak(currentWord.word, 0.9)}
+                title="Kelimeyi dinle"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-pink-50 px-3 py-1.5 text-xs font-extrabold text-pink-800 hover:bg-pink-100"
+              >
+                <Volume2 className="h-4 w-4" />
+                Dinle
+              </button>
             </div>
           </div>
-          <div className="flex min-h-14 flex-wrap items-center justify-center gap-x-2 gap-y-1.5 rounded-2xl border-2 border-[#D8C094] bg-[#FFF8E6] px-3 py-2.5 font-mono text-xl font-black tracking-wider text-[#3C240C] break-words sm:text-2xl">
+          <div className="flex min-h-16 flex-wrap items-center justify-center gap-x-2 gap-y-1.5 rounded-2xl border-2 border-[#DDD7C8] bg-[#FFFDF7] px-3 py-3 font-mono text-xl font-black tracking-wider text-[#202020] break-words sm:px-4 sm:text-2xl">
             {selectedSpelling
               ? selectedSpelling.split(" ").map((wordChunk, wIdx) => (
                   <span
                     key={wIdx}
-                    className="inline-block whitespace-nowrap rounded-lg bg-white/90 px-2 py-0.5 shadow-sm"
+                    className="inline-block whitespace-nowrap rounded-lg bg-white/80 px-2 py-0.5"
                   >
                     {wordChunk}
                   </span>
@@ -1273,7 +1216,11 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                       }
                     }
                   }}
-                  className="cge-letter-tile h-12 w-12 cursor-pointer text-lg"
+                  className={`min-h-[48px] min-w-[48px] h-12 w-12 cursor-pointer rounded-xl border-2 text-lg font-black shadow-sm transition touch-manipulation select-none ${
+                    used
+                      ? "border-slate-200 bg-slate-100 text-slate-300"
+                      : "border-pink-300 bg-white text-slate-800 hover:bg-pink-50 active:scale-95"
+                  }`}
                 >
                   {tile.letter.toUpperCase()}
                 </button>
@@ -1281,7 +1228,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
             })}
           </div>
           {selectedLetters.length > 0 && feedback !== "correct" && (
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <div className="flex items-center justify-center gap-3">
               <button
                 type="button"
                 onPointerDown={(e) => {
@@ -1289,10 +1236,10 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                   playTapSfx();
                   setSelectedLetters((prev) => prev.slice(0, -1));
                 }}
-                className="cge-action-cream inline-flex items-center gap-1.5 px-4 py-2 text-xs"
+                className="inline-flex min-h-[48px] items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-extrabold text-slate-600 hover:bg-slate-100 touch-manipulation"
               >
                 <Undo2 className="h-4 w-4" />
-                Geri Al
+                Son Harfi Geri Al
               </button>
               <button
                 type="button"
@@ -1301,9 +1248,9 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                   playTapSfx();
                   setSelectedLetters([]);
                 }}
-                className="cge-action-cream px-4 py-2 text-xs"
+                className="min-h-[48px] rounded-xl px-4 py-2 text-sm font-extrabold text-slate-500 hover:bg-slate-100 touch-manipulation"
               >
-                Temizle
+                Harfleri Temizle
               </button>
             </div>
           )}
@@ -1382,12 +1329,11 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
       {speechUnavailable && (
         <p
           role="status"
-          className="text-center text-xs font-semibold text-[#7A6144]"
+          className="text-center text-xs font-semibold text-slate-500"
         >
           Bu tarayıcıda sesli okuma desteklenmiyor. Oyuna devam edebilirsin.
         </p>
       )}
-      </div>
     </div>
   );
 }
@@ -1408,7 +1354,7 @@ function WordChoices({
   onChoose: (choice: string) => void;
 }) {
   return (
-    <div className="grid gap-2.5 sm:grid-cols-2">
+    <div className="grid gap-3 sm:grid-cols-2">
       {options.map((option, index) => {
         const Icon = showIcons ? getWordIcon(option, curriculumData) : null;
         const matched = showImages
@@ -1426,7 +1372,7 @@ function WordChoices({
                 e.preventDefault();
                 onChoose(option);
               }}
-              className="cge-choice-btn game-text-safe flex flex-1 min-w-0 cursor-pointer items-center justify-center gap-2.5 p-2.5 disabled:cursor-not-allowed disabled:opacity-70"
+              className="gt-choice-btn game-text-safe flex min-h-[56px] flex-1 min-w-0 cursor-pointer items-center justify-center gap-2.5 rounded-2xl border-2 p-3 font-extrabold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 touch-manipulation select-none"
             >
               {showImages ? (
                 <WordImageThumb
@@ -1435,11 +1381,11 @@ function WordChoices({
                   exampleSentence={matched ? fullSentence(matched) : null}
                   size="sm"
                   fallback={
-                    Icon ? <Icon className="h-5 w-5 text-[#47301C]" /> : null
+                    Icon ? <Icon className="h-5 w-5" /> : null
                   }
                 />
               ) : (
-                Icon && <Icon className="h-5 w-5 text-[#47301C]" />
+                Icon && <Icon className="h-5 w-5" />
               )}
               <span className="game-text-safe">{option}</span>
             </button>
@@ -1451,7 +1397,7 @@ function WordChoices({
               }}
               title={`${option} kelimesini dinle`}
               aria-label={`${option} kelimesini dinle`}
-              className="game-touch-target flex w-12 shrink-0 cursor-pointer items-center justify-center rounded-2xl border-2 border-[#D4BF99] bg-[#FFFDF7] text-[#47301C] shadow-[0_3px_0_#C2A97D] hover:bg-[#FFF4DC]"
+              className="gt-choice-btn flex min-h-[48px] min-w-[48px] w-13 shrink-0 cursor-pointer items-center justify-center rounded-2xl border-2 transition touch-manipulation"
             >
               <Volume2 className="h-5 w-5" />
             </button>

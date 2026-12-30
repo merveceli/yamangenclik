@@ -14,6 +14,8 @@ import {
   playWrongSfx,
 } from "@/games/audio";
 import type { LeaderboardEntry } from "@/app/api/student/games/leaderboard/route";
+import { useGameTheme } from "@/lib/games/game-themes";
+import GameThemePicker from "@/components/games/GameThemePicker";
 import "./StudioGamePlayers.css";
 
 export interface StudioGameOutcome {
@@ -60,6 +62,7 @@ export function StudioMatchingGame({
   onComplete?: (outcome: StudioGameOutcome) => void;
 }) {
   const opts = options ?? DEFAULT_GAME_OPTIONS;
+  const { themeId, setTheme } = useGameTheme();
   const [round, setRound] = useState(1);
   const [selectedEnId, setSelectedEnId] = useState<string | null>(null);
   const [matchedIds, setMatchedIds] = useState<string[]>([]);
@@ -181,7 +184,17 @@ export function StudioMatchingGame({
     deck.length > 0 ? Math.round((matchedIds.length / deck.length) * 100) : 0;
 
   return (
-    <div className="sgp-card">
+    <div className="sgp-card" data-game-theme={themeId}>
+      <div className="sgp-theme-row">
+        <span className="sgp-match-legend">
+          <span className="gt-col-chip gt-col-chip--q" style={{ marginRight: 5 }}>S</span>
+          Soru (İngilizce) ·{" "}
+          <span className="gt-col-chip gt-col-chip--a" style={{ marginRight: 5 }}>C</span>
+          Cevap (Türkçe)
+        </span>
+        <GameThemePicker themeId={themeId} onSelect={setTheme} compact />
+      </div>
+
       <div className="sgp-hud">
         <div className="sgp-hud-group">
           <span className="sgp-hud-pill is-lime">⭐ {score} Puan</span>
@@ -243,8 +256,11 @@ export function StudioMatchingGame({
           )}
 
           <div className="sgp-match-grid">
-            <div className="sgp-match-col">
-              <div className="sgp-match-col-label">İngilizce Kelime</div>
+            <div className="sgp-match-col is-question-col">
+              <div className="sgp-match-col-label is-question">
+                <span className="gt-col-chip gt-col-chip--q">S</span>
+                <span>Soru · İngilizce</span>
+              </div>
               {deck.map((word) => {
                 const isMatched = matchedIds.includes(word.id);
                 const isSelected = selectedEnId === word.id;
@@ -254,40 +270,26 @@ export function StudioMatchingGame({
                     key={`en-${word.id}`}
                     type="button"
                     disabled={isMatched}
-                    className={`sgp-match-item ${isSelected ? "is-selected" : ""} ${
+                    className={`sgp-match-item is-question ${isSelected ? "is-selected" : ""} ${
                       isMatched ? "is-matched" : ""
                     } ${isWrong ? "is-wrong" : ""}`}
                     onClick={() => handleSelectEn(word)}
                   >
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                      {opts.useImages !== false && word.imageUrl ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={word.imageUrl}
-                          alt={word.en}
-                          referrerPolicy="no-referrer"
-                          style={{
-                            width: 30,
-                            height: 30,
-                            borderRadius: 7,
-                            objectFit: "cover",
-                            border: "1px solid #e2dac9",
-                            flexShrink: 0,
-                          }}
-                        />
-                      ) : word.emoji ? (
-                        `${word.emoji} `
-                      ) : null}
+                    <span>
+                      {word.emoji ? `${word.emoji} ` : ""}
                       {word.en}
                     </span>
-                    <Volume2 size={15} opacity={0.55} />
+                    <Volume2 size={15} opacity={0.7} />
                   </button>
                 );
               })}
             </div>
 
-            <div className="sgp-match-col">
-              <div className="sgp-match-col-label">Türkçe Anlam</div>
+            <div className="sgp-match-col is-answer-col">
+              <div className="sgp-match-col-label is-answer">
+                <span className="gt-col-chip gt-col-chip--a">C</span>
+                <span>Cevap · Türkçe</span>
+              </div>
               {trOrder.map((word) => {
                 const isMatched = matchedIds.includes(word.id);
                 const isWrong = wrongPair?.trId === word.id;
@@ -296,7 +298,7 @@ export function StudioMatchingGame({
                     key={`tr-${word.id}`}
                     type="button"
                     disabled={isMatched}
-                    className={`sgp-match-item ${isMatched ? "is-matched" : ""} ${
+                    className={`sgp-match-item is-answer ${isMatched ? "is-matched" : ""} ${
                       isWrong ? "is-wrong" : ""
                     }`}
                     onClick={() => handleSelectTr(word)}
@@ -328,6 +330,7 @@ export function StudioQuizMarathonGame({
   onComplete?: (outcome: StudioGameOutcome) => void;
 }) {
   const opts = options ?? DEFAULT_GAME_OPTIONS;
+  const { themeId, setTheme } = useGameTheme();
   const [round, setRound] = useState(1);
   const [index, setIndex] = useState(0);
   const [chosenId, setChosenId] = useState<string | null>(null);
@@ -450,7 +453,14 @@ export function StudioQuizMarathonGame({
       : 0;
 
   return (
-    <div className="sgp-card">
+    <div className="sgp-card" data-game-theme={themeId}>
+      <div className="sgp-theme-row">
+        <span className="sgp-match-legend">
+          Quiz Maratonu · Sorular ve cevaplar renklerle ayrılmıştır
+        </span>
+        <GameThemePicker themeId={themeId} onSelect={setTheme} compact />
+      </div>
+
       <div className="sgp-hud">
         <div className="sgp-hud-group">
           <span className="sgp-hud-pill is-lime">⭐ {score} Puan</span>
@@ -505,27 +515,11 @@ export function StudioQuizMarathonGame({
         <>
           <div className="sgp-quiz-prompt">
             <span className="sgp-quiz-kicker">Doğru Türkçe Anlamı Seç</span>
-            {opts.useImages !== false && current.target.imageUrl ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={current.target.imageUrl}
-                alt={current.target.en}
-                referrerPolicy="no-referrer"
-                style={{
-                  width: 120,
-                  height: 92,
-                  borderRadius: 12,
-                  objectFit: "cover",
-                  border: "1px solid #e2dac9",
-                  margin: "8px auto",
-                  display: "block",
-                }}
-              />
-            ) : current.target.emoji ? (
+            {current.target.emoji && (
               <div className="sgp-quiz-emoji" aria-hidden="true">
                 {current.target.emoji}
               </div>
-            ) : null}
+            )}
             <h2 className="sgp-quiz-word">{current.target.en}</h2>
             <button
               type="button"
@@ -576,6 +570,7 @@ export function StudioLeaderboard({
   activityId: string;
   refreshKey?: number;
 }) {
+  const { themeId } = useGameTheme();
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loaded, setLoaded] = useState(false);
 
@@ -604,12 +599,12 @@ export function StudioLeaderboard({
   if (!loaded || entries.length === 0) return null;
 
   return (
-    <section className="sgp-leaderboard" aria-label="Liderlik tablosu">
+    <section className="sgp-leaderboard" data-game-theme={themeId} aria-label="Liderlik tablosu">
       <div className="sgp-lb-head">
         <h3 className="sgp-lb-title">
           <Trophy size={18} color="#FF7139" /> Liderlik Tablosu
         </h3>
-        <span style={{ fontSize: 12, fontWeight: 700, color: "#6b655a" }}>
+        <span style={{ fontSize: 12, fontWeight: 700, color: "var(--gt-text-muted)" }}>
           İlk {entries.length}
         </span>
       </div>

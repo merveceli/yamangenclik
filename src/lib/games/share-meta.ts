@@ -20,26 +20,15 @@ export interface ArcadeGameShareMeta {
 }
 
 const MODE_LABELS: Record<ArcadeGameTargetSlug, { label: string; badge: string; accent: string }> = {
-  all: { label: "İngilizce Kelime Oyunu", badge: "Çoklu Mod", accent: "#FF7139" },
+  all: { label: "İngilizce Kelime Oyunu", badge: "5 Oyun Modu", accent: "#FF7139" },
   "balon-patlat": { label: "Balon Patlat", badge: "Balon Patlat", accent: "#FF7139" },
   "kostebek-yakala": { label: "Köstebek Yakala", badge: "Köstebek Yakala", accent: "#0F7A3E" },
   "labirent-avcisi": { label: "Labirent Avcısı", badge: "Labirent Avcısı", accent: "#D97706" },
-  "ucak-yolculugu": { label: "Uçak Yolculuğu", badge: "Uçak Yolculuğu", accent: "#B45309" },
+  "ucak-yolculugu": { label: "Uçak Yolculuğu", badge: "Uçak Yolculuğu", accent: "#0E7490" },
   "hafiza-kartlari": { label: "Hafıza Kartları", badge: "Hafıza Kartları", accent: "#0F7A3E" },
-  "kacis-odasi": { label: "Kaçış Odası", badge: "Kaçış Odası", accent: "#0F5E5B" },
-  "kisa-cevap": { label: "Kısa Cevap", badge: "Kısa Cevap", accent: "#C2410C" },
-  "blok-cek": { label: "Blok Çek", badge: "Blok Çek", accent: "#C9880C" },
-  "kart-yarisi": { label: "Kart Yarışı", badge: "Kart Yarışı", accent: "#E05D25" },
-  "patron-savasi": { label: "Patron Savaşı", badge: "Boss Battle", accent: "#9A3412" },
-  matching: { label: "Kelime Eşleştirme", badge: "Eşleştirme", accent: "#B45309" },
-  quiz_marathon: { label: "Çoktan Seçmeli Test", badge: "Test", accent: "#C2410C" },
-  "bosluk-doldurma": { label: "Boşluk Doldurma", badge: "Boşluk Doldurma", accent: "#FF7139" },
-  word_search: { label: "Kelime Avı", badge: "Kelime Avı", accent: "#3F6212" },
-  "bilgi-kartlari": { label: "Bilgi Kartları", badge: "Bilgi Kartları", accent: "#4D7C0F" },
-  true_false: { label: "Doğru / Yanlış", badge: "Doğru/Yanlış", accent: "#0F766E" },
-  ordering: { label: "Sıralama Oyunu", badge: "Sıralama", accent: "#9A3412" },
-  grouping: { label: "Kelime Gruplandırma", badge: "Gruplandırma", accent: "#65A30D" },
-  crossword: { label: "Bulmaca", badge: "Bulmaca", accent: "#A16207" },
+  matching: { label: "Eşleştirme", badge: "Eşleştirme", accent: "#1D4ED8" },
+  quiz_marathon: { label: "Quiz Maratonu", badge: "Quiz Maratonu", accent: "#7C3AED" },
+  "bosluk-doldurma": { label: "Grammar Boşluk Doldurma", badge: "Grammar Testi", accent: "#FF7139" },
 };
 
 const DIFFICULTY_LABELS: Record<string, string> = {
@@ -55,9 +44,8 @@ function truncate(text: string, maxLen: number): string {
 }
 
 export function getArcadeGameShareMeta(pack: ArcadeGamePack): ArcadeGameShareMeta {
-  const mode = pack.payload.mode ?? "vocab";
   const isGrammar =
-    mode === "grammar_fill" ||
+    pack.payload.mode === "grammar_fill" ||
     pack.payload.gameSlug === "bosluk-doldurma";
 
   const modeSlug: ArcadeGameTargetSlug = isGrammar
@@ -74,26 +62,12 @@ export function getArcadeGameShareMeta(pack: ArcadeGamePack): ArcadeGameShareMet
     : undefined;
   const unitLabel = unitMeta
     ? `${unitMeta.number}. Ünite: ${unitMeta.titleTr}`
-    : pack.payload.topic?.trim() || null;
+    : null;
 
-  const itemCount =
-    mode === "grammar_fill"
-      ? (pack.payload.grammarQuestions?.length ?? pack.questionCount)
-      : mode === "true_false"
-        ? (pack.payload.trueFalseItems?.length ?? pack.questionCount)
-        : mode === "ordering"
-          ? (pack.payload.orderingItems?.length ?? pack.questionCount)
-          : mode === "grouping"
-            ? (pack.payload.groupingItems?.length ?? pack.questionCount)
-            : mode === "crossword"
-              ? (pack.payload.crosswordItems?.length ?? pack.questionCount)
-              : (pack.payload.words.length || pack.questionCount);
-  const itemCountLabel =
-    mode === "grouping"
-      ? `${itemCount} grup`
-      : mode === "vocab"
-        ? `${itemCount} kelime`
-        : `${itemCount} soru`;
+  const itemCount = isGrammar
+    ? (pack.payload.grammarQuestions?.length ?? pack.questionCount)
+    : (pack.payload.words.length || pack.questionCount);
+  const itemCountLabel = isGrammar ? `${itemCount} soru` : `${itemCount} kelime`;
 
   const rawNotes = pack.payload.notes?.replace(/\s+/g, " ").trim() || "";
   const notesPreview = rawNotes ? truncate(rawNotes, 90) : null;
@@ -101,8 +75,8 @@ export function getArcadeGameShareMeta(pack: ArcadeGamePack): ArcadeGameShareMet
   const baseTitle = truncate(pack.title, 48);
   const ogTitle =
     modeSlug !== "all" && !baseTitle.toLowerCase().includes(modeInfo.label.toLowerCase())
-      ? `${baseTitle} – ${modeInfo.label} | Yaman Gençlik`
-      : `${baseTitle} | Yaman Gençlik`;
+      ? `${baseTitle} – ${modeInfo.label} | PuhuLingo`
+      : `${baseTitle} | PuhuLingo`;
 
   const detailParts = [
     unitLabel,
@@ -133,19 +107,11 @@ export function getArcadeGameShareMeta(pack: ArcadeGamePack): ArcadeGameShareMet
       )
         .slice(0, 3)
         .map((t) => truncate(t, 28))
-    : mode === "true_false"
-      ? (pack.payload.trueFalseItems ?? []).slice(0, 3).map((x) => truncate(x.statement, 28))
-      : mode === "ordering"
-        ? (pack.payload.orderingItems ?? []).slice(0, 3).map((x) => truncate(x.prompt, 28))
-        : mode === "grouping"
-          ? (pack.payload.groupingItems ?? []).slice(0, 3).map((x) => truncate(x.name, 28))
-          : mode === "crossword"
-            ? (pack.payload.crosswordItems ?? []).slice(0, 3).map((x) => truncate(x.clue, 28))
-            : pack.payload.words
-                .slice(0, 3)
-                .map((w) => truncate(`${w.en} — ${w.tr}`, 28));
+    : pack.payload.words
+        .slice(0, 3)
+        .map((w) => truncate(`${w.en} — ${w.tr}`, 28));
 
-  const altText = `${pack.title} (${modeInfo.label}, ${itemCountLabel}) – Yaman Gençlik English Studio`;
+  const altText = `${pack.title} (${modeInfo.label}, ${itemCountLabel}) – PuhuLingo English Studio`;
 
   const parsedDate = Date.parse(pack.createdAt);
   const cacheVersion = Number.isFinite(parsedDate)
