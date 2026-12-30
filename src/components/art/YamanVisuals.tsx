@@ -23,7 +23,7 @@ export function HeroWorld({ className = "" }: { className?: string }) {
   return (
     <svg
       role="img"
-      aria-label="PuhuLingo English Studio vitrin görseli"
+      aria-label="English Club vitrin görseli"
       viewBox="0 0 560 440"
       className={className}
       fill="none"
@@ -64,7 +64,7 @@ export function HeroWorld({ className = "" }: { className?: string }) {
 
       {/* Editorial top index line */}
       <text x="28" y="38" fill="#C5EF54" fontFamily="monospace" fontSize="11" fontWeight="700" letterSpacing="2">
-        ISSUE 05 · ENGLISH STUDIO
+        ISSUE 05 · ENGLISH CLUB
       </text>
       <circle cx="516" cy="34" r="5" fill="#FF7139" />
       <line x1="28" y1="50" x2="532" y2="50" stroke="#F6F3EA" strokeOpacity="0.14" />
@@ -360,7 +360,7 @@ export function GameCover({
             fontWeight="700"
             letterSpacing="2"
           >
-            PUHULINGO · ARCADE
+            ENGLISH CLUB · ARCADE
           </text>
         </g>
       )}

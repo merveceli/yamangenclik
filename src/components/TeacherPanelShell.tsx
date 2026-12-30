@@ -183,10 +183,10 @@ export default function TeacherPanelShell({
         <div className="tps-topnav-inner">
           <Link href="/ogretmen" className="tps-brand">
             <span className="tps-brand-dot" aria-hidden="true">
-              PL
+              EC
             </span>
             <span className="tps-brand-text">
-              <span className="tps-brand-title">PuhuLingo</span>
+              <span className="tps-brand-title">English Club</span>
               <span className="tps-brand-sub">Öğretmen Paneli</span>
             </span>
           </Link>
@@ -226,10 +226,10 @@ export default function TeacherPanelShell({
       <header className="tps-mobile-top">
         <Link href="/ogretmen" className="tps-brand">
           <span className="tps-brand-dot" aria-hidden="true">
-            PL
+            EC
           </span>
           <span className="tps-brand-text">
-            <span className="tps-brand-title">PuhuLingo</span>
+            <span className="tps-brand-title">English Club</span>
             <span className="tps-brand-sub">Öğretmen</span>
           </span>
         </Link>

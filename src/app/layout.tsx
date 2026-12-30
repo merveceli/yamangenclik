@@ -28,25 +28,25 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "PuhuLingo | English Studio",
+  title: "English Club",
   description:
     "Yaman Dede İmam Hatip Ortaokulu 5. sınıf öğrencileri için İngilizce öğrenme platformu.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "PuhuLingo",
+    title: "English Club",
   },
   openGraph: {
     type: "website",
     locale: "tr_TR",
-    siteName: "PuhuLingo | English Studio",
-    title: "PuhuLingo | English Studio",
+    siteName: "English Club",
+    title: "English Club",
     description:
       "Yaman Dede İmam Hatip Ortaokulu 5. sınıf öğrencileri için etkileşimli İngilizce kelime ve grammar oyunları.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "PuhuLingo | English Studio",
+    title: "English Club",
     description:
       "Yaman Dede İmam Hatip Ortaokulu 5. sınıf öğrencileri için etkileşimli İngilizce kelime ve grammar oyunları.",
   },

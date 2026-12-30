@@ -75,8 +75,8 @@ export function getArcadeGameShareMeta(pack: ArcadeGamePack): ArcadeGameShareMet
   const baseTitle = truncate(pack.title, 48);
   const ogTitle =
     modeSlug !== "all" && !baseTitle.toLowerCase().includes(modeInfo.label.toLowerCase())
-      ? `${baseTitle} – ${modeInfo.label} | PuhuLingo`
-      : `${baseTitle} | PuhuLingo`;
+      ? `${baseTitle} – ${modeInfo.label} | English Club`
+      : `${baseTitle} | English Club`;
 
   const detailParts = [
     unitLabel,
@@ -111,7 +111,7 @@ export function getArcadeGameShareMeta(pack: ArcadeGamePack): ArcadeGameShareMet
         .slice(0, 3)
         .map((w) => truncate(`${w.en} — ${w.tr}`, 28));
 
-  const altText = `${pack.title} (${modeInfo.label}, ${itemCountLabel}) – PuhuLingo English Studio`;
+  const altText = `${pack.title} (${modeInfo.label}, ${itemCountLabel}) – English Club`;
 
   const parsedDate = Date.parse(pack.createdAt);
   const cacheVersion = Number.isFinite(parsedDate)

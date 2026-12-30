@@ -170,13 +170,13 @@ export default function SharedGamePlayerClient({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/school/logo.png"
-              alt="PuhuLingo"
+              alt="English Club"
               referrerPolicy="no-referrer"
               className="w-9 h-9 rounded-xl bg-white object-contain p-0.5"
             />
             <div>
               <div className="text-sm font-black text-white leading-tight">
-                PuhuLingo
+                English Club
               </div>
               <div className="text-[11px] font-bold text-[#C5EF54]">
                 Oyun &amp; Ödev Stüdyosu

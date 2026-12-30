@@ -221,10 +221,10 @@ export async function GET(
             )}
             <div style={{ display: "flex", flexDirection: "column" }}>
               <span style={{ fontSize: "30px", fontWeight: 700, color: "#FFFFFF" }}>
-                PuhuLingo
+                English Club
               </span>
               <span style={{ fontSize: "20px", fontWeight: 700, color: "#C5EF54" }}>
-                English Studio · 5. Sınıf
+                Yaman Dede İHO · 5. Sınıf
               </span>
             </div>
           </div>
@@ -344,7 +344,7 @@ export async function GET(
                   lineHeight: 1.15,
                 }}
               >
-                PuhuLingo
+                English Club
               </span>
               <span
                 style={{
@@ -354,7 +354,7 @@ export async function GET(
                   marginTop: "2px",
                 }}
               >
-                English Studio · Yaman Dede İHO
+                Yaman Dede İHO · 5. Sınıf
               </span>
             </div>
           </div>

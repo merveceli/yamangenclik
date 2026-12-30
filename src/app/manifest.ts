@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "PuhuLingo | English Studio",
-    short_name: "PuhuLingo",
+    name: "English Club",
+    short_name: "English Club",
     description:
       "Yaman Dede İmam Hatip Ortaokulu 5. sınıf öğrencileri için etkileşimli İngilizce kelime ve grammar oyunları.",
     start_url: "/",

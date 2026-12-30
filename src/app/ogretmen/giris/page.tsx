@@ -63,7 +63,7 @@ export default function TeacherLoginPage() {
             <div className="w-12 h-12 rounded-2xl bg-white border-2 border-[#0F7A3E]/25 p-1 flex items-center justify-center shadow-sm shrink-0">
               <img
                 src="/images/school/logo.png"
-                alt="PuhuLingo"
+                alt="English Club"
                 className="w-full h-full object-contain"
               />
             </div>
@@ -72,7 +72,7 @@ export default function TeacherLoginPage() {
                 Öğretmen Paneli Girişi
               </h1>
               <p className="text-sm text-slate-500 font-semibold">
-                PuhuLingo • Sınıf Yönetimi
+                English Club • Sınıf Yönetimi
               </p>
             </div>
           </div>

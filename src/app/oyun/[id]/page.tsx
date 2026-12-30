@@ -38,16 +38,16 @@ export async function generateMetadata({
     const fallbackOgImageUrl = `${origin}/api/og/game/${encodeURIComponent(id)}`;
     return {
       metadataBase,
-      title: "Oyun Bulunamadı | PuhuLingo",
+      title: "Oyun Bulunamadı | English Club",
       description:
-        "Bu oyun yayından kaldırılmış veya bağlantı hatalı olabilir. PuhuLingo English Studio oyunlarını keşfet.",
+        "Bu oyun yayından kaldırılmış veya bağlantı hatalı olabilir. English Club oyunlarını keşfet.",
       robots: { index: false, follow: false },
       openGraph: {
         type: "website",
         locale: "tr_TR",
-        siteName: "PuhuLingo | English Studio",
+        siteName: "English Club",
         url: shareUrl,
-        title: "Oyun Bulunamadı | PuhuLingo",
+        title: "Oyun Bulunamadı | English Club",
         description:
           "Bu oyun yayından kaldırılmış veya bağlantı hatalı olabilir.",
         images: [
@@ -59,13 +59,13 @@ export async function generateMetadata({
             width: 1200,
             height: 630,
             type: "image/png",
-            alt: "PuhuLingo | English Studio",
+            alt: "English Club",
           },
         ],
       },
       twitter: {
         card: "summary_large_image",
-        title: "Oyun Bulunamadı | PuhuLingo",
+        title: "Oyun Bulunamadı | English Club",
         description:
           "Bu oyun yayından kaldırılmış veya bağlantı hatalı olabilir.",
         images: [fallbackOgImageUrl],
@@ -86,7 +86,7 @@ export async function generateMetadata({
     openGraph: {
       type: "website",
       locale: "tr_TR",
-      siteName: "PuhuLingo | English Studio",
+      siteName: "English Club",
       url: shareUrl,
       title: meta.ogTitle,
       description: meta.ogDescription,
@@ -164,7 +164,7 @@ export default async function SharedPublicGamePage({
     isAccessibleForFree: true,
     provider: {
       "@type": "Organization",
-      name: "Yaman Dede İmam Hatip Ortaokulu – PuhuLingo English Studio",
+      name: "Yaman Dede İmam Hatip Ortaokulu – English Club",
     },
   };
 

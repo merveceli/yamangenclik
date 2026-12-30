@@ -403,7 +403,7 @@ export default function TeacherStudentImport({
             href={
               "data:text/csv;charset=utf-8,%EF%BB%BFOkul%20No,Ad,Soyad,S%C4%B1n%C4%B1f,Cinsiyet"
             }
-            download="puhulingo-ogrenci-sablonu.csv"
+            download="english-club-ogrenci-sablonu.csv"
             className="inline-flex text-xs font-extrabold text-[#202020] underline underline-offset-4"
           >
             Boş CSV şablonunu indir
