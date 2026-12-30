@@ -163,6 +163,7 @@ export interface TrueFalseItem {
   statement: string;
   isTrue: boolean;
   explanation?: string;
+  imageUrl?: string;
 }
 
 export interface OrderingItem {
@@ -170,6 +171,8 @@ export interface OrderingItem {
   prompt: string;
   items: string[];
   explanation?: string;
+  hint?: string;
+  imageUrl?: string;
 }
 
 export interface GroupingItem {
