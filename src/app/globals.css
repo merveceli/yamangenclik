@@ -2,6 +2,12 @@
 @import "../styles/tokens.css";
 @import "../styles/games-theme.css";
 
+:root {
+  --font-dm-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-bricolage: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sora: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
 @theme inline {
   --color-background: var(--bg-canvas);
   --color-foreground: var(--text-primary);

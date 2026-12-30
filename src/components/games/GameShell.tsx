@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Sora, DM_Sans } from "next/font/google";
 import {
   ArrowLeft,
   Flame,
@@ -24,18 +23,6 @@ import {
 } from "@/components/games/ArcadeGameContext";
 import { useGameTheme } from "@/lib/games/game-themes";
 import GameThemePicker from "@/components/games/GameThemePicker";
-
-const sora = Sora({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
-  variable: "--font-sora",
-});
-
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-dm-sans",
-});
 
 export interface GameShellProps {
   title: string;
@@ -143,7 +130,7 @@ export default function GameShell({
       style={{
         background: "var(--gt-bg)",
       }}
-      className={`${sora.variable} ${dmSans.variable} game-stage-viewport font-[family-name:var(--font-dm-sans)] text-[14px] flex flex-col game-touch-stage transition-colors duration-200 ${
+      className={`game-stage-viewport font-[family-name:var(--font-dm-sans)] text-[14px] flex flex-col game-touch-stage transition-colors duration-200 ${
         isMeadow ? "text-[#3A2112]" : "text-white"
       }`}
     >
