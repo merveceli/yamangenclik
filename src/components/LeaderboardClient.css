@@ -770,10 +770,8 @@
   border: 1.5px solid #d7cfbc;
   background-color: #f6f3ea;
   color: #202020;
-  min-width: 44px;
-  min-height: 44px;
-  width: 44px;
-  height: 44px;
+  width: 34px;
+  height: 34px;
   border-radius: 10px;
   display: flex;
   align-items: center;

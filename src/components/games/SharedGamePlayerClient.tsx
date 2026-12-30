@@ -19,14 +19,8 @@ import {
   StudioQuizMarathonGame,
   type StudioGameOutcome,
 } from "@/components/games/StudioGamePlayers";
-import {
-  StudioCrosswordGame,
-  StudioFlashcardDeckGame,
-  StudioGroupingGame,
-  StudioOrderingGame,
-  StudioTrueFalseGame,
-  StudioWordSearchGame,
-} from "@/components/games/ExtendedGamePlayers";
+import { useGameTheme } from "@/lib/games/game-themes";
+import GameThemePicker from "@/components/games/GameThemePicker";
 
 const BalonPatlatGame = dynamic(
   () => import("@/games/balon-patlat/BalonPatlatGame"),
@@ -48,56 +42,22 @@ const HafizaKartlariGame = dynamic(
   () => import("@/games/hafiza-kartlari/HafizaKartlariGame"),
   { ssr: false }
 );
-const KacisOdasiGame = dynamic(
-  () => import("@/games/kacis-odasi/KacisOdasiGame"),
-  { ssr: false }
-);
-const KisaCevapGame = dynamic(
-  () => import("@/games/kisa-cevap/KisaCevapGame"),
-  { ssr: false }
-);
-const BlokCekGame = dynamic(
-  () => import("@/games/blok-cek/BlokCekGame"),
-  { ssr: false }
-);
-const KartYarisiGame = dynamic(
-  () => import("@/games/kart-yarisi/KartYarisiGame"),
-  { ssr: false }
-);
-const PatronSavasiGame = dynamic(
-  () => import("@/games/patron-savasi/PatronSavasiGame"),
-  { ssr: false }
-);
 
 type VocabSlug =
   | "kostebek-yakala"
   | "balon-patlat"
   | "hafiza-kartlari"
-  | "bilgi-kartlari"
-  | "word_search"
-  | "kacis-odasi"
-  | "kisa-cevap"
-  | "blok-cek"
-  | "kart-yarisi"
-  | "patron-savasi"
   | "matching"
   | "quiz_marathon"
   | "labirent-avcisi"
   | "ucak-yolculugu";
 
 const VOCAB_MODES: Array<{ slug: VocabSlug; label: string }> = [
-  { slug: "quiz_marathon", label: "Quiz" },
-  { slug: "matching", label: "Eşleştirme" },
-  { slug: "word_search", label: "Kelime Avı" },
-  { slug: "hafiza-kartlari", label: "Hafıza" },
-  { slug: "bilgi-kartlari", label: "Bilgi Kartları" },
-  { slug: "balon-patlat", label: "Balon Patlat" },
   { slug: "kostebek-yakala", label: "Köstebek" },
-  { slug: "kacis-odasi", label: "Kaçış Odası" },
-  { slug: "kisa-cevap", label: "Kısa Cevap" },
-  { slug: "blok-cek", label: "Blok Çek" },
-  { slug: "kart-yarisi", label: "Kart Yarışı" },
-  { slug: "patron-savasi", label: "Patron Savaşı" },
+  { slug: "balon-patlat", label: "Balon Patlat" },
+  { slug: "hafiza-kartlari", label: "Hafıza" },
+  { slug: "matching", label: "Eşleştirme" },
+  { slug: "quiz_marathon", label: "Quiz" },
   { slug: "labirent-avcisi", label: "Labirent" },
   { slug: "ucak-yolculugu", label: "Uçak" },
 ];
@@ -111,32 +71,16 @@ export default function SharedGamePlayerClient({
   distractors?: Word[];
   shareUrl: string;
 }) {
+  const { themeId, setTheme } = useGameTheme();
   const isGrammar =
     pack.payload.mode === "grammar_fill" ||
     pack.payload.gameSlug === "bosluk-doldurma";
-  const isTrueFalse =
-    pack.payload.mode === "true_false" ||
-    pack.payload.gameSlug === "true_false";
-  const isOrdering =
-    pack.payload.mode === "ordering" || pack.payload.gameSlug === "ordering";
-  const isGrouping =
-    pack.payload.mode === "grouping" || pack.payload.gameSlug === "grouping";
-  const isCrossword =
-    pack.payload.mode === "crossword" || pack.payload.gameSlug === "crossword";
-  const isStructuredMode =
-    isGrammar || isTrueFalse || isOrdering || isGrouping || isCrossword;
 
-  const nonVocabSlugs = new Set([
-    "all",
-    "bosluk-doldurma",
-    "true_false",
-    "ordering",
-    "grouping",
-    "crossword",
-  ]);
-  const initialVocabSlug: VocabSlug = !nonVocabSlugs.has(pack.payload.gameSlug)
-    ? (pack.payload.gameSlug as VocabSlug)
-    : "balon-patlat";
+  const initialVocabSlug: VocabSlug =
+    pack.payload.gameSlug !== "all" &&
+    pack.payload.gameSlug !== "bosluk-doldurma"
+      ? pack.payload.gameSlug
+      : "balon-patlat";
 
   const [activeSlug, setActiveSlug] = useState<VocabSlug>(initialVocabSlug);
   const [difficulty, setDifficulty] = useState<Difficulty>(
@@ -211,21 +155,28 @@ export default function SharedGamePlayerClient({
   );
 
   return (
-    <div className="min-h-screen bg-[#F6F3EA] text-[#202020] pb-14">
+    <div data-game-theme={themeId} className="gt-public-bg min-h-screen pb-14">
       {/* Branded Public Header */}
-      <header className="bg-[#202020] text-[#F6F3EA] border-b border-black px-4 py-3.5">
+      <header
+        style={{
+          background: "var(--gt-header-bg)",
+          color: "var(--gt-header-text)",
+          borderColor: "var(--gt-header-border)",
+        }}
+        className="border-b px-4 py-3.5"
+      >
         <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/school/logo.png"
-              alt="Yaman Dede İmam Hatip Ortaokulu"
+              alt="English Club"
               referrerPolicy="no-referrer"
               className="w-9 h-9 rounded-xl bg-white object-contain p-0.5"
             />
             <div>
               <div className="text-sm font-black text-white leading-tight">
-                Yaman Gençlik
+                English Club
               </div>
               <div className="text-[11px] font-bold text-[#C5EF54]">
                 Oyun &amp; Ödev Stüdyosu
@@ -233,7 +184,13 @@ export default function SharedGamePlayerClient({
             </div>
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <GameThemePicker
+              themeId={themeId}
+              onSelect={setTheme}
+              compact
+              tone="dark"
+            />
             <a
               href={whatsappUrl}
               target="_blank"
@@ -262,75 +219,18 @@ export default function SharedGamePlayerClient({
           </div>
         )}
 
-        {isStructuredMode ? (
-          isGrammar ? (
-            <GrammarFillGame
-              title={pack.title}
-              questions={pack.payload.grammarQuestions ?? []}
-              notes={pack.payload.notes}
-              shareUrl={shareUrl}
-              backHref="/oyunlar"
-              backLabel="Tüm Oyunlar"
-              onComplete={(outcome) =>
-                void submitOutcome(outcome, "bosluk-doldurma")
-              }
-            />
-          ) : (
-            <div className="space-y-3">
-              <div className="rounded-2xl bg-white border-2 border-[#DDD7C8] p-4 space-y-0.5">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#F26E35]">
-                  <Gamepad2 className="w-3.5 h-3.5" />
-                  {shareMeta.modeLabel}
-                  {effectiveOptions.timeLimitSec
-                    ? ` · ${effectiveOptions.timeLimitSec}sn`
-                    : ""}
-                </div>
-                <h1 className="text-lg font-black text-[#202020]">
-                  {pack.title}
-                </h1>
-                {pack.payload.notes && (
-                  <p className="text-xs font-semibold text-[#6E6759]">
-                    {pack.payload.notes}
-                  </p>
-                )}
-              </div>
-
-              {isTrueFalse && (
-                <StudioTrueFalseGame
-                  items={pack.payload.trueFalseItems ?? []}
-                  options={effectiveOptions}
-                  onComplete={(outcome) =>
-                    void submitOutcome(outcome, "true_false")
-                  }
-                />
-              )}
-              {isOrdering && (
-                <StudioOrderingGame
-                  items={pack.payload.orderingItems ?? []}
-                  options={effectiveOptions}
-                  onComplete={(outcome) =>
-                    void submitOutcome(outcome, "ordering")
-                  }
-                />
-              )}
-              {isGrouping && (
-                <StudioGroupingGame
-                  groups={pack.payload.groupingItems ?? []}
-                  onComplete={(outcome) =>
-                    void submitOutcome(outcome, "grouping")
-                  }
-                />
-              )}
-              {isCrossword && (
-                <StudioCrosswordGame
-                  items={pack.payload.crosswordItems ?? []}
-                  onComplete={(outcome) =>
-                    void submitOutcome(outcome, "crossword")
-                  }
-                />
-              )}
-            </div>
-          )
+        {isGrammar ? (
+          <GrammarFillGame
+            title={pack.title}
+            questions={pack.payload.grammarQuestions ?? []}
+            notes={pack.payload.notes}
+            shareUrl={shareUrl}
+            backHref="/oyunlar"
+            backLabel="Tüm Oyunlar"
+            onComplete={(outcome) =>
+              void submitOutcome(outcome, "bosluk-doldurma")
+            }
+          />
         ) : (
           <ArcadeGameWordsProvider
             words={pack.payload.words}
@@ -422,26 +322,6 @@ export default function SharedGamePlayerClient({
                   }
                 />
               )}
-              {activeSlug === "word_search" && (
-                <StudioWordSearchGame
-                  key={`shared-word-search-${difficulty}`}
-                  words={pack.payload.words}
-                  options={effectiveOptions}
-                  onComplete={(outcome) =>
-                    void submitOutcome(outcome, "word_search")
-                  }
-                />
-              )}
-              {activeSlug === "bilgi-kartlari" && (
-                <StudioFlashcardDeckGame
-                  key={`shared-flashcards-${difficulty}`}
-                  words={pack.payload.words}
-                  options={effectiveOptions}
-                  onComplete={(outcome) =>
-                    void submitOutcome(outcome, "bilgi-kartlari")
-                  }
-                />
-              )}
               {activeSlug === "balon-patlat" && (
                 <BalonPatlatGame
                   key={`shared-balon-${difficulty}`}
@@ -489,56 +369,6 @@ export default function SharedGamePlayerClient({
                   difficulty={difficulty}
                   onBack={() => window.history.back()}
                   onOtherGame={() => setActiveSlug("matching")}
-                />
-              )}
-              {activeSlug === "kacis-odasi" && (
-                <KacisOdasiGame
-                  key={`shared-kacis-${difficulty}`}
-                  words={pack.payload.words}
-                  distractors={effectiveDistractors}
-                  difficulty={difficulty}
-                  onBack={() => window.history.back()}
-                  onOtherGame={() => setActiveSlug("hafiza-kartlari")}
-                />
-              )}
-              {activeSlug === "kisa-cevap" && (
-                <KisaCevapGame
-                  key={`shared-kisacevap-${difficulty}`}
-                  words={pack.payload.words}
-                  difficulty={difficulty}
-                  onBack={() => window.history.back()}
-                  onOtherGame={() => setActiveSlug("balon-patlat")}
-                />
-              )}
-              {activeSlug === "blok-cek" && (
-                <BlokCekGame
-                  key={`shared-blokcek-${difficulty}`}
-                  words={pack.payload.words}
-                  difficulty={difficulty}
-                  onBack={() => window.history.back()}
-                  onOtherGame={() => setActiveSlug("kisa-cevap")}
-                />
-              )}
-              {activeSlug === "kart-yarisi" && (
-                <KartYarisiGame
-                  key={`shared-kartyarisi-${difficulty}`}
-                  words={pack.payload.words}
-                  distractors={effectiveDistractors}
-                  difficulty={difficulty}
-                  onBack={() => window.history.back()}
-                  onOtherGame={() => setActiveSlug("balon-patlat")}
-                />
-              )}
-              {activeSlug === "patron-savasi" && (
-                <PatronSavasiGame
-                  key={`shared-patronsavasi-${difficulty}`}
-                  words={pack.payload.words}
-                  distractors={effectiveDistractors}
-                  grammarQuestions={pack.payload.grammarQuestions}
-                  unitSlug={pack.payload.unitSlug}
-                  difficulty={difficulty}
-                  onBack={() => window.history.back()}
-                  onOtherGame={() => setActiveSlug("balon-patlat")}
                 />
               )}
             </div>

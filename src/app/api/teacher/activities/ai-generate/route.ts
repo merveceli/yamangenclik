@@ -1,37 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getTeacherSession } from "@/lib/auth/teacher-session";
-import {
-  DEFAULT_GEMINI_MODEL,
-  FALLBACK_GEMINI_MODEL,
-  GEMINI_SINGLE_ATTEMPT_OPTIONS,
-  extractInteractionText,
-  formatGeminiError,
-  getGeminiClient,
-  isGeminiConfigured,
-  isGeminiFallbackEligibleError,
-  parseJsonResponse,
-  sanitizeGeminiErrorMessage,
-} from "@/lib/ai/genai";
-
-export const runtime = "nodejs";
-export const maxDuration = 60;
 
 interface GeneratedPair {
   english: string;
   turkish: string;
 }
-
-const PAIRS_SCHEMA = {
-  type: "array",
-  items: {
-    type: "object",
-    properties: {
-      english: { type: "string" },
-      turkish: { type: "string" },
-    },
-    required: ["english", "turkish"],
-  },
-} as const;
 
 export async function POST(request: NextRequest) {
   const teacher = await getTeacherSession();
@@ -39,11 +12,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Yetkisiz erişim." }, { status: 401 });
   }
 
-  if (!isGeminiConfigured()) {
-    console.error("[activities/ai-generate] GEMINI_API_KEY tanımlı değil.");
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
     return NextResponse.json(
-      { error: "GEMINI_API_KEY tanımlı değil. Lütfen sunucu ortam değişkenlerini kontrol edin." },
-      { status: 500 }
+      { error: "GEMINI_API_KEY ortam değişkeni tanımlı değil." },
+      { status: 400 }
     );
   }
 
@@ -64,81 +37,77 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const promptText = `Ödev türü: ${body.assignmentType ?? "Çoktan seçmeli test"}
+  const systemPrompt = `Sen 5. sınıf İngilizce öğretmenine yardımcı olan bir asistansın.
+Ödev türü: ${body.assignmentType ?? "Çoktan seçmeli test"}
 Öğretmen isteği: ${userPrompt}
 
 Aşağıdaki metinden İngilizce-Türkçe kelime/kalıp veya soru-cevap çiftleri çıkar.
+SADECE geçerli bir JSON dizisi döndür. Her eleman şu alanlara sahip olsun:
 - "english": İngilizce kelime veya soru ifadesi
 - "turkish": Türkçe karşılığı veya doğru cevap
 
 Metin:
 ${sourceText.slice(0, 8000)}`;
 
-  try {
-    const ai = getGeminiClient();
-    const baseParams = {
-      input: promptText,
-      system_instruction:
-        "Sen 5. sınıf İngilizce öğretmenine yardımcı olan bir asistansın. Yalnızca geçerli JSON dizisi döndür.",
-      response_format: {
-        type: "text" as const,
-        mime_type: "application/json" as const,
-        schema: PAIRS_SCHEMA,
-      },
-      store: false,
-    };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25000);
 
-    let interaction;
-    try {
-      interaction = await ai.interactions.create(
-        {
-          ...baseParams,
-          model: DEFAULT_GEMINI_MODEL,
-          generation_config: { thinking_level: "low" },
-        },
-        { ...GEMINI_SINGLE_ATTEMPT_OPTIONS, timeout_ms: 24_000 }
-      );
-    } catch (primaryErr) {
-      if (!isGeminiFallbackEligibleError(primaryErr)) {
-        throw primaryErr;
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: systemPrompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.3,
+          },
+        }),
       }
-      console.warn(
-        `[activities/ai-generate] Primary model (${DEFAULT_GEMINI_MODEL}) failed, trying fallback (${FALLBACK_GEMINI_MODEL}):`,
-        sanitizeGeminiErrorMessage(primaryErr)
-      );
-      interaction = await ai.interactions.create(
-        {
-          ...baseParams,
-          model: FALLBACK_GEMINI_MODEL,
-          generation_config: { thinking_level: "minimal" },
-        },
-        { ...GEMINI_SINGLE_ATTEMPT_OPTIONS, timeout_ms: 22_000 }
+    );
+
+    if (!res.ok) {
+      const errText = await res.text();
+      return NextResponse.json(
+        { error: `AI hata (${res.status}): ${errText.slice(0, 180)}` },
+        { status: 500 }
       );
     }
 
-    const rawText = extractInteractionText(interaction);
+    const data = await res.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!rawText) {
       return NextResponse.json(
-        { error: "Yapay zeka boş yanıt döndürdü (502)." },
-        { status: 502 }
+        { error: "AI yanıtı boş döndü." },
+        { status: 422 }
       );
     }
 
-    const parsed = parseJsonResponse<GeneratedPair[]>(rawText, []);
+    const parsed = JSON.parse(rawText) as GeneratedPair[];
     const items = (Array.isArray(parsed) ? parsed : [])
       .map((item) => ({
-        english: String(item?.english ?? "").trim(),
-        turkish: String(item?.turkish ?? "").trim(),
+        english: String(item.english ?? "").trim(),
+        turkish: String(item.turkish ?? "").trim(),
       }))
       .filter((item) => item.english.length > 0 && item.turkish.length > 0);
 
     return NextResponse.json({ items });
   } catch (err) {
-    console.error("[activities/ai-generate] error:", sanitizeGeminiErrorMessage(err));
-    const formatted = formatGeminiError(err);
+    const isTimeout = err instanceof Error && err.name === "AbortError";
     return NextResponse.json(
-      { error: formatted.message },
-      { status: formatted.status }
+      {
+        error: isTimeout
+          ? "AI isteği zaman aşımına uğradı. Daha kısa bir metinle tekrar deneyin."
+          : "AI yanıtı işlenemedi.",
+      },
+      { status: isTimeout ? 504 : 500 }
     );
+  } finally {
+    clearTimeout(timeout);
   }
 }

@@ -14,8 +14,6 @@ import {
   AlertCircle,
   Eye,
   EyeOff,
-  Upload,
-  X,
 } from "lucide-react";
 
 interface UnitOption {
@@ -68,19 +66,13 @@ interface InsightsStats {
   }>;
 }
 
-export default function TeacherAiStudio({
-  units,
-  initialTopic = "",
-  initialTab = "worksheet",
-}: {
-  units: UnitOption[];
-  initialTopic?: string;
-  initialTab?: "worksheet" | "story" | "insights";
-}) {
-  const [tab, setTab] = useState<"worksheet" | "story" | "insights">(initialTab);
+export default function TeacherAiStudio({ units }: { units: UnitOption[] }) {
+  const [tab, setTab] = useState<"worksheet" | "story" | "insights">(
+    "worksheet"
+  );
 
   // Worksheet state
-  const [wsTopic, setWsTopic] = useState(initialTopic);
+  const [wsTopic, setWsTopic] = useState("");
   const [wsUnitId, setWsUnitId] = useState("");
   const [wsText, setWsText] = useState("");
   const [wsType, setWsType] = useState("karma");
@@ -90,11 +82,10 @@ export default function TeacherAiStudio({
   const [showAnswers, setShowAnswers] = useState(true);
 
   // Story state
-  const [stTopic, setStTopic] = useState(initialTopic);
+  const [stTopic, setStTopic] = useState("");
   const [stUnitId, setStUnitId] = useState("");
   const [stText, setStText] = useState("");
   const [stFormat, setStFormat] = useState<"hikaye" | "diyalog">("hikaye");
-  const [stFile, setStFile] = useState<File | null>(null);
   const [stResult, setStResult] = useState<StoryResult | null>(null);
 
   // Insights state
@@ -116,63 +107,10 @@ export default function TeacherAiStudio({
     }
   }
 
-  async function readApiResponse<T extends Record<string, unknown>>(
-    res: Response,
-    fallbackLabel: string
-  ): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
-    const rawText = await res.text();
-    let parsed: Partial<T> & { error?: unknown } = {};
-    let isJson = false;
-    if (rawText) {
-      try {
-        parsed = JSON.parse(rawText) as Partial<T> & { error?: unknown };
-        isJson = true;
-      } catch {
-        isJson = false;
-      }
-    }
-
-    if (!res.ok) {
-      const plain = rawText
-        .replace(/<[^>]+>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 180);
-      const serverMsg =
-        typeof parsed.error === "string" && parsed.error.trim()
-          ? parsed.error.trim()
-          : plain;
-      if (res.status === 413) {
-        return {
-          ok: false,
-          error: "API Hatası (413): Dosya boyutu sunucu sınırını aşıyor.",
-        };
-      }
-      return {
-        ok: false,
-        error: serverMsg
-          ? `API Hatası (${res.status}): ${serverMsg}`
-          : `API Hatası (${res.status}): ${fallbackLabel}`,
-      };
-    }
-
-    if (!isJson) {
-      return {
-        ok: false,
-        error: `API Hatası (${res.status}): Sunucudan geçersiz yanıt alındı (JSON değil).`,
-      };
-    }
-
-    return { ok: true, data: parsed as T };
-  }
-
   async function handleGenerateWorksheet(e: React.FormEvent) {
     e.preventDefault();
-    if (busy) return;
     setBusy(true);
     setErr(null);
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 55_000);
     try {
       const formData = new FormData();
       formData.append("mode", "worksheet");
@@ -186,103 +124,53 @@ export default function TeacherAiStudio({
       const res = await fetch("/api/teacher/ai/assistant", {
         method: "POST",
         body: formData,
-        signal: controller.signal,
       });
-      const parsed = await readApiResponse<{ worksheet?: WorksheetResult }>(
-        res,
-        "Çalışma kağıdı üretilemedi."
-      );
-      if (!parsed.ok) {
-        setErr(parsed.error);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErr(data.error ?? "Çalışma kağıdı üretilemedi.");
         return;
       }
-      if (!parsed.data.worksheet) {
-        setErr("API Hatası (502): Çalışma kağıdı boş döndü. Lütfen tekrar deneyin.");
-        return;
-      }
-      setWsResult(parsed.data.worksheet);
-    } catch (error) {
-      console.error("[TeacherAiStudio] worksheet error:", error);
-      setErr(
-        error instanceof DOMException && error.name === "AbortError"
-          ? "İstek zaman aşımına uğradı (55 sn). Daha küçük bir dosya veya daha kısa metinle deneyin."
-          : `Sunucuya bağlanılamadı (${error instanceof Error ? error.message : "Ağ hatası"}).`
-      );
+      setWsResult(data.worksheet ?? null);
+    } catch {
+      setErr("Sunucuya bağlanılamadı.");
     } finally {
-      clearTimeout(timeoutId);
       setBusy(false);
     }
   }
 
   async function handleGenerateStory(e: React.FormEvent) {
     e.preventDefault();
-    if (busy) return;
     setBusy(true);
     setErr(null);
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 55_000);
     try {
-      let res: Response;
-      if (stFile) {
-        const formData = new FormData();
-        formData.append("mode", "story");
-        formData.append("topic", stTopic);
-        formData.append("unitId", stUnitId);
-        formData.append("text", stText);
-        formData.append("storyFormat", stFormat);
-        formData.append("file", stFile);
-        res = await fetch("/api/teacher/ai/assistant", {
-          method: "POST",
-          body: formData,
-          signal: controller.signal,
-        });
-      } else {
-        res = await fetch("/api/teacher/ai/assistant", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            mode: "story",
-            topic: stTopic,
-            unitId: stUnitId,
-            text: stText,
-            storyFormat: stFormat,
-          }),
-          signal: controller.signal,
-        });
-      }
-      const parsed = await readApiResponse<{ story?: StoryResult }>(
-        res,
-        "Hikaye/diyalog üretilemedi."
-      );
-      if (!parsed.ok) {
-        setErr(parsed.error);
+      const res = await fetch("/api/teacher/ai/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "story",
+          topic: stTopic,
+          unitId: stUnitId,
+          text: stText,
+          storyFormat: stFormat,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErr(data.error ?? "Hikaye/diyalog üretilemedi.");
         return;
       }
-      if (!parsed.data.story) {
-        setErr("API Hatası (502): Hikaye/diyalog boş döndü. Lütfen tekrar deneyin.");
-        return;
-      }
-      setStResult(parsed.data.story);
-    } catch (error) {
-      console.error("[TeacherAiStudio] story error:", error);
-      setErr(
-        error instanceof DOMException && error.name === "AbortError"
-          ? "İstek zaman aşımına uğradı (55 sn). Daha kısa bir metinle deneyin."
-          : `Sunucuya bağlanılamadı (${error instanceof Error ? error.message : "Ağ hatası"}).`
-      );
+      setStResult(data.story ?? null);
+    } catch {
+      setErr("Sunucuya bağlanılamadı.");
     } finally {
-      clearTimeout(timeoutId);
       setBusy(false);
     }
   }
 
   async function handleAnalyzeClasses(e: React.FormEvent) {
     e.preventDefault();
-    if (busy) return;
     setBusy(true);
     setErr(null);
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 55_000);
     try {
       const res = await fetch("/api/teacher/ai/assistant", {
         method: "POST",
@@ -291,31 +179,17 @@ export default function TeacherAiStudio({
           mode: "class_insights",
           topic: inQuestion,
         }),
-        signal: controller.signal,
       });
-      const parsed = await readApiResponse<{
-        insights?: InsightsResult;
-        stats?: InsightsStats;
-      }>(res, "Sınıf analizi oluşturulamadı.");
-      if (!parsed.ok) {
-        setErr(parsed.error);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErr(data.error ?? "Sınıf analizi oluşturulamadı.");
         return;
       }
-      if (!parsed.data.insights) {
-        setErr("API Hatası (502): Sınıf analizi boş döndü. Lütfen tekrar deneyin.");
-        return;
-      }
-      setInResult(parsed.data.insights);
-      setInStats(parsed.data.stats ?? null);
-    } catch (error) {
-      console.error("[TeacherAiStudio] class_insights error:", error);
-      setErr(
-        error instanceof DOMException && error.name === "AbortError"
-          ? "İstek zaman aşımına uğradı (55 sn). Lütfen tekrar deneyin."
-          : `Sunucuya bağlanılamadı (${error instanceof Error ? error.message : "Ağ hatası"}).`
-      );
+      setInResult(data.insights ?? null);
+      setInStats(data.stats ?? null);
+    } catch {
+      setErr("Sunucuya bağlanılamadı.");
     } finally {
-      clearTimeout(timeoutId);
       setBusy(false);
     }
   }
@@ -342,14 +216,14 @@ export default function TeacherAiStudio({
             }`}
           />
           <div className="font-black text-sm">
-            Fotoğraf / Word Sınav &amp; Kağıt
+            Fotoğraftan Sınav &amp; Kağıt
           </div>
           <div
             className={`text-xs mt-0.5 ${
               tab === "worksheet" ? "text-white/75" : "text-slate-500"
             }`}
           >
-            Fotoğraf, PDF, Word dosyası veya üniteden yazdırılabilir test hazırla.
+            Ders kitabı fotosu veya üniteden yazdırılabilir test hazırla.
           </div>
         </button>
 
@@ -503,39 +377,30 @@ export default function TeacherAiStudio({
               <div className="rounded-2xl border-2 border-dashed border-[#FF7139]/70 bg-[#FFF7F3] p-4 flex flex-col justify-between gap-2">
                 <div>
                   <div className="text-xs font-black text-[#202020] flex items-center gap-1.5">
-                    <Camera className="w-4 h-4 text-[#FF7139] shrink-0" />
-                    Fotoğraf / PDF / Word (.docx, .doc) Yükle
+                    <Camera className="w-4 h-4 text-[#FF7139]" />
+                    Kitap Sayfası Fotoğrafı / PDF Yükle
                   </div>
                   <p className="text-xs text-slate-600 mt-1">
-                    Ders kitabı fotoğrafı, PDF veya Word belgesini atın; AI doğrudan
-                    o içerikten yazdırılabilir sınav oluştursun.
+                    Fotoğrafı atın; AI doğrudan o sayfadaki konulardan yazdırılabilir
+                    sınav oluştursun.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#202020] text-[#C5EF54] text-xs font-extrabold cursor-pointer leading-snug text-center">
-                    <Upload className="w-4 h-4 shrink-0" />
-                    {wsFile ? "Dosyayı Değiştir" : "Fotoğraf / PDF / Word Seç"}
+                  <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#202020] text-[#C5EF54] text-xs font-extrabold cursor-pointer">
+                    <Camera className="w-4 h-4" />
+                    {wsFile ? "Değiştir" : "Fotoğraf / PDF Seç"}
                     <input
                       type="file"
-                      accept="image/*,.pdf,.docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
+                      accept="image/*,.pdf"
                       className="hidden"
-                      onChange={(e) => {
-                        setWsFile(e.target.files?.[0] ?? null);
-                        e.target.value = "";
-                      }}
+                      onChange={(e) =>
+                        setWsFile(e.target.files?.[0] ?? null)
+                      }
                     />
                   </label>
                   {wsFile && (
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[#202020] max-w-full break-all">
+                    <span className="text-xs font-bold text-[#202020] truncate max-w-[200px]">
                       {wsFile.name}
-                      <button
-                        type="button"
-                        onClick={() => setWsFile(null)}
-                        aria-label="Dosyayı kaldır"
-                        className="p-1 text-slate-600 hover:text-rose-600 cursor-pointer"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
                     </span>
                   )}
                 </div>
@@ -696,48 +561,18 @@ export default function TeacherAiStudio({
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="submit"
-                disabled={busy}
-                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-3 rounded-xl bg-[#202020] hover:bg-black text-[#C5EF54] font-black text-sm cursor-pointer disabled:opacity-50"
-              >
-                {busy ? (
-                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                ) : (
-                  <BookOpen className="w-4 h-4 shrink-0" />
-                )}
-                {busy ? "Metin Yazılıyor..." : "AI ile Hikaye / Diyalog Üret"}
-              </button>
-
-              <label className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F6F3EA] border border-[#202020] text-[#202020] hover:bg-[#EAE4D3] font-extrabold text-xs cursor-pointer leading-snug text-center">
-                <Upload className="w-4 h-4 shrink-0" />
-                {stFile ? "Word Değiştir" : "Word Dosyası Ekle (.docx / .doc)"}
-                <input
-                  type="file"
-                  accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,.txt,.csv"
-                  className="hidden"
-                  onChange={(e) => {
-                    setStFile(e.target.files?.[0] ?? null);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
-
-              {stFile && (
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#202020] break-all">
-                  {stFile.name}
-                  <button
-                    type="button"
-                    onClick={() => setStFile(null)}
-                    aria-label="Word dosyasını kaldır"
-                    className="p-1 text-slate-600 hover:text-rose-600 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </span>
+            <button
+              type="submit"
+              disabled={busy}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#202020] hover:bg-black text-[#C5EF54] font-black text-sm cursor-pointer disabled:opacity-50"
+            >
+              {busy ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <BookOpen className="w-4 h-4" />
               )}
-            </div>
+              {busy ? "Metin Yazılıyor..." : "AI ile Hikaye / Diyalog Üret"}
+            </button>
           </form>
 
           {stResult && (

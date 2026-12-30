@@ -6,19 +6,11 @@ import TeacherFlashcardsManager from "@/components/flashcards/TeacherFlashcardsM
 
 export const dynamic = "force-dynamic";
 
-export default async function TeacherFlashcardsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ topic?: string; mode?: string }>;
-}) {
+export default async function TeacherFlashcardsPage() {
   const teacher = await getTeacherSession();
   if (!teacher) {
     redirect("/ogretmen/giris");
   }
-  const params = await searchParams;
-  const initialTopic =
-    typeof params?.topic === "string" ? params.topic.trim().slice(0, 120) : "";
-  const initialOpenEditor = params?.mode === "new";
 
   const admin = createSupabaseAdminClient();
 
@@ -114,8 +106,6 @@ export default async function TeacherFlashcardsPage({
         schoolNumber: s.school_number,
         fullName: `${s.first_name} ${s.last_name}`,
       }))}
-      initialTopic={initialTopic}
-      initialOpenEditor={initialOpenEditor}
     />
   );
 }

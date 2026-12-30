@@ -5,10 +5,6 @@ import {
   createSupabaseServerClient,
 } from "@/lib/supabase/server";
 import { deriveClassInfo } from "@/lib/auth/student-credentials";
-import {
-  parseArcadePackRow,
-  type ArcadeGamePack,
-} from "@/lib/games/arcade-pack-shared";
 import type { StudentSessionRecord } from "@/components/TeacherSessionsPanel";
 import TeacherDashboardTabs, {
   type DashboardClassStat,
@@ -28,7 +24,6 @@ export default async function TeacherDashboardPage() {
     { data: classes },
     { data: students },
     { data: sessionRows, error: sessionsError },
-    { data: gameRows },
   ] = await Promise.all([
     supabase
       .from("classes")
@@ -47,32 +42,7 @@ export default async function TeacherDashboardPage() {
       )
       .order("login_at", { ascending: false })
       .limit(2000),
-    supabase
-      .from("activities")
-      .select(
-        "id, title, description, type, target_class_ids, question_count, is_published, created_at, due_date, time_limit_sec"
-      )
-      .eq("school_id", teacher.school_id)
-      .eq("type", "game")
-      .order("created_at", { ascending: false }),
   ]);
-
-  const initialPacks: ArcadeGamePack[] = (gameRows ?? [])
-    .map(parseArcadePackRow)
-    .filter((p): p is ArcadeGamePack => Boolean(p));
-
-  const submissionCounts: Record<string, number> = {};
-  if (initialPacks.length > 0) {
-    const ids = initialPacks.map((p) => p.id);
-    const { data: subs } = await supabase
-      .from("activity_submissions")
-      .select("activity_id")
-      .in("activity_id", ids);
-    for (const s of subs ?? []) {
-      const aid = String(s.activity_id ?? "");
-      if (aid) submissionCounts[aid] = (submissionCounts[aid] ?? 0) + 1;
-    }
-  }
 
   const schoolStudentIds = new Set((students ?? []).map((s) => s.id));
   const sessions: StudentSessionRecord[] = (sessionRows ?? [])
@@ -123,8 +93,6 @@ export default async function TeacherDashboardPage() {
       sessions={sessions}
       rosterTotals={rosterTotals}
       loadError={sessionsError?.message ?? null}
-      initialPacks={initialPacks}
-      initialSubmissionCounts={submissionCounts}
     />
   );
 }

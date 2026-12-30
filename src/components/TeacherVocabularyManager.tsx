@@ -20,7 +20,6 @@ import {
   Loader2,
   X,
 } from "lucide-react";
-import "./TeacherVocabularyManager.css";
 
 export interface UnitItem {
   id: string;
@@ -82,11 +81,9 @@ function speakWord(english: string, audioUrl: string | null) {
 export default function TeacherVocabularyManager({
   initialUnits,
   initialWords,
-  initialTopic = "",
 }: {
   initialUnits: UnitItem[];
   initialWords: WordItem[];
-  initialTopic?: string;
 }) {
   const router = useRouter();
   const [units, setUnits] = useState<UnitItem[]>(initialUnits);
@@ -103,7 +100,7 @@ export default function TeacherVocabularyManager({
   // Add mode tabs — AI Photo Scanner front and center
   const [addTab, setAddTab] = useState<
     "media" | "ai-topic" | "paste" | "excel" | "single"
-  >(initialTopic ? "ai-topic" : "media");
+  >("media");
   const [targetUnitId, setTargetUnitId] = useState<string>(
     initialUnits[0]?.id ?? ""
   );
@@ -124,7 +121,7 @@ export default function TeacherVocabularyManager({
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
   // AI Topic Generator state
-  const [topicQuery, setTopicQuery] = useState(initialTopic);
+  const [topicQuery, setTopicQuery] = useState("");
   const [topicCount, setTopicCount] = useState(12);
   const [topicDifficulty, setTopicDifficulty] = useState<
     "easy" | "mixed" | "hard"
@@ -218,7 +215,7 @@ export default function TeacherVocabularyManager({
       if (mediaFiles.length + added.length >= 5) {
         setMsg({
           type: "err",
-          text: "Tek seferde en fazla 5 fotoğraf/PDF/Word dosyası yükleyebilirsiniz.",
+          text: "Tek seferde en fazla 5 fotoğraf/PDF yükleyebilirsiniz.",
         });
         break;
       }
@@ -296,13 +293,13 @@ export default function TeacherVocabularyManager({
     if (mediaFiles.length === 0) {
       setMsg({
         type: "err",
-        text: "Önce en az bir fotoğraf, PDF veya Word (.docx / .doc) dosyası seçin.",
+        text: "Önce en az bir fotoğraf veya PDF seçin (veya Ctrl+V ile yapıştırın).",
       });
       return;
     }
 
     setBusy(true);
-    setBusyLabel("Dosyalar yapay zeka ile taranıyor...");
+    setBusyLabel("Fotoğraflar yapay zeka ile taranıyor...");
     setMsg(null);
     try {
       const formData = new FormData();
@@ -330,7 +327,7 @@ export default function TeacherVocabularyManager({
       if (extracted.length === 0) {
         setMsg({
           type: "err",
-          text: "Dosyada kelime bulunamadı. Daha net bir görsel veya metin içeren belge deneyin.",
+          text: "Görsellerde kelime bulunamadı. Daha net bir fotoğraf deneyin.",
         });
         return;
       }
@@ -349,7 +346,7 @@ export default function TeacherVocabularyManager({
         text:
           err instanceof Error
             ? `Tarama hatası: ${err.message}`
-            : "Dosya taranırken bir hata oluştu.",
+            : "Fotoğraf taranırken bir hata oluştu.",
       });
     } finally {
       setBusy(false);
@@ -774,18 +771,18 @@ export default function TeacherVocabularyManager({
             <h2 className="font-extrabold text-[#202020]">Üniteler / Konular</h2>
           </div>
 
-          <form onSubmit={handleCreateUnit} className="tvm-unit-form">
+          <form onSubmit={handleCreateUnit} className="flex gap-2">
             <input
               type="text"
               placeholder="Örn: 1. Ünite - School Life"
               value={newUnitTitle}
               onChange={(e) => setNewUnitTitle(e.target.value)}
-              className="px-3.5 py-2 rounded-xl border border-[#DDD7C8] focus:border-[#202020] focus:outline-none text-sm font-semibold"
+              className="flex-1 min-w-0 px-3.5 py-2 rounded-xl border border-[#DDD7C8] focus:border-[#202020] focus:outline-none text-sm font-semibold"
             />
             <button
               type="submit"
               disabled={busy}
-              className="tvm-btn rounded-xl bg-[#202020] hover:bg-black text-[#C5EF54] font-extrabold text-sm cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 rounded-xl bg-[#202020] hover:bg-black text-[#C5EF54] font-extrabold text-sm cursor-pointer disabled:opacity-50"
             >
               Ekle
             </button>
@@ -821,99 +818,94 @@ export default function TeacherVocabularyManager({
         </div>
 
         {/* Word Entry Card */}
-        <div className="lg:col-span-2 bg-white rounded-3xl p-4 sm:p-6 border border-[#DDD7C8] shadow-sm space-y-4">
-          <div className="tvm-entry-controls">
-            {/* Row 1: Unit Selector & Immediate Publish */}
-            <div className="tvm-entry-row-unit">
-              <select
-                value={targetUnitId}
-                onChange={(e) => setTargetUnitId(e.target.value)}
-                aria-label="Hedef ünite seçimi"
-                className="rounded-xl border border-[#DDD7C8] bg-[#FCFBF7] text-xs font-bold text-[#202020]"
-              >
-                <option value="">Ünite Seçilmedi</option>
-                {units.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.title}
-                  </option>
-                ))}
-              </select>
-
-              <label className="tvm-entry-publish flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-extrabold text-emerald-900 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={publishImmediately}
-                  onChange={(e) => setPublishImmediately(e.target.checked)}
-                  className="h-4 w-4 shrink-0 accent-emerald-600"
-                />
-                Anında Ortak Havuza Yayınla (5A &amp; 5B öğrencileri hemen görsün ve bildirim alsın)
-              </label>
-            </div>
-
-            {/* Row 2: Word Entry Mode Buttons */}
-            <div className="tvm-entry-row-modes">
+        <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-[#DDD7C8] shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => setAddTab("media")}
-                className={`tvm-btn rounded-xl text-xs font-extrabold cursor-pointer transition ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition ${
                   addTab === "media"
                     ? "bg-[#FF7139] text-[#202020] shadow-sm"
                     : "bg-[#F6F3EA] text-[#202020] hover:bg-[#EAE4D3]"
                 }`}
               >
-                <Camera className="w-4 h-4 shrink-0" />
-                Fotoğraf / PDF / Word (AI)
+                <Camera className="w-4 h-4" />
+                Fotoğraf / PDF Tara (AI)
               </button>
               <button
                 type="button"
                 onClick={() => setAddTab("ai-topic")}
-                className={`tvm-btn rounded-xl text-xs font-extrabold cursor-pointer transition ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition ${
                   addTab === "ai-topic"
                     ? "bg-[#202020] text-[#C5EF54]"
                     : "bg-[#F6F3EA] text-[#202020] hover:bg-[#EAE4D3]"
                 }`}
               >
-                <Wand2 className="w-4 h-4 shrink-0" />
+                <Wand2 className="w-4 h-4" />
                 Konudan AI Üret
               </button>
               <button
                 type="button"
                 onClick={() => setAddTab("paste")}
-                className={`tvm-btn rounded-xl text-xs font-extrabold cursor-pointer transition ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition ${
                   addTab === "paste"
                     ? "bg-[#202020] text-white"
                     : "bg-[#F6F3EA] text-[#202020] hover:bg-[#EAE4D3]"
                 }`}
               >
-                <FileText className="w-4 h-4 shrink-0" />
+                <FileText className="w-4 h-4" />
                 Toplu Metin
               </button>
               <button
                 type="button"
                 onClick={() => setAddTab("excel")}
-                className={`tvm-btn rounded-xl text-xs font-extrabold cursor-pointer transition ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition ${
                   addTab === "excel"
                     ? "bg-[#202020] text-white"
                     : "bg-[#F6F3EA] text-[#202020] hover:bg-[#EAE4D3]"
                 }`}
               >
-                <Upload className="w-4 h-4 shrink-0" />
+                <Upload className="w-4 h-4" />
                 Excel / CSV
               </button>
               <button
                 type="button"
                 onClick={() => setAddTab("single")}
-                className={`tvm-btn rounded-xl text-xs font-extrabold cursor-pointer transition ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition ${
                   addTab === "single"
                     ? "bg-[#202020] text-white"
                     : "bg-[#F6F3EA] text-[#202020] hover:bg-[#EAE4D3]"
                 }`}
               >
-                <Plus className="w-4 h-4 shrink-0" />
+                <Plus className="w-4 h-4" />
                 Tek Kelime
               </button>
             </div>
+
+            <select
+              value={targetUnitId}
+              onChange={(e) => setTargetUnitId(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-[#DDD7C8] bg-[#FCFBF7] text-xs font-bold text-[#202020]"
+            >
+              <option value="">Ünite Seçilmedi</option>
+              {units.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.title}
+                </option>
+              ))}
+            </select>
           </div>
+
+          <label className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-extrabold text-emerald-900 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={publishImmediately}
+              onChange={(e) => setPublishImmediately(e.target.checked)}
+              className="h-4 w-4 accent-emerald-600"
+            />
+            Anında Ortak Havuza Yayınla (5A &amp; 5B öğrencileri hemen görsün ve bildirim alsın)
+          </label>
 
           {/* AI PHOTO / PDF SCANNER */}
           {addTab === "media" && (
@@ -941,32 +933,32 @@ export default function TeacherVocabularyManager({
                   <ImagePlus className="w-6 h-6 text-[#FF7139]" />
                 </div>
                 <p className="text-sm font-extrabold text-[#202020]">
-                  Kitap sayfası fotoğrafı, PDF veya Word (.docx / .doc) dosyasını buraya sürükleyin
+                  Kitap sayfası, defter veya tahta fotoğrafını buraya sürükleyin
                 </p>
                 <p className="text-xs text-slate-500 mt-1">
-                  El yazısı ve Word belgeleri desteklenir · Aynı anda{" "}
-                  <strong>5 adede kadar</strong> dosya · <strong>Ctrl+V</strong>{" "}
-                  ile ekran görüntüsü yapıştırabilirsiniz
+                  El yazısı desteklenir · Aynı anda <strong>5 adede kadar</strong>{" "}
+                  fotoğraf veya PDF · <strong>Ctrl+V</strong> ile ekran görüntüsü
+                  yapıştırabilirsiniz
                 </p>
 
-                <div className="tvm-media-actions mt-4">
+                <div className="flex flex-wrap items-center justify-center gap-2.5 mt-4">
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => cameraInputRef.current?.click()}
-                    className="tvm-btn rounded-xl bg-[#202020] hover:bg-black text-[#C5EF54] text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#202020] hover:bg-black text-[#C5EF54] text-xs font-extrabold cursor-pointer disabled:opacity-50"
                   >
-                    <Camera className="w-4 h-4 shrink-0" />
+                    <Camera className="w-4 h-4" />
                     Kamerayla Çek
                   </button>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => galleryInputRef.current?.click()}
-                    className="tvm-btn rounded-xl bg-white border border-[#202020] text-[#202020] hover:bg-[#F6F3EA] text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-[#202020] text-[#202020] hover:bg-[#F6F3EA] text-xs font-extrabold cursor-pointer disabled:opacity-50"
                   >
-                    <Upload className="w-4 h-4 shrink-0" />
-                    Dosya / PDF / Word Seç
+                    <Upload className="w-4 h-4" />
+                    Dosya / PDF Seç
                   </button>
                 </div>
 
@@ -984,7 +976,7 @@ export default function TeacherVocabularyManager({
                 <input
                   ref={galleryInputRef}
                   type="file"
-                  accept="image/*,.pdf,.docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,.txt,.csv"
+                  accept="image/*,.pdf,.txt,.csv"
                   multiple
                   className="hidden"
                   onChange={(e) => {
@@ -1041,12 +1033,12 @@ export default function TeacherVocabularyManager({
                       type="button"
                       disabled={busy}
                       onClick={handleScanMediaWithAi}
-                      className="tvm-btn rounded-xl bg-[#FF7139] hover:bg-[#eb612a] text-[#202020] font-black text-sm cursor-pointer disabled:opacity-50 shrink-0"
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#FF7139] hover:bg-[#eb612a] text-[#202020] font-black text-sm cursor-pointer disabled:opacity-50 shrink-0"
                     >
                       {busy ? (
-                        <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                        <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
-                        <Sparkles className="w-4 h-4 shrink-0" />
+                        <Sparkles className="w-4 h-4" />
                       )}
                       {busy ? busyLabel || "Taranıyor..." : "AI ile Kelimeleri Çıkar"}
                     </button>
@@ -1100,12 +1092,12 @@ export default function TeacherVocabularyManager({
               <button
                 type="submit"
                 disabled={busy}
-                className="tvm-btn w-full sm:w-auto rounded-xl bg-[#202020] hover:bg-black text-[#C5EF54] font-extrabold text-sm cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#202020] hover:bg-black text-[#C5EF54] font-extrabold text-sm cursor-pointer disabled:opacity-50"
               >
                 {busy ? (
-                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
-                  <Wand2 className="w-4 h-4 shrink-0" />
+                  <Wand2 className="w-4 h-4" />
                 )}
                 {busy ? busyLabel || "Üretiliyor..." : "AI ile Kelime Seti Üret"}
               </button>
@@ -1126,65 +1118,13 @@ export default function TeacherVocabularyManager({
                 onChange={(e) => setPasteText(e.target.value)}
                 className="w-full p-3.5 rounded-2xl border border-[#DDD7C8] focus:border-[#202020] focus:outline-none text-sm font-medium"
               />
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="tvm-btn rounded-xl bg-[#202020] hover:bg-black disabled:opacity-50 text-[#C5EF54] font-bold text-sm cursor-pointer"
-                >
-                  Kelimeleri Ekle
-                </button>
-                <label className="tvm-btn rounded-xl bg-[#F6F3EA] border border-[#202020] text-[#202020] hover:bg-[#EAE4D3] font-bold text-sm cursor-pointer">
-                  <Upload className="w-4 h-4 shrink-0" />
-                  Word&apos;den Metin Yükle (.docx / .doc)
-                  <input
-                    type="file"
-                    accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,.txt,.csv"
-                    disabled={busy}
-                    className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = "";
-                      if (!file) return;
-                      setBusy(true);
-                      setBusyLabel("Word dosyası okunuyor...");
-                      setMsg(null);
-                      try {
-                        const fd = new FormData();
-                        fd.append("file", file);
-                        const res = await fetch("/api/teacher/files/extract-text", {
-                          method: "POST",
-                          body: fd,
-                        });
-                        const data = await res.json().catch(() => ({}));
-                        if (!res.ok) {
-                          setMsg({
-                            type: "err",
-                            text: data.error ?? "Word dosyası okunamadı.",
-                          });
-                          return;
-                        }
-                        const extracted = String(data.text ?? "").trim();
-                        setPasteText((prev) =>
-                          prev.trim() ? `${prev.trim()}\n${extracted}` : extracted
-                        );
-                        setMsg({
-                          type: "ok",
-                          text: `"${file.name}" içindeki metin kutuya aktarıldı. Kontrol edip "Kelimeleri Ekle"ye basın.`,
-                        });
-                      } catch {
-                        setMsg({
-                          type: "err",
-                          text: "Word dosyası yüklenirken hata oluştu.",
-                        });
-                      } finally {
-                        setBusy(false);
-                        setBusyLabel("");
-                      }
-                    }}
-                  />
-                </label>
-              </div>
+              <button
+                type="submit"
+                disabled={busy}
+                className="px-5 py-2.5 rounded-xl bg-[#202020] hover:bg-black disabled:opacity-50 text-[#C5EF54] font-bold text-sm cursor-pointer"
+              >
+                Kelimeleri Ekle
+              </button>
             </form>
           )}
 
@@ -1252,10 +1192,10 @@ export default function TeacherVocabularyManager({
       {/* EDITABLE AI PREVIEW TABLE */}
       {previewWords.length > 0 && (
         <div className="bg-[#FCFBF7] rounded-3xl border-2 border-[#202020] shadow-[6px_6px_0_rgba(32,32,32,0.12)] overflow-hidden">
-          <div className="tvm-preview-head px-4 sm:px-6 py-4 bg-[#202020] text-white">
-            <div className="min-w-0">
+          <div className="px-6 py-4 bg-[#202020] text-white flex flex-wrap items-center justify-between gap-3">
+            <div>
               <h3 className="font-black text-base flex items-center gap-2 text-[#C5EF54]">
-                <Sparkles className="w-5 h-5 shrink-0" />
+                <Sparkles className="w-5 h-5" />
                 AI Önizleme &amp; Düzenleme ({selectedPreviewCount}/
                 {previewWords.length} seçili)
               </h3>
@@ -1264,11 +1204,11 @@ export default function TeacherVocabularyManager({
                 düzenleyebilir veya çıkarabilirsiniz.
               </p>
             </div>
-            <div className="tvm-preview-actions">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => setPreviewWords([])}
-                className="tvm-btn rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer"
               >
                 Vazgeç
               </button>
@@ -1276,9 +1216,9 @@ export default function TeacherVocabularyManager({
                 type="button"
                 disabled={busy || selectedPreviewCount === 0}
                 onClick={handleSavePreviewWords}
-                className="tvm-btn rounded-xl bg-[#C5EF54] hover:bg-[#b5df44] text-[#202020] text-xs font-black cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C5EF54] hover:bg-[#b5df44] text-[#202020] text-xs font-black cursor-pointer disabled:opacity-50"
               >
-                <Check className="w-4 h-4 shrink-0" />
+                <Check className="w-4 h-4" />
                 {publishImmediately
                   ? `Seçilen ${selectedPreviewCount} Kelimeyi Yayınla`
                   : `Seçilen ${selectedPreviewCount} Kelimeyi Kuyruğa Ekle`}
@@ -1287,7 +1227,7 @@ export default function TeacherVocabularyManager({
           </div>
 
           <div className="overflow-x-auto max-h-[420px]">
-            <table className="tvm-preview-table w-full text-xs text-left">
+            <table className="w-full text-xs text-left">
               <thead className="bg-[#EFECE3] text-[#202020] font-extrabold uppercase sticky top-0">
                 <tr>
                   <th className="px-4 py-2.5 w-10">
@@ -1337,7 +1277,7 @@ export default function TeacherVocabularyManager({
                           }
                         />
                       </td>
-                      <td data-label="İngilizce" className="px-3 py-2 min-w-[140px]">
+                      <td className="px-3 py-2 min-w-[140px]">
                         <input
                           value={row.english}
                           onChange={(e) =>
@@ -1357,7 +1297,7 @@ export default function TeacherVocabularyManager({
                           </span>
                         )}
                       </td>
-                      <td data-label="Türkçe" className="px-3 py-2 min-w-[140px]">
+                      <td className="px-3 py-2 min-w-[140px]">
                         <input
                           value={row.turkish}
                           onChange={(e) =>
@@ -1372,7 +1312,7 @@ export default function TeacherVocabularyManager({
                           className="w-full px-2 py-1.5 rounded-lg border border-[#DDD7C8] font-semibold"
                         />
                       </td>
-                      <td data-label="Örnek Cümle" className="px-3 py-2 min-w-[200px]">
+                      <td className="px-3 py-2 min-w-[200px]">
                         <input
                           value={row.example_sentence}
                           onChange={(e) =>
@@ -1387,7 +1327,7 @@ export default function TeacherVocabularyManager({
                           className="w-full px-2 py-1.5 rounded-lg border border-[#DDD7C8]"
                         />
                       </td>
-                      <td data-label="Hafıza İpucu" className="px-3 py-2 min-w-[180px]">
+                      <td className="px-3 py-2 min-w-[180px]">
                         <input
                           value={row.memory_tip}
                           onChange={(e) =>
@@ -1410,9 +1350,8 @@ export default function TeacherVocabularyManager({
                               prev.filter((item) => item.uid !== row.uid)
                             )
                           }
-                          className="tvm-icon-btn rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                           title="Önizlemeden çıkar"
-                          aria-label="Önizlemeden çıkar"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -1428,13 +1367,12 @@ export default function TeacherVocabularyManager({
 
       {/* Vocabulary Table & AI / Approval Bar */}
       <div className="bg-white rounded-3xl border border-[#DDD7C8] shadow-sm overflow-hidden">
-        <div className="tvm-table-toolbar px-4 sm:px-6 py-4 border-b border-[#EAE5D8]">
-          {/* Row 1: Status Filters */}
-          <div className="tvm-filter-row">
+        <div className="px-6 py-4 border-b border-[#EAE5D8] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setStatusFilter("all")}
-              className={`tvm-btn rounded-xl text-xs font-extrabold cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
                 statusFilter === "all"
                   ? "bg-[#202020] text-white"
                   : "bg-[#F6F3EA] text-slate-700"
@@ -1445,7 +1383,7 @@ export default function TeacherVocabularyManager({
             <button
               type="button"
               onClick={() => setStatusFilter("pending_approval")}
-              className={`tvm-btn rounded-xl text-xs font-extrabold cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
                 statusFilter === "pending_approval"
                   ? "bg-amber-500 text-white"
                   : "bg-amber-50 text-amber-800"
@@ -1456,7 +1394,7 @@ export default function TeacherVocabularyManager({
             <button
               type="button"
               onClick={() => setStatusFilter("approved")}
-              className={`tvm-btn rounded-xl text-xs font-extrabold cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
                 statusFilter === "approved"
                   ? "bg-emerald-600 text-white"
                   : "bg-emerald-50 text-emerald-800"
@@ -1466,16 +1404,15 @@ export default function TeacherVocabularyManager({
             </button>
           </div>
 
-          {/* Row 2: Bulk AI & Approval Actions */}
-          <div className="tvm-bulk-row">
+          <div className="flex flex-wrap items-center gap-2">
             {incompleteWordIds.length > 0 && (
               <button
                 type="button"
                 onClick={() => handleAiEnrich(incompleteWordIds)}
                 disabled={busy}
-                className="tvm-btn rounded-xl bg-[#FF7139] hover:bg-[#eb612a] disabled:opacity-40 text-[#202020] text-xs font-black cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FF7139] hover:bg-[#eb612a] disabled:opacity-40 text-[#202020] text-xs font-black cursor-pointer"
               >
-                <Wand2 className="w-4 h-4 shrink-0" />
+                <Wand2 className="w-4 h-4" />
                 Eksikleri AI ile Doldur ({Math.min(incompleteWordIds.length, 20)})
               </button>
             )}
@@ -1483,25 +1420,25 @@ export default function TeacherVocabularyManager({
               type="button"
               onClick={() => handleAiEnrich()}
               disabled={busy || selectedIds.length === 0}
-              className="tvm-btn rounded-xl bg-[#202020] hover:bg-black disabled:opacity-40 text-[#C5EF54] text-xs font-extrabold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#202020] hover:bg-black disabled:opacity-40 text-[#C5EF54] text-xs font-extrabold cursor-pointer"
             >
-              <Sparkles className="w-4 h-4 shrink-0" />
+              <Sparkles className="w-4 h-4" />
               AI ile Zenginleştir ({Math.min(selectedIds.length, 20)})
             </button>
             <button
               type="button"
               onClick={() => handleApproveSelected(selectedIds)}
               disabled={busy || selectedIds.length === 0}
-              className="tvm-btn rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-extrabold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-extrabold cursor-pointer"
             >
-              <Check className="w-4 h-4 shrink-0" />
+              <Check className="w-4 h-4" />
               Seçilenleri Onayla ({selectedIds.length})
             </button>
           </div>
         </div>
 
-        <div className="tvm-table-wrap">
-          <table className="tvm-table text-sm text-left">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left">
             <thead className="bg-[#FCFBF7] text-slate-600 font-bold text-xs uppercase">
               <tr>
                 <th className="px-4 py-3 w-10">
@@ -1534,40 +1471,39 @@ export default function TeacherVocabularyManager({
               ) : (
                 filteredWords.map((w) => (
                   <tr key={w.id} className="hover:bg-[#FCFBF7] align-top">
-                    <td className="tvm-cell-check px-4 py-3">
+                    <td className="px-4 py-3">
                       <input
                         type="checkbox"
                         checked={selectedIds.includes(w.id)}
                         onChange={() => toggleSelect(w.id)}
                       />
                     </td>
-                    <td className="tvm-cell-word px-4 py-3">
-                      <div className="flex items-center gap-2 min-w-0">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => speakWord(w.english, w.audio_url)}
                           title="Telaffuzu dinle"
-                          aria-label={`${w.english} telaffuzunu dinle`}
-                          className="tvm-icon-btn rounded-lg bg-[#F6F3EA] text-[#202020] hover:bg-[#EAE4D3] cursor-pointer"
+                          className="p-1.5 rounded-lg bg-[#F6F3EA] text-[#202020] hover:bg-[#EAE4D3] cursor-pointer"
                         >
                           <Volume2 className="w-4 h-4" />
                         </button>
-                        <div className="min-w-0">
-                          <div className="font-extrabold text-[#202020] break-words">
+                        <div>
+                          <div className="font-extrabold text-[#202020]">
                             {w.english}
                           </div>
                           {w.phonetic && (
-                            <div className="text-xs text-slate-400 font-mono break-words">
+                            <div className="text-xs text-slate-400 font-mono">
                               {w.phonetic}
                             </div>
                           )}
                         </div>
                       </div>
                     </td>
-                    <td className="tvm-cell-tr px-4 py-3 font-bold text-slate-700">
+                    <td className="px-4 py-3 font-bold text-slate-700">
                       {w.turkish}
                     </td>
-                    <td className="tvm-cell-example px-4 py-3 text-xs text-slate-600 max-w-xs space-y-1">
+                    <td className="px-4 py-3 text-xs text-slate-600 max-w-xs space-y-1">
                       {w.example_sentence && (
                         <div>
                           <span className="font-semibold text-slate-800">
@@ -1586,7 +1522,7 @@ export default function TeacherVocabularyManager({
                         </div>
                       )}
                     </td>
-                    <td className="tvm-cell-status px-4 py-3">
+                    <td className="px-4 py-3">
                       {w.status === "approved" ? (
                         <span className="inline-block px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-extrabold">
                           Onaylı
@@ -1597,27 +1533,24 @@ export default function TeacherVocabularyManager({
                         </span>
                       )}
                     </td>
-                    <td className="tvm-cell-actions px-4 py-3 text-right">
-                      <div className="tvm-row-actions">
-                        {w.status !== "approved" && (
-                          <button
-                            type="button"
-                            onClick={() => handleApproveSelected([w.id])}
-                            className="tvm-btn rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
-                          >
-                            Onayla
-                          </button>
-                        )}
+                    <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
+                      {w.status !== "approved" && (
                         <button
                           type="button"
-                          onClick={() => handleDeleteWord(w.id)}
-                          className="tvm-icon-btn rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                          title="Sil"
-                          aria-label={`${w.english} kelimesini sil`}
+                          onClick={() => handleApproveSelected([w.id])}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          Onayla
                         </button>
-                      </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteWord(w.id)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        title="Sil"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </td>
                   </tr>
                 ))

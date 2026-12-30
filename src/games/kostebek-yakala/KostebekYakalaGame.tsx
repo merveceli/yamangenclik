@@ -53,7 +53,6 @@ export default function KostebekYakalaGame({
   const totalHoles = cfg.cols * cfg.rows;
 
   const [activeWords, setActiveWords] = useState<Word[]>(words);
-  const [level, setLevel] = useState(1);
   const [runSeed, setRunSeed] = useState(0);
   const [brokenImgUrls, setBrokenImgUrls] = useState<Set<string>>(() => new Set());
 
@@ -369,8 +368,7 @@ export default function KostebekYakalaGame({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [paused, result, totalHoles, handleTapHole]);
 
-  const resetGame = (customWords: Word[], nextLevel?: number) => {
-    if (typeof nextLevel === "number") setLevel(nextLevel);
+  const resetGame = (customWords: Word[]) => {
     if (gameOverTimerRef.current !== null) {
       window.clearTimeout(gameOverTimerRef.current);
       gameOverTimerRef.current = null;
@@ -416,14 +414,13 @@ export default function KostebekYakalaGame({
   };
 
   const targetKicker = targetCategory
-    ? "Bu konudaki kelimelere dokun"
+    ? "Sadece bu kategorideki kelimelere dokun"
     : "Doğru kelimelere dokun, yanlışlardan kaçın";
 
   return (
     <GameShell
       title="Köstebek Yakala"
       variant="meadow"
-      level={level}
       score={score}
       lives={lives}
       maxLives={MAX_LIVES}
@@ -444,7 +441,7 @@ export default function KostebekYakalaGame({
         "Başka kategoriden gelen kelimelere dokunursan 1 can kaybedersin.",
       ]}
       result={result}
-      onReplay={() => resetGame(words, level + 1)}
+      onReplay={() => resetGame(words)}
       onReplayWrong={() => {
         const wrongWords = [...words, ...distractors].filter((w) =>
           (result?.wrongItemIds ?? wrongIds).includes(w.id)

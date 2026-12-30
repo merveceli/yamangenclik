@@ -1,12 +1,8 @@
 import {
   DEFAULT_GEMINI_MODEL,
-  FALLBACK_GEMINI_MODEL,
-  GEMINI_SINGLE_ATTEMPT_OPTIONS,
-  extractInteractionText,
   getGeminiClient,
-  isGeminiFallbackEligibleError,
   parseJsonResponse,
-  sanitizeGeminiErrorMessage,
+  withGeminiRetry,
 } from "@/lib/ai/genai";
 
 export interface EnrichWordInput {
@@ -99,51 +95,25 @@ Her kelime için:
 Kelimeler:
 ${JSON.stringify(words)}`;
 
-  const baseParams = {
-    input: prompt,
-    system_instruction:
-      "Sen Türkiye'deki 5. sınıf öğrencilerine İngilizce öğreten deneyimli bir öğretmensin. Sadece istenen JSON dizisini üret.",
-    response_format: {
-      type: "text" as const,
-      mime_type: "application/json" as const,
-      schema: WORD_LIST_JSON_SCHEMA,
-    },
-    store: false,
-  };
-
-  let interaction;
-  try {
-    interaction = await ai.interactions.create(
-      {
-        ...baseParams,
-        model: DEFAULT_GEMINI_MODEL,
-        generation_config: { thinking_level: "low" },
+  const interaction = await withGeminiRetry(() =>
+    ai.interactions.create({
+      model: DEFAULT_GEMINI_MODEL,
+      input: prompt,
+      system_instruction:
+        "Sen Türkiye'deki 5. sınıf öğrencilerine İngilizce öğreten deneyimli bir öğretmensin. Sadece istenen JSON dizisini üret.",
+      generation_config: { thinking_level: "low" },
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: WORD_LIST_JSON_SCHEMA,
       },
-      { ...GEMINI_SINGLE_ATTEMPT_OPTIONS, timeout_ms: 26_000 }
-    );
-  } catch (primaryErr) {
-    if (!isGeminiFallbackEligibleError(primaryErr)) {
-      throw primaryErr;
-    }
-    console.warn(
-      `[gemini-words] Primary model (${DEFAULT_GEMINI_MODEL}) failed, trying fallback (${FALLBACK_GEMINI_MODEL}):`,
-      sanitizeGeminiErrorMessage(primaryErr)
-    );
-    interaction = await ai.interactions.create(
-      {
-        ...baseParams,
-        model: FALLBACK_GEMINI_MODEL,
-        generation_config: { thinking_level: "minimal" },
-      },
-      { ...GEMINI_SINGLE_ATTEMPT_OPTIONS, timeout_ms: 22_000 }
-    );
-  }
+      store: false,
+    })
+  );
 
-  const rawText = extractInteractionText(interaction);
-  if (!rawText) {
-    throw new Error("Yapay zeka boş yanıt döndürdü (502).");
-  }
-
-  const parsed = parseJsonResponse<EnrichedWordOutput[]>(rawText, []);
+  const parsed = parseJsonResponse<EnrichedWordOutput[]>(
+    interaction.output_text,
+    []
+  );
   return normalizeEnrichedWords(parsed);
 }

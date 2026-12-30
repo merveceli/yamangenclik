@@ -63,7 +63,7 @@ const FEATURES = [
 const STATS = [
   { value: "5", label: "Sınıf düzeyi" },
   { value: "2", label: "Aktif şube" },
-  { value: "EN", label: "English Studio" },
+  { value: "EN", label: "English Club" },
   { value: "Okul", label: "Yalnızca öğrenciler" },
 ] as const;
 
@@ -171,8 +171,8 @@ export default async function HomePage() {
             {TR.brand.schoolBadge}
           </p>
           <h1>
-            {TR.brand.academy}
-            <span>{TR.brand.module}</span>
+            English
+            <span>Club</span>
           </h1>
           <p className={styles.lead}>{TR.login.schoolCardNote}</p>
           <div className={styles.heroActions}>
