@@ -15,7 +15,6 @@ import {
   getGeminiClient,
   isGeminiConfigured,
   isGeminiFallbackEligibleError,
-  sanitizeGeminiErrorMessage,
 } from "@/lib/ai/genai";
 
 export const runtime = "nodejs";
@@ -196,8 +195,7 @@ export async function POST(request: NextRequest) {
       });
     } catch (err) {
       console.error(
-        "[files/extract-text] PDF/Image extraction error:",
-        sanitizeGeminiErrorMessage(err)
+        "[files/extract-text] PDF/Image extraction error:"(err)
       );
       const formatted = formatGeminiError(err);
       return NextResponse.json(
