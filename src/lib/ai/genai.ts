@@ -1,6 +1,8 @@
 import { GoogleGenAI } from "@google/genai";
 
 export const DEFAULT_GEMINI_MODEL = "gemini-helium";
+export const FALLBACK_GEMINI_MODEL = "gemini-helium";
+export const GEMINI_SINGLE_ATTEMPT_OPTIONS = { maxRetries: 0 } as const;
 
 let cachedClient: GoogleGenAI | null = null;
 let cachedApiKey: string | undefined;
@@ -103,3 +105,51 @@ export async function withGeminiRetry<T>(
   }
   throw lastError;
 }
+
+export function sanitizeGeminiErrorMessage(err: unknown): string {
+  const { message } = formatGeminiError(err);
+  return message
+    .replace(/AIza[0-9A-Za-z\-_]{20,}/g, "[REDACTED]")
+    .replace(/(api[_-]?key\s*[=:]\s*)[^\s&,;]+/gi, "$1[REDACTED]")
+    .trim();
+}
+
+export function isGeminiFallbackEligibleError(err: unknown): boolean {
+  const raw = err instanceof Error ? err.message : String(err ?? "");
+  const lower = raw.toLowerCase();
+  return (
+    lower.includes("429") ||
+    lower.includes("500") ||
+    lower.includes("503") ||
+    lower.includes("504") ||
+    lower.includes("resource_exhausted") ||
+    lower.includes("unavailable") ||
+    lower.includes("overloaded") ||
+    lower.includes("timeout") ||
+    lower.includes("abort")
+  );
+}
+
+export function extractInteractionText(
+  interaction:
+    | {
+        output_text?: string | null;
+        outputs?: Array<{ text?: string | null }> | null;
+      }
+    | null
+    | undefined
+): string {
+  if (!interaction) return "";
+  if (typeof interaction.output_text === "string" && interaction.output_text) {
+    return interaction.output_text;
+  }
+  if (Array.isArray(interaction.outputs)) {
+    return interaction.outputs
+      .map((part) => (typeof part?.text === "string" ? part.text : ""))
+      .filter(Boolean)
+      .join("\n")
+      .trim();
+  }
+  return "";
+}
+
