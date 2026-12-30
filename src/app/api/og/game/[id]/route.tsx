@@ -19,11 +19,9 @@ let cachedAssets: {
 async function loadOgAssets() {
   if (cachedAssets) return cachedAssets;
 
-  const cwd = process.cwd();
-
-  const readBuffer = async (relPath: string): Promise<ArrayBuffer | null> => {
+  const readBuffer = async (fullPath: string): Promise<ArrayBuffer | null> => {
     try {
-      const buf = await readFile(path.join(cwd, relPath));
+      const buf = await readFile(fullPath);
       return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
     } catch {
       return null;
@@ -31,11 +29,11 @@ async function loadOgAssets() {
   };
 
   const readDataUri = async (
-    relPath: string,
+    fullPath: string,
     mime: string
   ): Promise<string | null> => {
     try {
-      const buf = await readFile(path.join(cwd, relPath));
+      const buf = await readFile(fullPath);
       return `data:${mime};base64,${buf.toString("base64")}`;
     } catch {
       return null;
@@ -43,9 +41,28 @@ async function loadOgAssets() {
   };
 
   const [fontRegular, fontBold, logoDataUri] = await Promise.all([
-    readBuffer("src/assets/fonts/LiberationSans-Regular.ttf"),
-    readBuffer("src/assets/fonts/LiberationSans-Bold.ttf"),
-    readDataUri("public/images/school/logo.png", "image/png"),
+    readBuffer(
+      path.join(
+        process.cwd(),
+        "src",
+        "assets",
+        "fonts",
+        "LiberationSans-Regular.ttf"
+      )
+    ),
+    readBuffer(
+      path.join(
+        process.cwd(),
+        "src",
+        "assets",
+        "fonts",
+        "LiberationSans-Bold.ttf"
+      )
+    ),
+    readDataUri(
+      path.join(process.cwd(), "public", "images", "school", "logo.png"),
+      "image/png"
+    ),
   ]);
 
   cachedAssets = { fontRegular, fontBold, logoDataUri };
