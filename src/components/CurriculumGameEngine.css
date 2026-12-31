@@ -1,5 +1,15 @@
 /* Warm cream & soft sage theme for all 6 Curriculum Engine mini-games */
 .cge-shell {
+  --cge-q-bg: #eff6ff;
+  --cge-q-border: #3b82f6;
+  --cge-q-text: #1e3a8a;
+  --cge-q-label: #1d4ed8;
+  --cge-a-bg: #fff7ed;
+  --cge-a-border: #f97316;
+  --cge-a-text: #9a3412;
+  --cge-a-label: #c2410c;
+  --cge-card-bg: #fffdf8;
+  --cge-card-border: #dfd1b5;
   width: 100%;
   max-width: 48rem;
   margin: 0 auto;
@@ -15,6 +25,117 @@
   box-shadow: 0 8px 0 rgba(145, 118, 76, 0.14), 0 18px 36px rgba(64, 44, 18, 0.08);
   position: relative;
   overflow-x: clip;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.cge-shell[data-theme="doga"] {
+  --cge-q-bg: #ecfdf5;
+  --cge-q-border: #10b981;
+  --cge-q-text: #065f46;
+  --cge-q-label: #047857;
+  --cge-a-bg: #fffbeb;
+  --cge-a-border: #d97706;
+  --cge-a-text: #92400e;
+  --cge-a-label: #b45309;
+}
+
+.cge-shell[data-theme="lavanta"] {
+  --cge-q-bg: #f5f3ff;
+  --cge-q-border: #8b5cf6;
+  --cge-q-text: #4c1d95;
+  --cge-q-label: #6d28d9;
+  --cge-a-bg: #fff1f2;
+  --cge-a-border: #f43f5e;
+  --cge-a-text: #9f1239;
+  --cge-a-label: #be123c;
+}
+
+.cge-shell[data-theme="gece"] {
+  background: linear-gradient(180deg, #18181b 0%, #1f2430 100%);
+  border-color: #3f3f46;
+  --cge-card-bg: #20232a;
+  --cge-card-border: #3f3f46;
+  --cge-q-bg: #1e293b;
+  --cge-q-border: #38bdf8;
+  --cge-q-text: #e0f2fe;
+  --cge-q-label: #7dd3fc;
+  --cge-a-bg: #292524;
+  --cge-a-border: #fbbf24;
+  --cge-a-text: #fef3c7;
+  --cge-a-label: #fcd34d;
+}
+
+.cge-theme-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: rgba(255, 253, 247, 0.85);
+  border: 1.5px solid #dfd1b5;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #47301c;
+}
+
+.cge-shell[data-theme="gece"] .cge-theme-bar {
+  background: rgba(39, 39, 42, 0.92);
+  border-color: #52525b;
+  color: #e4e4e7;
+}
+
+.cge-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(32, 32, 32, 0.22);
+  background: #ffffff;
+  color: #202020;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.cge-theme-btn.is-active {
+  border-color: #202020;
+  box-shadow: 0 2px 0 #202020;
+}
+
+.cge-match-label-q {
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--cge-q-label);
+  padding-left: 4px;
+}
+
+.cge-match-label-a {
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--cge-a-label);
+  padding-left: 4px;
+}
+
+.cge-match-q {
+  background: var(--cge-q-bg);
+  border-color: var(--cge-q-border);
+  color: var(--cge-q-text);
+  box-shadow: 0 3px 0 var(--cge-q-border);
+}
+
+.cge-match-a {
+  background: var(--cge-a-bg);
+  border-color: var(--cge-a-border);
+  color: var(--cge-a-text);
+  box-shadow: 0 3px 0 var(--cge-a-border);
 }
 
 @media (max-width: 768px) {
@@ -58,10 +179,15 @@
 
 .cge-card {
   border-radius: 24px;
-  background: #fffdf8;
-  border: 2.5px solid #dfd1b5;
+  background: var(--cge-card-bg);
+  border: 2.5px solid var(--cge-card-border);
   box-shadow: 0 6px 0 rgba(164, 134, 88, 0.14);
   padding: 16px;
+}
+
+.cge-shell[data-theme="gece"] .cge-card h2,
+.cge-shell[data-theme="gece"] .cge-card p {
+  color: #f4f4f5;
 }
 
 @media (min-width: 640px) {
@@ -74,11 +200,11 @@
   min-height: 54px;
   min-width: 48px;
   border-radius: 18px;
-  border: 2.5px solid #d7c39d;
-  background: linear-gradient(180deg, #fffdf9 0%, #f9f2e4 100%);
-  color: #312113;
+  border: 2.5px solid var(--cge-a-border);
+  background: var(--cge-a-bg);
+  color: var(--cge-a-text);
   font-weight: 800;
-  box-shadow: 0 4px 0 #c9b084;
+  box-shadow: 0 4px 0 var(--cge-a-border);
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -89,8 +215,8 @@
 }
 
 .cge-choice-btn:hover:not(:disabled) {
-  background: linear-gradient(180deg, #fff9ec 0%, #f2e5cb 100%);
-  border-color: #d97a3a;
+  filter: brightness(0.97);
+  transform: translateY(-1px);
 }
 
 .cge-choice-btn:active:not(:disabled) {

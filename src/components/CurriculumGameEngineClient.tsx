@@ -23,6 +23,7 @@ import {
   Home,
   Lightbulb,
   Navigation,
+  Palette,
   PencilRuler,
   RotateCcw,
   ShieldCheck,
@@ -209,6 +210,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
   const [answers, setAnswers] = useState<AnswerLog[]>([]);
   const [feedback, setFeedback] = useState<"wrong" | "correct" | null>(null);
   const [feedbackWordId, setFeedbackWordId] = useState<string | null>(null);
+  const [gameTheme, setGameTheme] = useState<"klasik" | "doga" | "lavanta" | "gece">("klasik");
   const [showHint, setShowHint] = useState(false);
   const [shakeKey, setShakeKey] = useState(0);
   const [combo, setCombo] = useState(0);
@@ -731,6 +733,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
   return (
     <div
       className="cge-shell game-touch-stage"
+      data-theme={gameTheme}
       onPointerUp={() => setIsDraggingGrid(false)}
       onPointerCancel={() => setIsDraggingGrid(false)}
     >
@@ -804,6 +807,42 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
             className="h-full rounded-full bg-gradient-to-r from-[#FF823F] via-[#F4B942] to-[#74B43A] transition-all duration-300"
             style={{ width: `${progressPct}%` }}
           />
+        </div>
+        <div className="cge-theme-bar" role="group" aria-label="Oyun teması seçimi">
+          <span className="inline-flex items-center gap-1.5">
+            <Palette className="h-3.5 w-3.5" />
+            Tema:
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "klasik", label: "Mavi / Turuncu", q: "#3B82F6", a: "#F97316" },
+                { id: "doga", label: "Yeşil / Altın", q: "#10B981", a: "#D97706" },
+                { id: "lavanta", label: "Lila / Gül", q: "#8B5CF6", a: "#F43F5E" },
+                { id: "gece", label: "Gece Modu", q: "#38BDF8", a: "#FBBF24" },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                aria-pressed={gameTheme === t.id}
+                onClick={() => setGameTheme(t.id)}
+                className={`cge-theme-btn ${gameTheme === t.id ? "is-active" : ""}`}
+              >
+                <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+                  <span
+                    className="inline-block h-2.5 w-2.5 rounded-full border border-black/20"
+                    style={{ backgroundColor: t.q }}
+                  />
+                  <span
+                    className="inline-block h-2.5 w-2.5 rounded-full border border-black/20"
+                    style={{ backgroundColor: t.a }}
+                  />
+                </span>
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -1109,6 +1148,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
           </div>
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
             <div className="space-y-2">
+              <div className="cge-match-label-q">Soru / Açıklama</div>
               {words.map((word) => {
                 const done = matchedIds.includes(word.id);
                 const active = matchLeft === word.id;
@@ -1130,7 +1170,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                         ? "border-[#84B643] bg-[#EAF6D2] text-[#2B520E]"
                         : active
                           ? "border-[#C85316] bg-[#FF823F] text-white shadow-[0_3px_0_#A3400D]"
-                          : "border-[#DAC7A4] bg-[#FFFDF7] text-[#352414] shadow-[0_3px_0_#C9B188] hover:border-[#D97A3A]"
+                          : "cge-match-q hover:brightness-95"
                     }`}
                   >
                     {word.englishDefinition}
@@ -1139,6 +1179,7 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
               })}
             </div>
             <div className="space-y-2">
+              <div className="cge-match-label-a">Cevap / Kelime</div>
               {matchingRightIds.map((id) => {
                 const word = words.find((item) => item.id === id);
                 if (!word) return null;
@@ -1153,10 +1194,10 @@ export default function CurriculumGameEngineClient({ mode }: { mode: string }) {
                         e.preventDefault();
                         selectMatchingWord(word.id);
                       }}
-                      className={`game-btn-3d game-text-safe flex min-h-[64px] flex-1 min-w-0 cursor-pointer flex-col sm:flex-row items-center justify-center gap-1.5 rounded-2xl border-2 p-2 text-center font-extrabold disabled:cursor-not-allowed disabled:opacity-60 ${
+                      className={`game-btn-3d game-text-safe flex min-h-[64px] flex-1 min-w-0 cursor-pointer flex-col sm:flex-row items-center justify-center gap-1.5 rounded-2xl border-2 p-2 text-center font-extrabold disabled:cursor-not-allowed disabled:opacity-75 ${
                         done
                           ? "border-[#84B643] bg-[#EAF6D2] text-[#2B520E]"
-                          : "border-[#CBB38A] bg-[#FFF9ED] text-[#352414] shadow-[0_3px_0_#B89C70] hover:border-[#76AC36]"
+                          : "cge-match-a hover:brightness-95"
                       }`}
                     >
                       <WordImageThumb
