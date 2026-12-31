@@ -39,6 +39,7 @@ const FEATURES = [
     detail: "Mobil uyumlu arcade",
     tone: "sage",
     Icon: Gamepad2,
+    href: "/oyunlar",
   },
   {
     index: "03",
@@ -145,6 +146,7 @@ export default async function HomePage() {
           </div>
 
           <nav className={styles.navLinks} aria-label="Sayfa bölümleri">
+            <Link href="/oyunlar">Oyunlar</Link>
             <a href="#ozellikler">Özellikler</a>
             <a href="#etkinlikler">Etkinlikler</a>
             <a href="#basla">Giriş</a>
@@ -202,11 +204,8 @@ export default async function HomePage() {
         <div className={styles.cardGrid}>
           {FEATURES.map((item) => {
             const Icon = item.Icon;
-            return (
-              <article
-                key={item.title}
-                className={`${styles.glassCard} ${styles[`feature_${item.tone}`]}`}
-              >
+            const content = (
+              <>
                 <div className={styles.cardTop}>
                   <span className={styles.cardMark} aria-hidden="true">
                     <Icon size={20} strokeWidth={2.2} />
@@ -221,6 +220,19 @@ export default async function HomePage() {
                   <span>{item.detail}</span>
                   <ArrowUpRight size={15} strokeWidth={2.2} aria-hidden="true" />
                 </div>
+              </>
+            );
+            const cardClass = `${styles.glassCard} ${styles[`feature_${item.tone}`]}`;
+            if ("href" in item && item.href) {
+              return (
+                <Link key={item.title} href={item.href} className={cardClass}>
+                  {content}
+                </Link>
+              );
+            }
+            return (
+              <article key={item.title} className={cardClass}>
+                {content}
               </article>
             );
           })}

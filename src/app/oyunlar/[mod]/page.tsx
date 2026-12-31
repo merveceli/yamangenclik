@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import GameEngineClient from "@/components/CurriculumGameEngineClient";
 import FlashcardsClient from "@/components/FlashcardsClient";
 import ArcadeGameLauncher, {
@@ -33,6 +33,7 @@ const VALID_MODES = [
   "letter_order",
   "quiz_marathon",
   "flashcards",
+  "word_test",
   "bosluk-doldurma",
   ...ARCADE_MODES,
 ];
@@ -55,6 +56,14 @@ export default async function GameModePage({
   const { mod } = await params;
   if (!VALID_MODES.includes(mod)) {
     notFound();
+  }
+
+  if (mod === "word_test") {
+    const session = await getStudentSession();
+    if (session) {
+      redirect("/etkinlikler");
+    }
+    return <GameEngineClient mode="quiz_marathon" />;
   }
 
   const sp = await searchParams;

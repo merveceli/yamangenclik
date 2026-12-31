@@ -74,6 +74,48 @@ export default function ArcadeGameLauncher({
   const onBack = () => router.push("/oyunlar");
   const onOtherGame = () => router.push("/oyunlar");
 
+  const applyLocalUnitWords = (nextValue: string) => {
+    const lesson =
+      nextValue !== "default" && nextValue !== "all" && nextValue !== "pack"
+        ? UNIT_LESSONS.find((u) => u.slug === nextValue) ?? null
+        : null;
+    const nextWords: Word[] = lesson
+      ? lesson.vocabulary.map((item) => ({
+          id: item.id,
+          en: item.en,
+          tr: item.tr,
+          category: lesson.titleTr,
+        }))
+      : UNIT_LESSONS.flatMap((unit) =>
+          unit.vocabulary.map((item) => ({
+            id: item.id,
+            en: item.en,
+            tr: item.tr,
+            category: unit.titleTr,
+          }))
+        );
+    const otherWords: Word[] = lesson
+      ? UNIT_LESSONS.filter((u) => u.slug !== lesson.slug).flatMap((unit) =>
+          unit.vocabulary.map((item) => ({
+            id: item.id,
+            en: item.en,
+            tr: item.tr,
+            category: unit.titleTr,
+          }))
+        )
+      : nextWords;
+    if (nextWords.length >= 2) {
+      setWords(nextWords);
+      setDistractors(otherWords.slice(0, 40));
+      setTargetCategory(lesson?.titleTr ?? null);
+      setActiveSourceLabel(
+        lesson
+          ? `${lesson.number}. Ünite: ${lesson.titleTr}`
+          : "5. Sınıf Müfredat Kelimeleri"
+      );
+    }
+  };
+
   const handleUnitSwitch = async (nextValue: string) => {
     setSelectedUnit(nextValue);
     setLoadingWords(true);
@@ -97,8 +139,12 @@ export default function ArcadeGameLauncher({
           setDistractors(Array.isArray(data.distractors) ? data.distractors : []);
           setTargetCategory(data.targetCategory ?? null);
           if (data.sourceLabel) setActiveSourceLabel(data.sourceLabel);
+          return;
         }
       }
+      applyLocalUnitWords(nextValue);
+    } catch {
+      applyLocalUnitWords(nextValue);
     } finally {
       setLoadingWords(false);
     }

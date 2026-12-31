@@ -7,7 +7,6 @@ import {
 
 const STUDENT_PROTECTED_PREFIXES = [
   "/panel",
-  "/oyunlar",
   "/flash-kartlar",
   "/kelime-defterim",
   "/ilerlemem",
@@ -86,7 +85,6 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     "/panel/:path*",
-    "/oyunlar/:path*",
     "/flash-kartlar/:path*",
     "/kelime-defterim/:path*",
     "/ilerlemem/:path*",
