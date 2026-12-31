@@ -1,6 +1,6 @@
 export const TR = {
   brand: {
-    academy: "Yaman Gençlik",
+    academy: "EngTeach",
     module: "English Studio",
     schoolFull: "Yaman Dede İmam Hatip Ortaokulu",
     gradeLabel: "5. Sınıf",

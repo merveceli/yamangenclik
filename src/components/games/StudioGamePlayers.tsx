@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Clock, Heart, RotateCcw, Trophy, Volume2 } from "lucide-react";
+import { Clock, Heart, Palette, RotateCcw, Trophy, Volume2 } from "lucide-react";
 import type { Word } from "@/games/types";
 import {
   DEFAULT_GAME_OPTIONS,
@@ -47,6 +47,59 @@ function speakWord(text: string) {
   }
 }
 
+export type StudioGameThemeId = "klasik" | "doga" | "lavanta" | "gece";
+
+const STUDIO_GAME_THEMES: Array<{
+  id: StudioGameThemeId;
+  label: string;
+  questionColor: string;
+  answerColor: string;
+}> = [
+  { id: "klasik", label: "Mavi / Turuncu", questionColor: "#3B82F6", answerColor: "#F97316" },
+  { id: "doga", label: "Yeşil / Altın", questionColor: "#10B981", answerColor: "#D97706" },
+  { id: "lavanta", label: "Lila / Gül", questionColor: "#8B5CF6", answerColor: "#F43F5E" },
+  { id: "gece", label: "Gece Modu", questionColor: "#38BDF8", answerColor: "#FBBF24" },
+];
+
+function StudioThemeSelector({
+  theme,
+  onChange,
+}: {
+  theme: StudioGameThemeId;
+  onChange: (next: StudioGameThemeId) => void;
+}) {
+  return (
+    <div className="sgp-theme-bar" role="group" aria-label="Oyun teması seçimi">
+      <span className="sgp-theme-label">
+        <Palette size={14} /> Tema:
+      </span>
+      <div className="sgp-theme-options">
+        {STUDIO_GAME_THEMES.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`sgp-theme-btn ${theme === item.id ? "is-active" : ""}`}
+            aria-pressed={theme === item.id}
+            onClick={() => onChange(item.id)}
+          >
+            <span className="sgp-theme-swatches" aria-hidden="true">
+              <span
+                className="sgp-theme-dot"
+                style={{ backgroundColor: item.questionColor }}
+              />
+              <span
+                className="sgp-theme-dot"
+                style={{ backgroundColor: item.answerColor }}
+              />
+            </span>
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /* ==========================================================================
    1. EŞLEŞTİRME (Matching)
    ========================================================================== */
@@ -61,6 +114,7 @@ export function StudioMatchingGame({
 }) {
   const opts = options ?? DEFAULT_GAME_OPTIONS;
   const [round, setRound] = useState(1);
+  const [theme, setTheme] = useState<StudioGameThemeId>("klasik");
   const [selectedEnId, setSelectedEnId] = useState<string | null>(null);
   const [matchedIds, setMatchedIds] = useState<string[]>([]);
   const [wrongPair, setWrongPair] = useState<{ enId: string; trId: string } | null>(null);
@@ -181,7 +235,7 @@ export function StudioMatchingGame({
     deck.length > 0 ? Math.round((matchedIds.length / deck.length) * 100) : 0;
 
   return (
-    <div className="sgp-card">
+    <div className="sgp-card" data-theme={theme}>
       <div className="sgp-hud">
         <div className="sgp-hud-group">
           <span className="sgp-hud-pill is-lime">⭐ {score} Puan</span>
@@ -201,6 +255,8 @@ export function StudioMatchingGame({
           </span>
         </div>
       </div>
+
+      <StudioThemeSelector theme={theme} onChange={setTheme} />
 
       <div className="sgp-progress-track">
         <div className="sgp-progress-fill" style={{ width: `${progressPct}%` }} />
@@ -244,7 +300,7 @@ export function StudioMatchingGame({
 
           <div className="sgp-match-grid">
             <div className="sgp-match-col">
-              <div className="sgp-match-col-label">İngilizce Kelime</div>
+              <div className="sgp-match-col-label is-question">İngilizce Kelime (Soru)</div>
               {deck.map((word) => {
                 const isMatched = matchedIds.includes(word.id);
                 const isSelected = selectedEnId === word.id;
@@ -254,7 +310,7 @@ export function StudioMatchingGame({
                     key={`en-${word.id}`}
                     type="button"
                     disabled={isMatched}
-                    className={`sgp-match-item ${isSelected ? "is-selected" : ""} ${
+                    className={`sgp-match-item is-question ${isSelected ? "is-selected" : ""} ${
                       isMatched ? "is-matched" : ""
                     } ${isWrong ? "is-wrong" : ""}`}
                     onClick={() => handleSelectEn(word)}
@@ -287,7 +343,7 @@ export function StudioMatchingGame({
             </div>
 
             <div className="sgp-match-col">
-              <div className="sgp-match-col-label">Türkçe Anlam</div>
+              <div className="sgp-match-col-label is-answer">Türkçe Anlam (Cevap)</div>
               {trOrder.map((word) => {
                 const isMatched = matchedIds.includes(word.id);
                 const isWrong = wrongPair?.trId === word.id;
@@ -296,7 +352,7 @@ export function StudioMatchingGame({
                     key={`tr-${word.id}`}
                     type="button"
                     disabled={isMatched}
-                    className={`sgp-match-item ${isMatched ? "is-matched" : ""} ${
+                    className={`sgp-match-item is-answer ${isMatched ? "is-matched" : ""} ${
                       isWrong ? "is-wrong" : ""
                     }`}
                     onClick={() => handleSelectTr(word)}
@@ -329,6 +385,7 @@ export function StudioQuizMarathonGame({
 }) {
   const opts = options ?? DEFAULT_GAME_OPTIONS;
   const [round, setRound] = useState(1);
+  const [theme, setTheme] = useState<StudioGameThemeId>("klasik");
   const [index, setIndex] = useState(0);
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [correctCount, setCorrectCount] = useState(0);
@@ -450,7 +507,7 @@ export function StudioQuizMarathonGame({
       : 0;
 
   return (
-    <div className="sgp-card">
+    <div className="sgp-card" data-theme={theme}>
       <div className="sgp-hud">
         <div className="sgp-hud-group">
           <span className="sgp-hud-pill is-lime">⭐ {score} Puan</span>
@@ -470,6 +527,8 @@ export function StudioQuizMarathonGame({
           </span>
         </div>
       </div>
+
+      <StudioThemeSelector theme={theme} onChange={setTheme} />
 
       <div className="sgp-progress-track">
         <div className="sgp-progress-fill" style={{ width: `${progressPct}%` }} />

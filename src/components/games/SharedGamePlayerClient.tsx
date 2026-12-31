@@ -225,7 +225,7 @@ export default function SharedGamePlayerClient({
             />
             <div>
               <div className="text-sm font-black text-white leading-tight">
-                Yaman Gençlik
+                EngTeach
               </div>
               <div className="text-[11px] font-bold text-[#C5EF54]">
                 Oyun &amp; Ödev Stüdyosu

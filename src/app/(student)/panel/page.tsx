@@ -497,7 +497,7 @@ export default async function StudentHomePage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/mascot-owl-cheer.png"
-              alt="Tebrik eden Yaman Gençlik baykuş maskotu"
+              alt="Tebrik eden EngTeach baykuş maskotu"
               className="sp-cheer-img"
             />
           </div>

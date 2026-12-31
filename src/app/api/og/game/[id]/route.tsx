@@ -221,7 +221,7 @@ export async function GET(
             )}
             <div style={{ display: "flex", flexDirection: "column" }}>
               <span style={{ fontSize: "30px", fontWeight: 700, color: "#FFFFFF" }}>
-                Yaman Gençlik
+                EngTeach
               </span>
               <span style={{ fontSize: "20px", fontWeight: 700, color: "#C5EF54" }}>
                 English Studio · 5. Sınıf
@@ -344,7 +344,7 @@ export async function GET(
                   lineHeight: 1.15,
                 }}
               >
-                Yaman Gençlik
+                EngTeach
               </span>
               <span
                 style={{

@@ -42,16 +42,16 @@ export async function generateMetadata({
     const fallbackOgImageUrl = `${origin}/api/og/game/${encodeURIComponent(id)}`;
     return {
       metadataBase,
-      title: "Oyun Bulunamadı | Yaman Gençlik",
+      title: "Oyun Bulunamadı | EngTeach",
       description:
-        "Bu oyun yayından kaldırılmış veya bağlantı hatalı olabilir. Yaman Gençlik English Studio oyunlarını keşfet.",
+        "Bu oyun yayından kaldırılmış veya bağlantı hatalı olabilir. EngTeach English Studio oyunlarını keşfet.",
       robots: { index: false, follow: false },
       openGraph: {
         type: "website",
         locale: "tr_TR",
-        siteName: "Yaman Gençlik | English Studio",
+        siteName: "EngTeach | English Studio",
         url: shareUrl,
-        title: "Oyun Bulunamadı | Yaman Gençlik",
+        title: "Oyun Bulunamadı | EngTeach",
         description:
           "Bu oyun yayından kaldırılmış veya bağlantı hatalı olabilir.",
         images: [
@@ -63,13 +63,13 @@ export async function generateMetadata({
             width: 1200,
             height: 630,
             type: "image/png",
-            alt: "Yaman Gençlik | English Studio",
+            alt: "EngTeach | English Studio",
           },
         ],
       },
       twitter: {
         card: "summary_large_image",
-        title: "Oyun Bulunamadı | Yaman Gençlik",
+        title: "Oyun Bulunamadı | EngTeach",
         description:
           "Bu oyun yayından kaldırılmış veya bağlantı hatalı olabilir.",
         images: [fallbackOgImageUrl],
@@ -90,7 +90,7 @@ export async function generateMetadata({
     openGraph: {
       type: "website",
       locale: "tr_TR",
-      siteName: "Yaman Gençlik | English Studio",
+      siteName: "EngTeach | English Studio",
       url: shareUrl,
       title: meta.ogTitle,
       description: meta.ogDescription,
@@ -224,7 +224,7 @@ export default async function SharedPublicGamePage({
     isAccessibleForFree: true,
     provider: {
       "@type": "Organization",
-      name: "Yaman Dede İmam Hatip Ortaokulu – Yaman Gençlik English Studio",
+      name: "Yaman Dede İmam Hatip Ortaokulu – EngTeach English Studio",
     },
   };
 

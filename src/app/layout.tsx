@@ -28,25 +28,25 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Yaman Gençlik | English Studio",
+  title: "EngTeach | English Studio",
   description:
     "Yaman Dede İmam Hatip Ortaokulu 5. sınıf öğrencileri için İngilizce öğrenme platformu.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "YamanEng",
+    title: "EngTeach",
   },
   openGraph: {
     type: "website",
     locale: "tr_TR",
-    siteName: "Yaman Gençlik | English Studio",
-    title: "Yaman Gençlik | English Studio",
+    siteName: "EngTeach | English Studio",
+    title: "EngTeach | English Studio",
     description:
       "Yaman Dede İmam Hatip Ortaokulu 5. sınıf öğrencileri için etkileşimli İngilizce kelime ve grammar oyunları.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Yaman Gençlik | English Studio",
+    title: "EngTeach | English Studio",
     description:
       "Yaman Dede İmam Hatip Ortaokulu 5. sınıf öğrencileri için etkileşimli İngilizce kelime ve grammar oyunları.",
   },
