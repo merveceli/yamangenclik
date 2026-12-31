@@ -6,9 +6,9 @@ const patronSavasiGame: GameDefinition = {
   needs: "words",
   minItems: 1,
   steps: [
-    "Karşındaki Grammar Goblin canavarına karşı 4 kalbinle savaşa başla.",
-    "İngilizce sorularına doğru cevap vererek kılıç saldırısı yap ve boss canını azalt.",
-    "Yanlış cevapta canavar saldırır; 10 canı sıfırla ve kalan her kalp için +50 bonus kazan!",
+    "Grammar Goblin canavarının 10 canı, senin ise 4 kalbin var.",
+    "Soruları doğru yanıtlayıp kılıç saldırısıyla canavara hasar ver.",
+    "10 canı sıfırlayıp zafer kazan; kalan her kalp için +50 bonus puan al!",
   ],
   start: () => {
     // Rendered via PatronSavasiGame component

@@ -1,15 +1,12 @@
 declare module "word-extractor" {
-  interface ExtractedWordDocument {
+  interface WordDocument {
     getBody(): string;
-    getHeaders(options?: { includeFooters?: boolean }): string;
-    getFooters(): string;
-    getFootnotes(): string;
-    getEndnotes(): string;
-    getAnnotations(): string;
-    getTextboxes(options?: { includeHeadersAndFooters?: boolean }): string;
+    getHeaders?(options?: { includeFooters?: boolean }): string;
+    getFootnotes?(): string;
+    getEndnotes?(): string;
   }
 
   export default class WordExtractor {
-    extract(input: string | Buffer): Promise<ExtractedWordDocument>;
+    extract(input: Buffer | string): Promise<WordDocument>;
   }
 }

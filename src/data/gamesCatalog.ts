@@ -422,7 +422,7 @@ export const GAMES_CATALOG: GameItem[] = [
     title: "Harfleri Sırala",
     desc: "Karışık harfleri dinleyerek doğru sırayla kelimeyi oluştur.",
     category: "yaz",
-    image: "/images/games/cover-letter-order.jpg",
+    image: "/images/games/11-unscramble-letters.png",
     difficulty: 3,
     avgMinutes: "~4 dk",
     rewardRange: "20 - 45 yıldız",

@@ -1,620 +1,380 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  ArrowLeft,
-  Clock,
-  DoorOpen,
-  KeyRound,
-  Lightbulb,
-  Lock,
-  LockOpen,
-  RotateCcw,
-  Sparkles,
-  Trophy,
-  Volume2,
-  VolumeX,
-  X,
-} from "lucide-react";
-import { useArcadeGameOnResult } from "@/components/games/ArcadeGameContext";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DoorOpen, KeyRound, Lightbulb, Lock, Unlock, Volume2 } from "lucide-react";
+import GameShell from "@/components/games/GameShell";
 import { createGameAudio } from "@/games/audio";
-import type { Difficulty, Word } from "@/games/types";
-import {
-  CARDS_PER_ROOM,
-  TOTAL_CARDS,
-  TOTAL_ROOMS,
-  buildEscapeRooms,
-  formatElapsedSeconds,
-  getInitialSeed,
-  getPointsForDifficulty,
-  type EscapeCard,
-  type EscapeRoom,
-} from "./logic";
-import "./KacisOdasiGame.css";
+import type { Difficulty, GameResult, Word } from "@/games/types";
+import { makeCrossUnitOptions } from "@/games/utils";
 
-export interface KacisOdasiGameProps {
+interface KacisOdasiGameProps {
   words: Word[];
   distractors?: Word[];
-  difficulty?: Difficulty;
+  difficulty: Difficulty;
   onBack: () => void;
   onOtherGame: () => void;
+}
+
+const ROOM_THEMES = [
+  { name: "Oda 1 · Kütüphane", bg: "from-[#3a2618] to-[#1e150e]", accent: "#FFB347" },
+  { name: "Oda 2 · Laboratuvar", bg: "from-[#16342a] to-[#0e1f19]", accent: "#C5EF54" },
+  { name: "Oda 3 · Kule Kapısı", bg: "from-[#2d2438] to-[#17121e]", accent: "#FF7139" },
+] as const;
+
+const TOTAL_ROOMS = 3;
+const CLUES_PER_ROOM = 6;
+
+interface ClueCard {
+  index: number;
+  word: Word;
+  digit: number;
+  options: string[];
+  solved: boolean;
+}
+
+function buildRoomClues(
+  words: Word[],
+  distractors: Word[],
+  roomIdx: number,
+  seedOffset: number
+): ClueCard[] {
+  const pool = words.length > 0 ? words : [{ id: "fallback", en: "school", tr: "okul", category: "Okul" }];
+  const start = (roomIdx * CLUES_PER_ROOM + seedOffset) % pool.length;
+  const picked: Word[] = [];
+  for (let i = 0; i < CLUES_PER_ROOM; i++) {
+    picked.push(pool[(start + i) % pool.length]);
+  }
+  return picked.map((word, idx) => {
+    const opts = makeCrossUnitOptions(word, pool, distractors, 4).map((w) => w.en);
+    const digit = ((word.en.length * 3 + idx * 7 + roomIdx * 5 + seedOffset) % 9) + 1;
+    return {
+      index: idx,
+      word,
+      digit,
+      options: opts,
+      solved: false,
+    };
+  });
 }
 
 export default function KacisOdasiGame({
   words,
   distractors = [],
-  difficulty = "easy",
+  difficulty,
   onBack,
   onOtherGame,
 }: KacisOdasiGameProps) {
-  const onGameResult = useArcadeGameOnResult();
   const audio = useMemo(() => createGameAudio(), []);
+  const maxLives = difficulty === "hard" ? 3 : difficulty === "medium" ? 4 : 5;
 
-  const [level, setLevel] = useState(1);
-  const [seed, setSeed] = useState<number>(() => getInitialSeed(words, difficulty));
-  const [rooms, setRooms] = useState<EscapeRoom[]>(() =>
-    buildEscapeRooms(words, distractors, difficulty, getInitialSeed(words, difficulty))
+  const [seed, setSeed] = useState(0);
+  const [roomIdx, setRoomIdx] = useState(0);
+  const [clues, setClues] = useState<ClueCard[]>(() =>
+    buildRoomClues(words, distractors, 0, 0)
   );
-  const [roomIndex, setRoomIndex] = useState(0);
+  const [activeIdx, setActiveIdx] = useState<number | null>(null);
+  const [hintShown, setHintShown] = useState(false);
+  const [lockedMessage, setLockedMessage] = useState<string | null>(null);
+  const [doorOpen, setDoorOpen] = useState(false);
+
   const [score, setScore] = useState(0);
-  const [scoreBump, setScoreBump] = useState(0);
+  const [lives, setLives] = useState(maxLives);
+  const [correct, setCorrect] = useState(0);
+  const [wrong, setWrong] = useState(0);
+  const [wrongIds, setWrongIds] = useState<string[]>([]);
+  const [combo, setCombo] = useState(0);
   const [elapsedSec, setElapsedSec] = useState(0);
-  const [muted, setMuted] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [result, setResult] = useState<GameResult | null>(null);
+  const [xpBurst, setXpBurst] = useState<{ key: number; label: string } | null>(null);
+  const [feedbackAnim, setFeedbackAnim] = useState<"correct" | "wrong" | null>(null);
+  const [feedbackKey, setFeedbackKey] = useState(0);
 
-  // Active modal card
-  const [activeCardId, setActiveCardId] = useState<string | null>(null);
-  const [showHint, setShowHint] = useState(false);
-  const [wrongOption, setWrongOption] = useState<string | null>(null);
-  const [wrongShakeKey, setWrongShakeKey] = useState(0);
-  const [solvedOption, setSolvedOption] = useState<string | null>(null);
-  const [latestDigitSlot, setLatestDigitSlot] = useState<number | null>(null);
-
-  // Tracking accuracy for Supabase GameResult
-  const [wrongCount, setWrongCount] = useState(0);
-  const wrongItemIdsRef = useRef<Set<string>>(new Set());
-  const missedCardIdsRef = useRef<Set<string>>(new Set());
   const startTimeRef = useRef<number>(0);
-  const reportedRef = useRef(false);
-  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Transition states
-  const [phase, setPhase] = useState<"playing" | "room_cleared" | "won">("playing");
+  useEffect(() => {
+    startTimeRef.current = Date.now();
+  }, [seed]);
 
-  const currentRoom = rooms[roomIndex] ?? rooms[0];
-  const activeCard: EscapeCard | null = useMemo(() => {
-    if (!activeCardId || !currentRoom) return null;
-    return currentRoom.cards.find((c) => c.id === activeCardId) ?? null;
-  }, [activeCardId, currentRoom]);
+  useEffect(() => {
+    if (paused || result) return;
+    const id = window.setInterval(() => setElapsedSec((prev) => prev + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [paused, result]);
 
-  const unlockedInRoom = currentRoom
-    ? currentRoom.cards.filter((c) => c.unlocked).length
-    : 0;
-  const totalUnlocked = useMemo(
-    () => rooms.reduce((sum, r) => sum + r.cards.filter((c) => c.unlocked).length, 0),
-    [rooms]
+  const finishGame = useCallback(
+    (finalCorrect: number, finalWrong: number, finalWrongIds: string[], finalScore: number) => {
+      audio.sfx("finish");
+      setResult({
+        correct: finalCorrect,
+        wrong: finalWrong,
+        wrongItemIds: Array.from(new Set(finalWrongIds)),
+        score: finalScore,
+        durationMs: Math.max(0, Date.now() - startTimeRef.current),
+      });
+    },
+    [audio]
   );
 
-  // Sync mute state + start clock on mount (avoids Date.now() during render)
-  useEffect(() => {
-    startTimeRef.current = Date.now();
-    queueMicrotask(() => {
-      setMuted(audio.isMuted());
-    });
-    return () => {
-      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-    };
-  }, [audio]);
+  const solvedCount = clues.filter((c) => c.solved).length;
+  const totalSolvedProgress = roomIdx * CLUES_PER_ROOM + solvedCount;
+  const progressPct = Math.round((totalSolvedProgress / (TOTAL_ROOMS * CLUES_PER_ROOM)) * 100);
+  const roomTheme = ROOM_THEMES[roomIdx] ?? ROOM_THEMES[0];
+  const activeClue = activeIdx !== null ? clues[activeIdx] : null;
 
-  // Live elapsed timer
-  useEffect(() => {
-    if (phase === "won") return;
-    const interval = setInterval(() => {
-      setElapsedSec((prev) => prev + 1);
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [phase]);
-
-  // Close modal with Escape key on desktop
-  useEffect(() => {
-    if (!activeCardId) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setActiveCardId(null);
-        setShowHint(false);
-        setWrongOption(null);
-        setSolvedOption(null);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeCardId]);
-
-  const handleToggleMute = () => {
-    const next = !muted;
-    setMuted(next);
-    audio.setMuted(next);
-  };
-
-  const handleOpenCard = (card: EscapeCard) => {
-    if (card.unlocked || phase !== "playing" || solvedOption) return;
+  const handleOpenClue = (idx: number) => {
+    if (paused || result || doorOpen) return;
+    if (clues[idx]?.solved) return;
     audio.sfx("click");
-    setActiveCardId(card.id);
-    setShowHint(false);
-    setWrongOption(null);
-    setSolvedOption(null);
+    setActiveIdx(idx);
+    setHintShown(false);
+    setLockedMessage(null);
   };
 
-  const handleCloseModal = () => {
-    if (solvedOption) return;
-    setActiveCardId(null);
-    setShowHint(false);
-    setWrongOption(null);
-  };
+  const handleAnswer = (choice: string) => {
+    if (!activeClue || paused || result) return;
+    const isCorrect = choice.trim().toLowerCase() === activeClue.word.en.trim().toLowerCase();
 
-  const handleSelectOption = (option: string) => {
-    if (!activeCard || solvedOption) return;
+    if (isCorrect) {
+      audio.sfx("correct");
+      audio.speak(activeClue.word.en);
+      const nextCombo = combo + 1;
+      const gain = (hintShown ? 10 : 15) + (nextCombo >= 3 ? 5 : 0);
+      const nextScore = score + gain;
+      const nextCorrect = correct + 1;
+      const nextClues = clues.map((c) =>
+        c.index === activeClue.index ? { ...c, solved: true } : c
+      );
 
-    const isCorrect =
-      option.trim().toLowerCase() === activeCard.word.en.trim().toLowerCase();
-
-    if (!isCorrect) {
-      audio.sfx("wrong");
-      setWrongOption(option);
-      setWrongShakeKey((k) => k + 1);
-      setWrongCount((c) => c + 1);
-      missedCardIdsRef.current.add(activeCard.id);
-      wrongItemIdsRef.current.add(activeCard.word.id);
-      return;
-    }
-
-    // Correct answer!
-    audio.sfx("correct");
-    setSolvedOption(option);
-    setWrongOption(null);
-
-    const basePoints = getPointsForDifficulty(difficulty);
-    const bonusPoints = !showHint && !missedCardIdsRef.current.has(activeCard.id) ? 20 : 0;
-    const earned = basePoints + bonusPoints;
-
-    const nextRooms = rooms.map((room, rIdx) => {
-      if (rIdx !== roomIndex) return room;
-      return {
-        ...room,
-        cards: room.cards.map((card) =>
-          card.id === activeCard.id ? { ...card, unlocked: true } : card
-        ),
-      };
-    });
-
-    const slotUnlocked = activeCard.slotIndex;
-    const nextUnlockedInRoom = nextRooms[roomIndex].cards.filter((c) => c.unlocked).length;
-    const nextScore = score + earned;
-
-    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-    closeTimerRef.current = setTimeout(() => {
-      setRooms(nextRooms);
+      setClues(nextClues);
       setScore(nextScore);
-      setScoreBump((b) => b + 1);
-      setLatestDigitSlot(slotUnlocked);
-      setActiveCardId(null);
-      setShowHint(false);
-      setSolvedOption(null);
+      setCorrect(nextCorrect);
+      setCombo(nextCombo);
+      setActiveIdx(null);
+      setHintShown(false);
+      const nextFeedbackKey = feedbackKey + 1;
+      setFeedbackAnim("correct");
+      setFeedbackKey(nextFeedbackKey);
+      setXpBurst({ key: nextFeedbackKey, label: `+${gain} XP · Şifre: ${activeClue.digit}` });
 
-      if (nextUnlockedInRoom >= CARDS_PER_ROOM) {
-        audio.sfx("finish");
-        if (roomIndex + 1 >= TOTAL_ROOMS) {
-          setPhase("won");
-          if (!reportedRef.current) {
-            reportedRef.current = true;
-            const durationMs =
-              startTimeRef.current > 0
-                ? Math.max(1000, Date.now() - startTimeRef.current)
-                : elapsedSec * 1000;
-            onGameResult?.({
-              correct: TOTAL_CARDS,
-              wrong: wrongCount,
-              wrongItemIds: Array.from(wrongItemIdsRef.current),
-              score: nextScore,
-              durationMs,
-            });
+      if (nextClues.every((c) => c.solved)) {
+        setDoorOpen(true);
+        window.setTimeout(() => {
+          if (roomIdx + 1 >= TOTAL_ROOMS) {
+            finishGame(nextCorrect, wrong, wrongIds, nextScore + 40);
+          } else {
+            const nextRoom = roomIdx + 1;
+            setRoomIdx(nextRoom);
+            setClues(buildRoomClues(words, distractors, nextRoom, seed));
+            setDoorOpen(false);
+            setLockedMessage(null);
           }
-        } else {
-          setPhase("room_cleared");
-        }
+        }, 900);
       }
-    }, 320);
+    } else {
+      audio.sfx("wrong");
+      const nextLives = Math.max(0, lives - 1);
+      const nextWrong = wrong + 1;
+      const nextWrongIds = [...wrongIds, activeClue.word.id];
+      setLives(nextLives);
+      setWrong(nextWrong);
+      setWrongIds(nextWrongIds);
+      setCombo(0);
+      setFeedbackAnim("wrong");
+      setFeedbackKey((k) => k + 1);
+      setLockedMessage("Yanlış cevap! Tekrar dene veya İpucu aç.");
+
+      if (nextLives <= 0) {
+        finishGame(correct, nextWrong, nextWrongIds, score);
+      }
+    }
   };
 
-  const handleEnterNextRoom = () => {
-    audio.sfx("click");
-    setRoomIndex((prev) => Math.min(prev + 1, TOTAL_ROOMS - 1));
-    setLatestDigitSlot(null);
-    setPhase("playing");
-  };
-
-  const handleReplayNewWords = () => {
-    audio.sfx("click");
-    const nextSeed = seed + 104729 + Math.floor(Math.random() * 10000);
+  const resetGame = (customWords?: Word[]) => {
+    const nextSeed = seed + 1;
+    const pool = customWords && customWords.length > 0 ? customWords : words;
     setSeed(nextSeed);
-    setLevel((prev) => prev + 1);
-    setRooms(buildEscapeRooms(words, distractors, difficulty, nextSeed));
-    setRoomIndex(0);
+    setRoomIdx(0);
+    setClues(buildRoomClues(pool, distractors, 0, nextSeed));
+    setActiveIdx(null);
+    setHintShown(false);
+    setLockedMessage(null);
+    setDoorOpen(false);
     setScore(0);
+    setLives(maxLives);
+    setCorrect(0);
+    setWrong(0);
+    setWrongIds([]);
+    setCombo(0);
     setElapsedSec(0);
-    setWrongCount(0);
-    setLatestDigitSlot(null);
-    setActiveCardId(null);
-    setShowHint(false);
-    setWrongOption(null);
-    setSolvedOption(null);
-    wrongItemIdsRef.current = new Set();
-    missedCardIdsRef.current = new Set();
-    startTimeRef.current = Date.now();
-    reportedRef.current = false;
-    setPhase("playing");
+    setPaused(false);
+    setResult(null);
+    setXpBurst(null);
+    setFeedbackAnim(null);
   };
-
-  const roomSolvedAll = unlockedInRoom >= CARDS_PER_ROOM;
-  const xpReward = Math.max(15, Math.round(score / 25));
 
   return (
-    <div className="ko-root" role="region" aria-label="Kaçış Odası Oyunu">
-      {/* Warm ambient glow */}
-      <div className="ko-ambient" aria-hidden="true">
-        <span className="ko-orb ko-orb--1" />
-        <span className="ko-orb ko-orb--2" />
-        <span className="ko-orb ko-orb--3" />
-      </div>
-
-      {/* Top HUD */}
-      <header className="ko-hud">
-        <div className="ko-hud-left">
-          <button
-            type="button"
-            className="ko-icon-btn"
-            onPointerDown={onBack}
-            aria-label="Oyunlara dön"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div className="ko-title-wrap">
-            <span className="ko-title">Kaçış Odası</span>
-            <span className="ko-subtitle">
-              Seviye {level} · Oda {roomIndex + 1}/{TOTAL_ROOMS}
-            </span>
+    <GameShell
+      title="Kaçış Odası"
+      score={score}
+      lives={lives}
+      maxLives={maxLives}
+      elapsedSec={elapsedSec}
+      paused={paused}
+      onTogglePause={() => setPaused((p) => !p)}
+      onBack={onBack}
+      howToPlaySteps={[
+        "Odadaki 6 kilitli ipucu kartına dokunup soruyu aç.",
+        "Doğru İngilizce kelimeyi bularak şifre rakamını kazan.",
+        "6 haneli şifreyi tamamla ve 3 odanın çıkış kapısını aç!",
+      ]}
+      result={result}
+      onReplay={() => resetGame()}
+      onReplayWrong={() => {
+        const missed = words.filter((w) => wrongIds.includes(w.id));
+        resetGame(missed.length >= 2 ? missed : words);
+      }}
+      onOtherGame={onOtherGame}
+      progressPct={progressPct}
+      combo={combo}
+      xpBurst={xpBurst}
+      feedbackAnim={feedbackAnim}
+      feedbackKey={feedbackKey}
+    >
+      <div className={`rounded-3xl bg-gradient-to-br ${roomTheme.bg} text-[#F6F3EA] p-4 sm:p-6 border border-white/15 space-y-5`}>
+        {/* Room header + 6-digit combination lock */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="text-xs font-black uppercase tracking-wider" style={{ color: roomTheme.accent }}>
+              {roomTheme.name} · {roomIdx + 1}/{TOTAL_ROOMS}
+            </div>
+            <h2 className="text-xl sm:text-2xl font-black text-white mt-0.5 flex items-center gap-2">
+              {doorOpen ? (
+                <DoorOpen className="w-6 h-6 text-[#C5EF54]" />
+              ) : (
+                <KeyRound className="w-6 h-6" style={{ color: roomTheme.accent }} />
+              )}
+              {doorOpen ? "Kapı Açıldı! Sonraki Odaya Geçiliyor..." : "6 Haneli Şifreyi Çöz"}
+            </h2>
           </div>
-        </div>
 
-        <div className="ko-hud-right">
-          <div className="ko-stat-pill" aria-label="Süre">
-            <Clock className="w-3.5 h-3.5" />
-            <span>{formatElapsedSeconds(elapsedSec)}</span>
-          </div>
-          <div
-            key={scoreBump}
-            className={`ko-stat-pill ko-stat-pill--gold ${scoreBump > 0 ? "ko-score-bounce" : ""}`}
-            aria-label="Puan"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>{score}</span>
-          </div>
-          <button
-            type="button"
-            className="ko-icon-btn"
-            onPointerDown={handleToggleMute}
-            aria-label={muted ? "Sesi aç" : "Sesi kapat"}
-          >
-            {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
-          </button>
-        </div>
-      </header>
-
-      {/* Room Progress Strip */}
-      <div className="ko-room-bar">
-        <div className="ko-room-steps" aria-label="Oda ilerlemesi">
-          {rooms.map((r, idx) => {
-            const done = r.cards.every((c) => c.unlocked);
-            const active = idx === roomIndex;
-            return (
-              <span
-                key={r.index}
-                className={`ko-room-step ${
-                  done
-                    ? "ko-room-step--done"
-                    : active
-                      ? "ko-room-step--active"
-                      : ""
+          <div className="flex items-center gap-1.5" aria-label="6 haneli şifre kilidi">
+            {clues.map((c) => (
+              <div
+                key={c.index}
+                className={`w-10 h-12 sm:w-11 sm:h-14 rounded-xl border-2 flex items-center justify-center text-lg sm:text-xl font-black transition-all ${
+                  c.solved
+                    ? "bg-[#C5EF54] border-[#C5EF54] text-[#202020] scale-105"
+                    : "bg-black/40 border-white/25 text-white/40"
                 }`}
               >
-                {done ? <LockOpen className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
-                <span>Oda {idx + 1}</span>
-              </span>
+                {c.solved ? c.digit : "?"}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* 6 locked clue cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {clues.map((clue) => {
+            const isActive = activeIdx === clue.index;
+            return (
+              <button
+                key={clue.index}
+                type="button"
+                disabled={clue.solved || doorOpen}
+                onClick={() => handleOpenClue(clue.index)}
+                className={`min-h-[96px] rounded-2xl p-4 border-2 text-left transition-all flex flex-col justify-between ${
+                  clue.solved
+                    ? "bg-[#C5EF54]/20 border-[#C5EF54] text-white"
+                    : isActive
+                    ? "bg-[#FF7139]/25 border-[#FF7139] text-white scale-[1.02]"
+                    : "bg-white/10 hover:bg-white/15 border-white/20 text-white"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black uppercase opacity-80">
+                    İpucu #{clue.index + 1}
+                  </span>
+                  {clue.solved ? (
+                    <Unlock className="w-4 h-4 text-[#C5EF54]" />
+                  ) : (
+                    <Lock className="w-4 h-4 text-white/70" />
+                  )}
+                </div>
+                <div className="mt-2 font-black text-base truncate">
+                  {clue.solved ? `${clue.word.en} → ${clue.digit}` : clue.word.tr}
+                </div>
+              </button>
             );
           })}
         </div>
-        <span className="ko-room-title">{currentRoom?.themeTitle}</span>
-      </div>
 
-      {/* Main 6-Card Grid */}
-      <main className="ko-stage">
-        <div className="ko-grid">
-          {currentRoom?.cards.map((card, idx) => (
-            <button
-              key={card.id}
-              type="button"
-              disabled={card.unlocked || phase !== "playing"}
-              className={`ko-card ${card.unlocked ? "ko-card--unlocked" : ""}`}
-              onPointerDown={() => handleOpenCard(card)}
-              aria-label={
-                card.unlocked
-                  ? `Kilit açıldı: ${card.word.en}, şifre rakamı ${card.digit}`
-                  : `Kilitli kart ${idx + 1}: ${card.word.tr}. Açmak için dokun.`
-              }
-            >
-              <span className="ko-card-slot-num">#{idx + 1}</span>
-
-              {card.unlocked ? (
-                <span className="ko-card-digit-badge" aria-hidden="true">
-                  {card.digit}
-                </span>
-              ) : (
-                <span className="ko-card-lock-badge" aria-hidden="true">
-                  <Lock className="w-4 h-4" />
-                </span>
-              )}
-
-              <span className="ko-card-icon" aria-hidden="true">
-                {card.unlocked ? "🔓" : card.clueIcon}
-              </span>
-              <span className="ko-card-meaning">{card.word.tr}</span>
-              {card.unlocked ? (
-                <span className="ko-card-en-revealed">{card.word.en}</span>
-              ) : (
-                <span className="ko-card-sub">{card.clueTag}</span>
-              )}
-            </button>
-          ))}
-        </div>
-      </main>
-
-      {/* Exit Door & 6-Digit Password Dock */}
-      <footer className="ko-door-dock">
-        <div className="ko-door-inner">
-          <div
-            className={`ko-door-visual ${roomSolvedAll ? "ko-door-visual--open" : ""}`}
-            aria-hidden="true"
-          >
-            {roomSolvedAll ? (
-              <DoorOpen className="w-6 h-6 text-[#3d2413]" />
-            ) : (
-              <KeyRound className="w-5 h-5 text-[#ffe28a]" />
-            )}
-            <span className="ko-door-knob" />
-          </div>
-
-          <div className="ko-door-panel">
-            <div className="ko-door-label">
-              <span>Çıkış Kapısı</span>
-              <span>· {unlockedInRoom}/{CARDS_PER_ROOM}</span>
-            </div>
-            <div className="ko-code-row" aria-label="6 haneli şifre">
-              {currentRoom?.cards.map((card, idx) => (
-                <span
-                  key={card.id}
-                  className={`ko-code-box ${
-                    card.unlocked ? "ko-code-box--filled" : ""
-                  } ${
-                    card.unlocked && latestDigitSlot === idx
-                      ? "ko-code-box--latest"
-                      : ""
-                  }`}
-                >
-                  {card.unlocked ? card.digit : "?"}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-      </footer>
-
-      {/* Question Modal */}
-      {activeCard && phase === "playing" && (
-        <div
-          className="ko-modal-backdrop"
-          onPointerDown={(e) => {
-            if (e.target === e.currentTarget) handleCloseModal();
-          }}
-        >
-          <div
-            className="ko-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="ko-modal-title"
-          >
-            <div className="ko-modal-header">
-              <span className="ko-modal-badge">
-                <Lock className="w-3.5 h-3.5" />
-                <span>
-                  Oda {roomIndex + 1}/3 · Kart #{activeCard.slotIndex + 1}
-                </span>
-              </span>
-              <button
-                type="button"
-                className="ko-modal-close"
-                onPointerDown={handleCloseModal}
-                aria-label="Kapat"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="ko-modal-prompt-box">
-              <span className="ko-modal-situation">
-                {activeCard.clueIcon} {activeCard.situationPrompt}
-              </span>
-              {activeCard.contextSentence && (
-                <div className="ko-modal-context">
-                  “{activeCard.contextSentence}”
+        {/* Active Clue Panel */}
+        {activeClue ? (
+          <div className="rounded-2xl bg-[#FFFDF7] text-[#202020] p-4 sm:p-5 border-2 border-[#202020] space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="text-xs font-black uppercase tracking-wider text-[#FF7139]">
+                  İpucu #{activeClue.index + 1} · Kategori: {activeClue.word.category || "Genel"}
                 </div>
-              )}
-            </div>
+                <h3 className="text-lg sm:text-xl font-black mt-1">
+                  &ldquo;{activeClue.word.tr}&rdquo; kelimesinin İngilizcesi hangisi?
+                </h3>
+                {hintShown && (
+                  <p className="mt-1.5 text-sm font-bold text-[#0F7A3E]">
+                    İpucu: &ldquo;{activeClue.word.en[0]?.toUpperCase()}&rdquo; harfiyle başlar ({activeClue.word.en.length} harf).
+                  </p>
+                )}
+                {lockedMessage && (
+                  <p className="mt-1.5 text-sm font-bold text-[#B91C1C]">
+                    {lockedMessage}
+                  </p>
+                )}
+              </div>
 
-            <div className="ko-modal-question-row">
-              <h2 id="ko-modal-title" className="ko-modal-question">
-                {activeCard.questionText}
-              </h2>
-              {showHint && (
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  className="ko-speak-btn"
-                  onPointerDown={() => audio.speak(activeCard.word.en)}
-                  aria-label="Kelimeyi dinle"
+                  onClick={() => audio.speak(activeClue.word.en)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#202020] text-white text-xs font-bold"
                 >
-                  <Volume2 className="w-5 h-5" />
+                  <Volume2 className="w-4 h-4" />
+                  Dinle
                 </button>
-              )}
+                <button
+                  type="button"
+                  onClick={() => setHintShown(true)}
+                  disabled={hintShown}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#C5EF54] text-[#202020] text-xs font-black disabled:opacity-50"
+                >
+                  <Lightbulb className="w-4 h-4" />
+                  İpucu
+                </button>
+              </div>
             </div>
 
-            <div className="ko-options-grid">
-              {activeCard.options.map((option) => {
-                const isWrong = wrongOption === option;
-                const isSolved = solvedOption === option;
-                return (
-                  <button
-                    key={`${option}-${isWrong ? wrongShakeKey : 0}`}
-                    type="button"
-                    className={`ko-option-btn ${
-                      isSolved
-                        ? "ko-option-btn--correct"
-                        : isWrong
-                          ? "ko-option-btn--wrong"
-                          : ""
-                    }`}
-                    onPointerDown={() => handleSelectOption(option)}
-                  >
-                    {option}
-                  </button>
-                );
-              })}
-            </div>
-
-            {wrongOption && (
-              <p className="ko-feedback-wrong" role="status">
-                Tekrar dene! İstersen aşağıdan ipucu açabilirsin.
-              </p>
-            )}
-
-            <div className="ko-hint-row">
-              <button
-                type="button"
-                className="ko-hint-btn"
-                onPointerDown={() => {
-                  audio.sfx("click");
-                  setShowHint((prev) => !prev);
-                }}
-              >
-                <Lightbulb className="w-4 h-4" />
-                <span>{showHint ? "İpucunu gizle" : "İpucu göster"}</span>
-              </button>
-              {showHint && (
-                <div className="ko-hint-box">
-                  <span>{activeCard.hintFirstLetter}</span>
-                  <span>{activeCard.hintNote}</span>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Room Cleared Transition Overlay (after Room 1 or Room 2) */}
-      {phase === "room_cleared" && (
-        <div className="ko-modal-backdrop">
-          <div className="ko-overlay-card" role="dialog" aria-modal="true">
-            <div className="ko-overlay-emblem">
-              <DoorOpen className="w-9 h-9" />
-            </div>
-            <h2 className="ko-overlay-title">
-              Kapı açıldı! Seviye {level}, Oda {roomIndex + 2} / {TOTAL_ROOMS}
-            </h2>
-            <p className="ko-overlay-desc">
-              {currentRoom?.themeTitle} şifresi çözüldü! Bir sonraki odanın kilitleri seni bekliyor.
-            </p>
-            <div className="ko-code-pill-row" aria-label="Çözülen şifre">
-              {currentRoom?.cards.map((c) => (
-                <span key={c.id} className="ko-code-mini">
-                  {c.digit}
-                </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {activeClue.options.map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => handleAnswer(opt)}
+                  className="min-h-[52px] px-4 py-3 rounded-xl border-2 border-[#DDD7C8] bg-white hover:border-[#FF7139] hover:bg-[#FFF4EC] font-black text-base text-[#202020] transition-colors text-left"
+                >
+                  {opt}
+                </button>
               ))}
             </div>
-            <div className="ko-actions">
-              <button
-                type="button"
-                className="ko-btn-gold"
-                onPointerDown={handleEnterNextRoom}
-              >
-                <DoorOpen className="w-5 h-5" />
-                <span>Odaya gir</span>
-              </button>
-            </div>
           </div>
-        </div>
-      )}
-
-      {/* Final Celebration Modal (after Room 3) */}
-      {phase === "won" && (
-        <div className="ko-modal-backdrop">
-          <div className="ko-overlay-card" role="dialog" aria-modal="true">
-            <div className="ko-overlay-emblem ko-overlay-emblem--win">
-              <Trophy className="w-9 h-9" />
-            </div>
-            <h2 className="ko-overlay-title">Tebrikler! Odalardan Kaçtın!</h2>
-            <p className="ko-overlay-desc">
-              Seviye {level} tamamlandı. 3 odanın tüm şifrelerini çözerek çıkış kapısını açtın!
-            </p>
-
-            <div className="ko-stats-grid">
-              <div className="ko-stat-tile">
-                <strong>{score}</strong>
-                <span>Puan</span>
-              </div>
-              <div className="ko-stat-tile">
-                <strong>+{xpReward}</strong>
-                <span>XP</span>
-              </div>
-              <div className="ko-stat-tile">
-                <strong>{formatElapsedSeconds(elapsedSec)}</strong>
-                <span>Süre</span>
-              </div>
-            </div>
-
-            <div className="ko-stat-pill ko-stat-pill--cream">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>
-                {totalUnlocked}/{TOTAL_CARDS} kilit çözüldü
-              </span>
-            </div>
-
-            <div className="ko-actions">
-              <button
-                type="button"
-                className="ko-btn-primary"
-                onPointerDown={handleReplayNewWords}
-              >
-                <RotateCcw className="w-5 h-5" />
-                <span>Yeni Kelimelerle Tekrar Oyna</span>
-              </button>
-              <button
-                type="button"
-                className="ko-btn-secondary"
-                onPointerDown={onOtherGame}
-              >
-                <span>Farklı Oyun Seç</span>
-              </button>
-            </div>
+        ) : (
+          <div className="rounded-2xl bg-black/25 border border-white/15 p-4 text-center text-sm font-bold text-white/85">
+            {doorOpen
+              ? "Harika! Tüm şifre rakamlarını çözdün!"
+              : "Şifre rakamını açmak için yukarıdan kilitli bir ipucu kartına dokun."}
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </GameShell>
   );
 }

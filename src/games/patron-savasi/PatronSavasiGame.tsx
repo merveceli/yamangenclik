@@ -1,925 +1,305 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Compass,
-  Heart,
-  HelpCircle,
-  RotateCcw,
-  Swords,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
-import { useArcadeGameOnResult } from "@/components/games/ArcadeGameContext";
-import type { GrammarBlankQuestion } from "@/data/grammarQuestions";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Shield, Sword, Volume2 } from "lucide-react";
+import GameShell from "@/components/games/GameShell";
 import { createGameAudio } from "@/games/audio";
 import type { Difficulty, GameResult, Word } from "@/games/types";
-import {
-  BossBlastSvg,
-  GoblinBossSvg,
-  KnightSvg,
-  SlashWaveSvg,
-  type BossPose,
-  type KnightPose,
-} from "./BattleArt";
-import {
-  BOSS_MAX_HP,
-  HEART_BONUS,
-  PLAYER_MAX_HP,
-  POINTS_PER_HIT,
-  buildBattleDeck,
-  buildRetryBattleDeck,
-  getBattleSeed,
-  getBossPhase,
-  type BattleQuestion,
-} from "./logic";
-import {
-  playBattleUiSfx,
-  playBossAttackSfx,
-  playBossHitSfx,
-  playDefeatSfx,
-  playShieldDamageSfx,
-  playSwordSlashSfx,
-  playVictorySfx,
-} from "./sfx";
-import "./PatronSavasiGame.css";
+import { makeCrossUnitOptions } from "@/games/utils";
 
-export interface PatronSavasiGameProps {
+interface PatronSavasiGameProps {
   words: Word[];
   distractors?: Word[];
-  grammarQuestions?: GrammarBlankQuestion[];
-  unitSlug?: string | null;
-  difficulty?: Difficulty;
+  difficulty: Difficulty;
   onBack: () => void;
   onOtherGame: () => void;
 }
 
-type BattlePhase =
-  | "idle"
-  | "knight_attack"
-  | "boss_attack"
-  | "feedback"
-  | "victory_seq"
-  | "defeat_seq"
-  | "finished";
+const BOSS_MAX_HP = 10;
+const KNIGHT_MAX_HP = 4;
 
-const ARENA_MOTES = [
-  { left: "10%", dur: "4.8s", del: "0s", kind: "purple" },
-  { left: "24%", dur: "5.4s", del: "1.1s", kind: "purple" },
-  { left: "40%", dur: "4.2s", del: "0.4s", kind: "purple" },
-  { left: "58%", dur: "5.1s", del: "1.7s", kind: "crimson" },
-  { left: "72%", dur: "4.5s", del: "0.8s", kind: "crimson" },
-  { left: "86%", dur: "5.6s", del: "0.2s", kind: "crimson" },
-  { left: "50%", dur: "4.9s", del: "2.1s", kind: "gold" },
-  { left: "34%", dur: "4.4s", del: "1.3s", kind: "gold" },
-] as const;
+interface BattleQuestion {
+  word: Word;
+  options: string[];
+}
 
-function renderPrompt(prompt: string) {
-  if (!prompt.includes("___")) {
-    return prompt;
-  }
-  const parts = prompt.split("___");
-  return (
-    <>
-      {parts.map((part, idx) => (
-        <span key={idx}>
-          {part}
-          {idx < parts.length - 1 && <span className="ps-blank-slot">___</span>}
-        </span>
-      ))}
-    </>
-  );
+function buildQuestion(words: Word[], distractors: Word[], index: number, seed: number): BattleQuestion {
+  const pool =
+    words.length > 0 ? words : [{ id: "fallback", en: "shield", tr: "kalkan", category: "Macera" }];
+  const word = pool[(index + seed * 3) % pool.length];
+  const options = makeCrossUnitOptions(word, pool, distractors, 4).map((w) => w.en);
+  return { word, options };
 }
 
 export default function PatronSavasiGame({
   words,
   distractors = [],
-  grammarQuestions,
-  unitSlug = null,
-  difficulty = "medium",
+  difficulty,
   onBack,
   onOtherGame,
 }: PatronSavasiGameProps) {
-  const onGameResult = useArcadeGameOnResult();
   const audio = useMemo(() => createGameAudio(), []);
+  const maxLives = difficulty === "hard" ? 3 : KNIGHT_MAX_HP;
 
-  const initialSeed = useMemo(
-    () => getBattleSeed(words, difficulty, unitSlug),
-    [words, difficulty, unitSlug]
-  );
-
-  const [seed, setSeed] = useState<number>(initialSeed);
-  const [deck, setDeck] = useState<BattleQuestion[]>(() =>
-    buildBattleDeck({
-      words,
-      distractors,
-      grammarQuestions,
-      unitSlug,
-      difficulty,
-      seed: initialSeed,
-    })
-  );
-  const [isRetryMode, setIsRetryMode] = useState(false);
-
-  const [qIndex, setQIndex] = useState(0);
-  const [bossMaxHp, setBossMaxHp] = useState(BOSS_MAX_HP);
+  const [seed, setSeed] = useState(0);
   const [bossHp, setBossHp] = useState(BOSS_MAX_HP);
-  const [playerHp, setPlayerHp] = useState(PLAYER_MAX_HP);
-  const [lastLostHeartIdx, setLastLostHeartIdx] = useState<number | null>(null);
+  const [lives, setLives] = useState(maxLives);
+  const [qIdx, setQIdx] = useState(0);
+  const [currentQ, setCurrentQ] = useState<BattleQuestion>(() =>
+    buildQuestion(words, distractors, 0, 0)
+  );
+  const [actionState, setActionState] = useState<"idle" | "attack" | "hurt">("idle");
+  const [battleLog, setBattleLog] = useState<string>("Grammar Goblin karşında! Doğru cevapla kılıç savur.");
+  const [busy, setBusy] = useState(false);
 
   const [score, setScore] = useState(0);
-  const [bonusScore, setBonusScore] = useState(0);
-  const [scoreBumpKey, setScoreBumpKey] = useState(0);
-  const [correctCount, setCorrectCount] = useState(0);
-  const [wrongCount, setWrongCount] = useState(0);
-  const [wrongQuestions, setWrongQuestions] = useState<BattleQuestion[]>([]);
-
-  const [phase, setPhase] = useState<BattlePhase>("idle");
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [lastOutcome, setLastOutcome] = useState<"hit" | "hurt" | null>(null);
-  const [endReason, setEndReason] = useState<"victory" | "defeat" | null>(null);
-
-  const [knightPose, setKnightPose] = useState<KnightPose>("idle");
-  const [bossPose, setBossPose] = useState<BossPose>("idle");
-  const [showSlashVfx, setShowSlashVfx] = useState(false);
-  const [showBlastVfx, setShowBlastVfx] = useState(false);
-  const [hitFlash, setHitFlash] = useState<"boss" | "player" | null>(null);
-  const [dmgPop, setDmgPop] = useState<{ target: "boss" | "player"; text: string; key: number } | null>(null);
-  const [screenShakeKey, setScreenShakeKey] = useState(0);
-
-  const [muted, setMuted] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
+  const [correct, setCorrect] = useState(0);
+  const [wrong, setWrong] = useState(0);
+  const [wrongIds, setWrongIds] = useState<string[]>([]);
+  const [combo, setCombo] = useState(0);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [result, setResult] = useState<GameResult | null>(null);
+  const [xpBurst, setXpBurst] = useState<{ key: number; label: string } | null>(null);
+  const [feedbackAnim, setFeedbackAnim] = useState<"correct" | "wrong" | null>(null);
+  const [feedbackKey, setFeedbackKey] = useState(0);
 
   const startTimeRef = useRef<number>(0);
-  const reportedRef = useRef(false);
-  const answerLockRef = useRef(false);
-  const pointerLockRef = useRef(false);
-  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
-
-  const activeQuestion = deck[qIndex] ?? null;
-  const bossPhase = getBossPhase(bossHp);
-
-  const clearAllTimers = useCallback(() => {
-    for (const id of timersRef.current) {
-      clearTimeout(id);
-    }
-    timersRef.current = [];
-  }, []);
-
-  const schedule = useCallback((fn: () => void, ms: number) => {
-    const id = setTimeout(fn, ms);
-    timersRef.current.push(id);
-    return id;
-  }, []);
 
   useEffect(() => {
     startTimeRef.current = Date.now();
-    queueMicrotask(() => {
-      setMuted(audio.isMuted());
-    });
-    return () => {
-      clearAllTimers();
-    };
-  }, [audio, clearAllTimers]);
+  }, [seed]);
 
-  const finishBattle = useCallback(
-    (
-      reason: "victory" | "defeat",
-      finalCorrect: number,
-      finalWrong: number,
-      baseScore: number,
-      remainingHearts: number,
-      finalWrongQs: BattleQuestion[]
-    ) => {
-      const earnedBonus = reason === "victory" ? Math.max(0, remainingHearts) * HEART_BONUS : 0;
-      const totalScore = baseScore + earnedBonus;
-      const durationMs =
-        startTimeRef.current > 0 ? Math.max(1000, Date.now() - startTimeRef.current) : 1000;
+  useEffect(() => {
+    if (paused || result) return;
+    const id = window.setInterval(() => setElapsedSec((prev) => prev + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [paused, result]);
 
-      const result: GameResult = {
+  const finishGame = useCallback(
+    (finalCorrect: number, finalWrong: number, finalWrongIds: string[], finalScore: number) => {
+      audio.sfx("finish");
+      setResult({
         correct: finalCorrect,
         wrong: finalWrong,
-        wrongItemIds: finalWrongQs
-          .map((q) => q.sourceWord?.id ?? q.id)
-          .filter(Boolean),
-        score: totalScore,
-        durationMs,
-      };
-
-      setBonusScore(earnedBonus);
-      setScore(totalScore);
-      setEndReason(reason);
-      setPhase("finished");
-
-      if (!reportedRef.current) {
-        reportedRef.current = true;
-        onGameResult?.(result);
-      }
-    },
-    [onGameResult]
-  );
-
-  const handleToggleMute = () => {
-    const next = !muted;
-    setMuted(next);
-    audio.setMuted(next);
-    if (!next) playBattleUiSfx();
-  };
-
-  const handleAnswer = useCallback(
-    (optionIndex: number) => {
-      if (phase !== "idle" || !activeQuestion || answerLockRef.current || showHelp) return;
-      answerLockRef.current = true;
-
-      const isCorrect = optionIndex === activeQuestion.correctIndex;
-      setSelectedIndex(optionIndex);
-      setLastOutcome(isCorrect ? "hit" : "hurt");
-
-      if (isCorrect) {
-        const nextScore = score + POINTS_PER_HIT;
-        const nextCorrect = correctCount + 1;
-        const nextBossHp = Math.max(0, bossHp - 1);
-
-        setPhase("knight_attack");
-        setKnightPose("attack");
-        setShowSlashVfx(false);
-        playSwordSlashSfx();
-
-        // Impact beat when sword reaches Grammar Goblin
-        schedule(() => {
-          setShowSlashVfx(true);
-          setBossPose("hit");
-          setHitFlash("boss");
-          setBossHp(nextBossHp);
-          setScore(nextScore);
-          setCorrectCount(nextCorrect);
-          setScoreBumpKey((k) => k + 1);
-          setDmgPop({ target: "boss", text: "-1 HP", key: Date.now() });
-          playBossHitSfx();
-        }, 320);
-
-        schedule(() => {
-          setHitFlash(null);
-          setShowSlashVfx(false);
-        }, 720);
-
-        schedule(() => {
-          setKnightPose("idle");
-          setDmgPop(null);
-          if (nextBossHp <= 0) {
-            setBossPose("defeat");
-            setKnightPose("victory");
-            setPhase("victory_seq");
-            playVictorySfx();
-            schedule(() => {
-              finishBattle("victory", nextCorrect, wrongCount, nextScore, playerHp, wrongQuestions);
-            }, 1220);
-          } else {
-            setBossPose("idle");
-            setPhase("feedback");
-          }
-        }, 840);
-      } else {
-        const nextWrong = wrongCount + 1;
-        const nextPlayerHp = Math.max(0, playerHp - 1);
-        const alreadySaved = wrongQuestions.some((q) => q.id === activeQuestion.id);
-        const nextWrongQs = alreadySaved ? wrongQuestions : [...wrongQuestions, activeQuestion];
-
-        setPhase("boss_attack");
-        setBossPose("attack");
-        playBossAttackSfx();
-
-        // Impact beat when boss shockwave strikes knight's shield
-        schedule(() => {
-          setShowBlastVfx(true);
-          setKnightPose("hurt");
-          setHitFlash("player");
-          setPlayerHp(nextPlayerHp);
-          setLastLostHeartIdx(nextPlayerHp);
-          setWrongCount(nextWrong);
-          setWrongQuestions(nextWrongQs);
-          setScreenShakeKey((k) => k + 1);
-          setDmgPop({ target: "player", text: "-1 CAN", key: Date.now() });
-          playShieldDamageSfx();
-        }, 340);
-
-        schedule(() => {
-          setHitFlash(null);
-          setShowBlastVfx(false);
-        }, 760);
-
-        schedule(() => {
-          setBossPose("idle");
-          setDmgPop(null);
-          if (nextPlayerHp <= 0) {
-            setKnightPose("defeat");
-            setBossPose("victory");
-            setPhase("defeat_seq");
-            playDefeatSfx();
-            schedule(() => {
-              finishBattle("defeat", correctCount, nextWrong, score, 0, nextWrongQs);
-            }, 1150);
-          } else {
-            setKnightPose("idle");
-            setPhase("feedback");
-          }
-        }, 900);
-      }
-    },
-    [
-      phase,
-      activeQuestion,
-      showHelp,
-      score,
-      correctCount,
-      bossHp,
-      wrongCount,
-      playerHp,
-      wrongQuestions,
-      schedule,
-      finishBattle,
-    ]
-  );
-
-  const handleContinue = useCallback(() => {
-    if (phase !== "feedback") return;
-    playBattleUiSfx();
-    const nextIdx = qIndex + 1;
-
-    // If retry deck finished safely without HP reaching 0, award victory!
-    if (nextIdx >= deck.length) {
-      if (isRetryMode) {
-        setBossHp(0);
-        setBossPose("defeat");
-        setKnightPose("victory");
-        setPhase("victory_seq");
-        playVictorySfx();
-        schedule(() => {
-          finishBattle("victory", correctCount, wrongCount, score, playerHp, wrongQuestions);
-        }, 1100);
-        return;
-      }
-      const refill = buildBattleDeck({
-        words,
-        distractors,
-        grammarQuestions,
-        unitSlug,
-        difficulty,
-        seed: seed + nextIdx * 997,
+        wrongItemIds: Array.from(new Set(finalWrongIds)),
+        score: finalScore,
+        durationMs: Math.max(0, Date.now() - startTimeRef.current),
       });
-      setDeck((prev) => [...prev, ...refill]);
+    },
+    [audio]
+  );
+
+  const handleStrike = (choice: string) => {
+    if (paused || result || busy) return;
+    setBusy(true);
+    const isOk = choice.trim().toLowerCase() === currentQ.word.en.trim().toLowerCase();
+
+    if (isOk) {
+      audio.sfx("correct");
+      audio.speak(currentQ.word.en);
+      const nextCombo = combo + 1;
+      const dmg = nextCombo >= 4 ? 2 : 1;
+      const nextBossHp = Math.max(0, bossHp - dmg);
+      const nextCorrect = correct + 1;
+      const gain = dmg * 15 + (nextCombo >= 3 ? 10 : 0);
+      const nextScore = score + gain;
+
+      setBossHp(nextBossHp);
+      setCorrect(nextCorrect);
+      setCombo(nextCombo);
+      setScore(nextScore);
+      setActionState("attack");
+      setBattleLog(
+        dmg > 1
+          ? `Kritik vuruş! Goblin -${dmg} can kaybetti!`
+          : `Harika! Şövalye saldırdı ve Goblin -1 can kaybetti!`
+      );
+      const nextFeedbackKey = feedbackKey + 1;
+      setFeedbackAnim("correct");
+      setFeedbackKey(nextFeedbackKey);
+      setXpBurst({ key: nextFeedbackKey, label: dmg > 1 ? `KRİTİK! -${dmg} HP` : `-${dmg} HP` });
+
+      window.setTimeout(() => {
+        setActionState("idle");
+        if (nextBossHp <= 0) {
+          const bonus = lives * 50;
+          finishGame(nextCorrect, wrong, wrongIds, nextScore + bonus);
+        } else {
+          const nextIdx = qIdx + 1;
+          setQIdx(nextIdx);
+          setCurrentQ(buildQuestion(words, distractors, nextIdx, seed));
+          setBusy(false);
+        }
+      }, 650);
+    } else {
+      audio.sfx("wrong");
+      const nextLives = Math.max(0, lives - 1);
+      const nextWrong = wrong + 1;
+      const nextWrongIds = [...wrongIds, currentQ.word.id];
+
+      setLives(nextLives);
+      setWrong(nextWrong);
+      setWrongIds(nextWrongIds);
+      setCombo(0);
+      setActionState("hurt");
+      setBattleLog(`Goblin karşı saldırı yaptı! Doğru cevap: ${currentQ.word.en}`);
+      setFeedbackAnim("wrong");
+      setFeedbackKey((k) => k + 1);
+
+      window.setTimeout(() => {
+        setActionState("idle");
+        if (nextLives <= 0) {
+          finishGame(correct, nextWrong, nextWrongIds, score);
+        } else {
+          const nextIdx = qIdx + 1;
+          setQIdx(nextIdx);
+          setCurrentQ(buildQuestion(words, distractors, nextIdx, seed));
+          setBusy(false);
+        }
+      }, 750);
     }
+  };
 
-    setQIndex(nextIdx);
-    setSelectedIndex(null);
-    setLastOutcome(null);
-    setLastLostHeartIdx(null);
-    answerLockRef.current = false;
-    setPhase("idle");
-  }, [
-    phase,
-    qIndex,
-    deck.length,
-    isRetryMode,
-    correctCount,
-    wrongCount,
-    score,
-    playerHp,
-    wrongQuestions,
-    schedule,
-    finishBattle,
-    words,
-    distractors,
-    grammarQuestions,
-    unitSlug,
-    difficulty,
-    seed,
-  ]);
-
-  // Keyboard shortcuts: 1-4 answer select, Enter to continue after feedback
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (showHelp) return;
-      if (phase === "idle") {
-        if (e.key === "1") { e.preventDefault(); handleAnswer(0); }
-        else if (e.key === "2") { e.preventDefault(); handleAnswer(1); }
-        else if (e.key === "3") { e.preventDefault(); handleAnswer(2); }
-        else if (e.key === "4") { e.preventDefault(); handleAnswer(3); }
-      } else if (phase === "feedback" && (e.key === "Enter" || e.key === " ")) {
-        e.preventDefault();
-        handleContinue();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [phase, showHelp, handleAnswer, handleContinue]);
-
-  const resetBattle = (nextDeck: BattleQuestion[], nextSeed: number, retryMode: boolean, nextBossHp: number) => {
-    clearAllTimers();
-    playBattleUiSfx();
+  const resetGame = (customWords?: Word[]) => {
+    const nextSeed = seed + 1;
+    const pool = customWords && customWords.length > 0 ? customWords : words;
     setSeed(nextSeed);
-    setDeck(nextDeck);
-    setIsRetryMode(retryMode);
-    setQIndex(0);
-    setBossMaxHp(nextBossHp);
-    setBossHp(nextBossHp);
-    setPlayerHp(PLAYER_MAX_HP);
-    setLastLostHeartIdx(null);
+    setBossHp(BOSS_MAX_HP);
+    setLives(maxLives);
+    setQIdx(0);
+    setCurrentQ(buildQuestion(pool, distractors, 0, nextSeed));
+    setActionState("idle");
+    setBattleLog("Grammar Goblin karşında! Doğru cevapla kılıç savur.");
+    setBusy(false);
     setScore(0);
-    setBonusScore(0);
-    setScoreBumpKey(0);
-    setCorrectCount(0);
-    setWrongCount(0);
-    setWrongQuestions([]);
-    setSelectedIndex(null);
-    setLastOutcome(null);
-    setEndReason(null);
-    setKnightPose("idle");
-    setBossPose("idle");
-    setShowSlashVfx(false);
-    setShowBlastVfx(false);
-    setHitFlash(null);
-    setDmgPop(null);
-    answerLockRef.current = false;
-    reportedRef.current = false;
-    startTimeRef.current = Date.now();
-    setPhase("idle");
+    setCorrect(0);
+    setWrong(0);
+    setWrongIds([]);
+    setCombo(0);
+    setElapsedSec(0);
+    setPaused(false);
+    setResult(null);
+    setXpBurst(null);
+    setFeedbackAnim(null);
   };
-
-  const handleNewBattle = () => {
-    const nextSeed = seed + 51827 + Math.floor(Math.random() * 4000);
-    const nextDeck = buildBattleDeck({
-      words,
-      distractors,
-      grammarQuestions,
-      unitSlug,
-      difficulty,
-      seed: nextSeed,
-    });
-    resetBattle(nextDeck, nextSeed, false, BOSS_MAX_HP);
-  };
-
-  const handleReplayWrong = () => {
-    if (wrongQuestions.length === 0) return;
-    const nextSeed = seed + 8821 + Math.floor(Math.random() * 1000);
-    const retryDeck = buildRetryBattleDeck(wrongQuestions, nextSeed);
-    const retryBossHp = Math.min(BOSS_MAX_HP, Math.max(1, retryDeck.length));
-    resetBattle(retryDeck, nextSeed, true, retryBossHp);
-  };
-
-  const handleSpeakPrompt = () => {
-    if (!activeQuestion?.speakText) return;
-    audio.speak(activeQuestion.speakText);
-  };
-
-  const bossDefeatedCount = bossMaxHp - bossHp;
-  const rootMoodClass =
-    phase === "victory_seq" || (phase === "finished" && endReason === "victory")
-      ? "ps-root--victory"
-      : bossPhase.id === "critical"
-        ? "ps-root--phase-critical"
-        : bossPhase.id === "enraged"
-          ? "ps-root--phase-enraged"
-          : "";
 
   return (
-    <div
-      className={`ps-root ${rootMoodClass} ${screenShakeKey > 0 && phase === "boss_attack" ? "ps-root--screen-shake" : ""}`}
+    <GameShell
+      title="Patron Savaşı"
+      score={score}
+      lives={lives}
+      maxLives={maxLives}
+      elapsedSec={elapsedSec}
+      paused={paused}
+      onTogglePause={() => setPaused((p) => !p)}
+      onBack={onBack}
+      howToPlaySteps={[
+        "Grammar Goblin canavarının 10 canı, senin ise 4 kalbin var.",
+        "Doğru İngilizce kelimeyi seçip kılıç saldırısıyla canavara hasar ver.",
+        "Goblin'i yenince kalan her kalp için +50 bonus puan kazan!",
+      ]}
+      result={result}
+      onReplay={() => resetGame()}
+      onReplayWrong={() => {
+        const missed = words.filter((w) => wrongIds.includes(w.id));
+        resetGame(missed.length >= 2 ? missed : words);
+      }}
+      onOtherGame={onOtherGame}
+      progressPct={Math.round(((BOSS_MAX_HP - bossHp) / BOSS_MAX_HP) * 100)}
+      combo={combo}
+      xpBurst={xpBurst}
+      feedbackAnim={feedbackAnim}
+      feedbackKey={feedbackKey}
     >
-      {/* Top Control Bar */}
-      <header className="ps-topbar">
-        <div className="ps-topbar-inner">
-          <div className="ps-hud-left">
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                onBack();
-              }}
-              aria-label="Oyunlara dön"
-              className="ps-hud-btn ps-hud-btn--square"
-            >
-              <ArrowLeft size={18} />
-            </button>
-
-            <div className="ps-hud-stats">
+      <div className="rounded-3xl bg-gradient-to-b from-[#2c3f2e] via-[#1f2c21] to-[#172018] text-[#F6F3EA] border-2 border-[#202020] p-4 sm:p-6 space-y-5">
+        {/* Arena */}
+        <div className="rounded-2xl bg-black/30 border border-white/15 p-4 sm:p-6 grid grid-cols-2 gap-4 items-center">
+          {/* Knight */}
+          <div
+            className={`flex flex-col items-center gap-2 transition-transform duration-200 ${
+              actionState === "attack" ? "translate-x-4 scale-110" : actionState === "hurt" ? "-translate-x-2 opacity-75" : ""
+            }`}
+          >
+            <div className="flex items-center gap-1.5 text-xs font-black text-[#C5EF54]">
+              <Shield className="w-4 h-4" />
+              Şövalye ({lives}/{maxLives})
+            </div>
+            <div className="text-6xl sm:text-7xl select-none" role="img" aria-label="Şövalye">
+              🦉
+            </div>
+            <div className="w-full max-w-[140px] h-3 rounded-full bg-black/50 border border-white/20 overflow-hidden">
               <div
-                key={scoreBumpKey}
-                className={`ps-stat ps-stat--score ${scoreBumpKey > 0 ? "ps-stat--bump" : ""}`}
-                aria-label={`Skor: ${score}`}
-              >
-                <span className="ps-stat-lbl">SKOR</span>
-                <span className="ps-stat-val">{score}</span>
-              </div>
-              <span className="ps-stat-sep" aria-hidden="true" />
-              <div className="ps-stat" aria-live="polite">
-                <span className="ps-stat-lbl">{isRetryMode ? "TEKRAR" : "HASAR"}</span>
-                <span className="ps-stat-val">
-                  {bossDefeatedCount}/{bossMaxHp}
-                </span>
-              </div>
+                className="h-full bg-[#C5EF54] transition-all duration-300"
+                style={{ width: `${Math.round((lives / maxLives) * 100)}%` }}
+              />
             </div>
           </div>
 
-          <div className="ps-hud-right">
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                playBattleUiSfx();
-                setShowHelp(true);
-              }}
-              aria-label="Yardım"
-              className="ps-hud-btn"
-            >
-              <HelpCircle size={18} />
-              <span className="ps-hud-btn-label">Yardım</span>
-            </button>
-
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                handleToggleMute();
-              }}
-              aria-label={muted ? "Sesi aç" : "Sesi kapat"}
-              className={`ps-hud-btn ps-hud-btn--square ${muted ? "ps-hud-btn--muted" : ""}`}
-            >
-              {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-            </button>
+          {/* Grammar Goblin Boss */}
+          <div
+            className={`flex flex-col items-center gap-2 transition-transform duration-200 ${
+              actionState === "attack" ? "translate-x-2 scale-90 opacity-75" : actionState === "hurt" ? "-translate-x-4 scale-110" : ""
+            }`}
+          >
+            <div className="flex items-center gap-1.5 text-xs font-black text-[#FF7139]">
+              <Sword className="w-4 h-4" />
+              Grammar Goblin ({bossHp}/{BOSS_MAX_HP})
+            </div>
+            <div className="text-6xl sm:text-7xl select-none" role="img" aria-label="Grammar Goblin">
+              {bossHp <= 0 ? "💫" : "👺"}
+            </div>
+            <div className="w-full max-w-[160px] h-3 rounded-full bg-black/50 border border-white/20 overflow-hidden">
+              <div
+                className="h-full bg-[#FF7139] transition-all duration-300"
+                style={{ width: `${Math.round((bossHp / BOSS_MAX_HP) * 100)}%` }}
+              />
+            </div>
           </div>
         </div>
-      </header>
 
-      {/* Main Battle Area */}
-      <main className="ps-main">
-        {/* Atmospheric RPG Battle Arena */}
-        <section className="ps-arena" aria-label="RPG Savaş Arenası">
-          {/* Citadel architecture */}
-          <div className="ps-arena-arch" aria-hidden="true">
-            <div className="ps-arch-pillar ps-arch-pillar--l1" />
-            <div className="ps-arch-pillar ps-arch-pillar--l2" />
-            <div className="ps-arch-pillar ps-arch-pillar--r2" />
-            <div className="ps-arch-pillar ps-arch-pillar--r1" />
-            <div className="ps-arch-ring" />
-            <div className="ps-arch-line ps-arch-line--left" />
-            <div className="ps-arch-line ps-arch-line--right" />
+        {/* Battle log */}
+        <div className="rounded-xl bg-black/40 border border-white/15 px-4 py-2.5 text-center text-xs sm:text-sm font-bold text-[#F6F3EA]">
+          {battleLog}
+        </div>
+
+        {/* Question + Attack Options */}
+        <div className="rounded-2xl bg-[#FFFDF7] text-[#202020] border-2 border-[#202020] p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-black uppercase tracking-wider text-[#FF7139]">
+                Saldırı Sorusu
+              </div>
+              <h3 className="text-xl sm:text-2xl font-black">
+                &ldquo;{currentQ.word.tr}&rdquo; ne demek?
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => audio.speak(currentQ.word.en)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#202020] text-white text-xs font-black"
+            >
+              <Volume2 className="w-4 h-4" />
+              Dinle
+            </button>
           </div>
 
-          {/* Ambient drifting particles */}
-          <div className="ps-particles" aria-hidden="true">
-            {ARENA_MOTES.map((m, i) => (
-              <span
-                key={i}
-                className={`ps-mote ${m.kind === "crimson" ? "ps-mote--crimson" : m.kind === "gold" ? "ps-mote--gold" : ""}`}
-                style={
-                  {
-                    left: m.left,
-                    "--dur": m.dur,
-                    "--del": m.del,
-                  } as CSSProperties
-                }
-              />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {currentQ.options.map((opt) => (
+              <button
+                key={`${qIdx}-${opt}`}
+                type="button"
+                disabled={busy}
+                onClick={() => handleStrike(opt)}
+                className="min-h-[54px] px-4 py-3 rounded-xl border-2 border-[#DDD7C8] bg-white hover:border-[#FF7139] hover:bg-[#FFF4EC] font-black text-base text-[#202020] flex items-center justify-between transition-colors disabled:opacity-50"
+              >
+                <span>{opt}</span>
+                <Sword className="w-4 h-4 text-[#FF7139] shrink-0" />
+              </button>
             ))}
           </div>
-
-          {/* Perspective stone battle floor */}
-          <div className="ps-platform" aria-hidden="true">
-            <div className="ps-platform-rune" />
-          </div>
-
-          {/* Combatants: Knight (Left) — VS (Center) — Grammar Goblin Boss (Right) */}
-          <div className="ps-arena-fighters">
-            {/* Player Knight */}
-            <div className="ps-fighter-col ps-fighter-col--knight">
-              <div className="ps-fighter-hud">
-                <div className="ps-fighter-name">Şövalye</div>
-                <div className="ps-hearts-row" aria-label={`Oyuncu canı: ${playerHp} / ${PLAYER_MAX_HP}`}>
-                  {Array.from({ length: PLAYER_MAX_HP }).map((_, idx) => {
-                    const alive = idx < playerHp;
-                    const justLost = idx === lastLostHeartIdx;
-                    return (
-                      <span
-                        key={idx}
-                        className={`ps-heart ${!alive ? "ps-heart--empty" : ""} ${justLost ? "ps-heart--lost" : ""}`}
-                      >
-                        <Heart
-                          size={16}
-                          fill={alive ? "#ff4d6d" : "transparent"}
-                          color={alive ? "#ff8fa3" : "#7a6d91"}
-                        />
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="ps-sprite-wrap">
-                <KnightSvg pose={knightPose} />
-              </div>
-              <div className="ps-fighter-shadow ps-fighter-shadow--knight" aria-hidden="true" />
-            </div>
-
-            {/* Center VS */}
-            <div className="ps-vs-zone" aria-hidden="true">
-              <div className="ps-vs-badge">VS</div>
-            </div>
-
-            {/* Grammar Goblin Boss */}
-            <div className="ps-fighter-col ps-fighter-col--boss">
-              <div className="ps-fighter-hud">
-                <div className="ps-fighter-name ps-fighter-name--boss">
-                  <span>Grammar Goblin</span>
-                  <span className={`ps-boss-phase-tag ps-boss-phase-tag--${bossPhase.id}`}>
-                    {bossPhase.label}
-                  </span>
-                </div>
-                <div
-                  className="ps-boss-hp-wrap"
-                  aria-label={`Boss canı: ${bossHp} / ${bossMaxHp}`}
-                >
-                  <div
-                    className="ps-boss-hp-grid"
-                    style={{ gridTemplateColumns: `repeat(${bossMaxHp}, minmax(0, 1fr))` }}
-                  >
-                    {Array.from({ length: bossMaxHp }).map((_, idx) => {
-                      const filled = idx < bossHp;
-                      const isCritSeg = filled && bossHp === 1;
-                      return (
-                        <span
-                          key={idx}
-                          className={`ps-boss-seg ${filled ? (isCritSeg ? "ps-boss-seg--critical" : "ps-boss-seg--full") : ""}`}
-                        />
-                      );
-                    })}
-                  </div>
-                  <div className="ps-boss-hp-meta">
-                    <span>Kelime Canavarı</span>
-                    <span>
-                      {bossHp}/{bossMaxHp} HP
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="ps-sprite-wrap">
-                <GoblinBossSvg pose={bossPose} bossPhase={bossPhase.id} />
-              </div>
-              <div className="ps-fighter-shadow ps-fighter-shadow--boss" aria-hidden="true" />
-            </div>
-          </div>
-
-          {/* Attack VFX & Damage Flash */}
-          <div className="ps-vfx-layer" aria-hidden="true">
-            {showSlashVfx && <SlashWaveSvg />}
-            {showBlastVfx && <BossBlastSvg />}
-            {dmgPop && (
-              <div
-                key={dmgPop.key}
-                className={`ps-dmg-pop ${dmgPop.target === "boss" ? "ps-dmg-pop--boss" : "ps-dmg-pop--player"}`}
-              >
-                {dmgPop.text}
-              </div>
-            )}
-          </div>
-
-          {hitFlash && (
-            <div
-              className={`ps-hit-flash ${hitFlash === "boss" ? "ps-hit-flash--boss" : "ps-hit-flash--player"}`}
-              aria-hidden="true"
-            />
-          )}
-        </section>
-
-        {/* Battle Question & 2×2 Moves Deck */}
-        {activeQuestion && phase !== "finished" && (
-          <section className="ps-command-deck" aria-label="Savaş sorusu">
-            <div className="ps-question-card">
-              <div className="ps-question-meta">
-                <span className="ps-question-topic">
-                  {activeQuestion.kind === "grammar" ? "Grammar" : "Kelime"} · {activeQuestion.topic}
-                </span>
-                {activeQuestion.speakText && (
-                  <button
-                    type="button"
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      handleSpeakPrompt();
-                    }}
-                    aria-label="Soruyu sesli dinle"
-                    className="ps-hud-btn ps-hud-btn--square"
-                    style={{ minHeight: 36, width: 36, minWidth: 36 }}
-                  >
-                    <Volume2 size={16} />
-                  </button>
-                )}
-              </div>
-              <h1 className="ps-question-prompt">{renderPrompt(activeQuestion.prompt)}</h1>
-            </div>
-
-            {phase === "feedback" && lastOutcome ? (
-              <div
-                className={`ps-feedback-card ${lastOutcome === "hit" ? "ps-feedback-card--hit" : "ps-feedback-card--hurt"}`}
-                aria-live="polite"
-              >
-                <div className="ps-feedback-copy">
-                  <div className="ps-feedback-title">
-                    {lastOutcome === "hit" ? "Harika vuruş!" : "Canavar sana hasar verdi!"}
-                  </div>
-                  <div className="ps-feedback-desc">
-                    Doğru cevap: <strong>{activeQuestion.correctText}</strong> — {activeQuestion.explanation}
-                  </div>
-                </div>
-
-                <div className="ps-feedback-actions">
-                  {activeQuestion.speakText && (
-                    <button
-                      type="button"
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        handleSpeakPrompt();
-                      }}
-                      aria-label="Doğru cevabı dinle"
-                      className="ps-btn-listen"
-                    >
-                      <Volume2 size={18} />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      handleContinue();
-                    }}
-                    className="ps-btn-continue"
-                  >
-                    Devam Et
-                    <ArrowRight size={17} />
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="ps-options-grid" role="group" aria-label="Cevap seçenekleri">
-                {activeQuestion.options.map((option, idx) => {
-                  const isLocked = phase !== "idle";
-                  const isSelected = selectedIndex === idx;
-                  const isCorrectOpt = idx === activeQuestion.correctIndex;
-                  const revealCorrect =
-                    isLocked && lastOutcome === "hurt" && isCorrectOpt;
-                  const stateClass = !isLocked
-                    ? ""
-                    : isSelected && lastOutcome === "hit"
-                      ? "ps-option-btn--correct"
-                      : isSelected && lastOutcome === "hurt"
-                        ? "ps-option-btn--wrong"
-                        : revealCorrect
-                          ? "ps-option-btn--correct"
-                          : "ps-option-btn--dim";
-
-                  return (
-                    <button
-                      key={`${activeQuestion.id}-${idx}`}
-                      type="button"
-                      disabled={isLocked}
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        pointerLockRef.current = true;
-                        handleAnswer(idx);
-                      }}
-                      onClick={() => {
-                        if (pointerLockRef.current) {
-                          pointerLockRef.current = false;
-                          return;
-                        }
-                        handleAnswer(idx);
-                      }}
-                      className={`ps-option-btn ${stateClass}`}
-                    >
-                      <span className="ps-option-key">{idx + 1}</span>
-                      <span className="ps-option-text">{option}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        )}
-      </main>
-
-      {/* Help Modal */}
-      {showHelp && (
-        <div
-          className="ps-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="ps-help-title"
-          onClick={() => setShowHelp(false)}
-        >
-          <div className="ps-modal" onClick={(e) => e.stopPropagation()}>
-            <Swords size={34} color="#c084fc" />
-            <h2 id="ps-help-title" className="ps-modal-title">
-              Patron Savaşı Nasıl Oynanır?
-            </h2>
-            <ol className="ps-steps">
-              <li className="ps-step">
-                <span className="ps-step-num">1</span>
-                <span>Grammar Goblin&apos;in 10 canı, senin ise 4 kalbin var.</span>
-              </li>
-              <li className="ps-step">
-                <span className="ps-step-num">2</span>
-                <span>Doğru cevabı seç (veya 1–4 tuşlarına bas) ve kılıç saldırısıyla canavardan 1 HP düşür (+10 puan).</span>
-              </li>
-              <li className="ps-step">
-                <span className="ps-step-num">3</span>
-                <span>Yanlış cevapta canavar saldırır ve 1 kalbin gider. Zaferde kalan her kalp için +{HEART_BONUS} bonus puan kazanırsın!</span>
-              </li>
-            </ol>
-            <button
-              type="button"
-              onClick={() => setShowHelp(false)}
-              className="ps-action-btn ps-action-btn--primary"
-            >
-              Savaşa Dön
-            </button>
-          </div>
         </div>
-      )}
-
-      {/* Victory / Defeat Result Modal */}
-      {phase === "finished" && endReason && (
-        <div
-          className="ps-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="ps-result-title"
-        >
-          <div className={`ps-modal ${endReason === "victory" ? "ps-modal--victory" : "ps-modal--defeat"}`}>
-            <h2 id="ps-result-title" className="ps-modal-title">
-              {endReason === "victory" ? "ZAFER!" : "SAVAŞ SONA ERDİ"}
-            </h2>
-            <p className="ps-modal-sub">
-              {endReason === "victory"
-                ? `Harika mücadele! Grammar Goblin yenildi ve kalan ${playerHp} kalbin için +${bonusScore} bonus puan kazandın.`
-                : "Pes etme! Yanlış yaptığın soruları tekrar ederek canavarı yeniden karşılayabilirsin."}
-            </p>
-
-            <div className="ps-stats-grid">
-              <div className="ps-stat-tile ps-stat-tile--gold">
-                <span className="ps-tile-lbl">Toplam Skor</span>
-                <span className="ps-tile-val">{score}</span>
-              </div>
-              <div className="ps-stat-tile ps-stat-tile--green">
-                <span className="ps-tile-lbl">Doğru</span>
-                <span className="ps-tile-val">{correctCount}</span>
-              </div>
-              <div className="ps-stat-tile ps-stat-tile--red">
-                <span className="ps-tile-lbl">Yanlış</span>
-                <span className="ps-tile-val">{wrongCount}</span>
-              </div>
-              <div className="ps-stat-tile">
-                <span className="ps-tile-lbl">Kalan Can</span>
-                <span className="ps-tile-val">
-                  {playerHp}/{PLAYER_MAX_HP}
-                </span>
-              </div>
-              <div className="ps-stat-tile ps-stat-tile--gold" style={{ gridColumn: "span 2" }}>
-                <span className="ps-tile-lbl">Kalp Bonus Puanı</span>
-                <span className="ps-tile-val">+{bonusScore}</span>
-              </div>
-            </div>
-
-            <div className="ps-result-actions">
-              <button
-                type="button"
-                onClick={handleNewBattle}
-                className="ps-action-btn ps-action-btn--primary"
-              >
-                <RotateCcw size={17} />
-                Yeni Savaş Başlat
-              </button>
-              <button
-                type="button"
-                onClick={handleReplayWrong}
-                disabled={wrongQuestions.length === 0}
-                className="ps-action-btn ps-action-btn--retry"
-              >
-                Yanlışlarımla Tekrar Oyna
-                {wrongQuestions.length > 0 ? ` (${wrongQuestions.length})` : ""}
-              </button>
-              <button
-                type="button"
-                onClick={onOtherGame}
-                className="ps-action-btn ps-action-btn--secondary"
-              >
-                <Compass size={17} />
-                Farklı Oyun Seç
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+      </div>
+    </GameShell>
   );
 }

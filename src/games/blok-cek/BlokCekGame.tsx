@@ -1,1015 +1,335 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Compass,
-  HelpCircle,
-  RotateCcw,
-  Star,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
-import AddToNotebookButton from "@/components/AddToNotebookButton";
-import { useArcadeGameOnResult } from "@/components/games/ArcadeGameContext";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Volume2 } from "lucide-react";
+import GameShell from "@/components/games/GameShell";
 import { createGameAudio } from "@/games/audio";
-import { GAME_MASCOT_ASSETS, type Difficulty, type GameResult, type Word } from "@/games/types";
-import { calcReward } from "@/games/utils";
-import {
-  BASE_TOWER_LAYERS,
-  MAX_WOBBLE,
-  POINTS_PER_CORRECT,
-  ROUND_SIZE,
-  buildBlokCekClues,
-  getInitialSeed,
-  type BlockOption,
-  type PullBlockClue,
-} from "./logic";
-import "./BlokCekGame.css";
+import type { Difficulty, GameResult, Word } from "@/games/types";
 
-export interface BlokCekGameProps {
+interface BlokCekGameProps {
   words: Word[];
-  difficulty?: Difficulty;
+  difficulty: Difficulty;
   onBack: () => void;
   onOtherGame: () => void;
 }
 
-const BLOCK_HEIGHT = 58;
-const BLOCK_PITCH = 121.5; // bw (117) + gap (4.5)
-const TOWER_BASE_LAYERS = Array.from({ length: BASE_TOWER_LAYERS }, (_, i) => i);
-const LAYER_COLS: Array<0 | 1 | 2> = [0, 1, 2];
+const TOTAL_ROUNDS = 10;
+const MAX_WRONGS = 3;
 
-interface StackedBlock {
-  id: string;
-  label: string;
-  slotIndex: number;
-  layerIndex: number;
-  colIndex: 0 | 1 | 2;
+function makeSpellingVariants(word: string, seed: number): string[] {
+  const clean = word.trim();
+  const variants = new Set<string>([clean]);
+
+  const chars = clean.split("");
+  // Variant 1: swap two adjacent letters
+  if (chars.length >= 4) {
+    const pos = 1 + (seed % Math.max(1, chars.length - 2));
+    const swapped = [...chars];
+    if (swapped[pos] !== swapped[pos + 1]) {
+      [swapped[pos], swapped[pos + 1]] = [swapped[pos + 1], swapped[pos]];
+      variants.add(swapped.join(""));
+    }
+  }
+  // Variant 2: replace a vowel
+  const vowelMap: Record<string, string> = { a: "e", e: "i", i: "a", o: "u", u: "o" };
+  for (let i = 0; i < chars.length; i++) {
+    const lower = chars[i].toLowerCase();
+    if (vowelMap[lower]) {
+      const next = [...chars];
+      next[i] = vowelMap[lower];
+      variants.add(next.join(""));
+      if (variants.size >= 3) break;
+    }
+  }
+  // Variant 3: duplicate or drop a letter
+  if (variants.size < 3 && chars.length >= 3) {
+    const mid = Math.floor(chars.length / 2);
+    variants.add(clean.slice(0, mid) + clean[mid] + clean.slice(mid));
+  }
+  if (variants.size < 3 && chars.length >= 4) {
+    variants.add(clean.slice(0, -2) + clean.slice(-1));
+  }
+  while (variants.size < 3) {
+    variants.add(`${clean}${variants.size === 1 ? "e" : "s"}`);
+  }
+
+  const arr = Array.from(variants).slice(0, 3);
+  // Deterministic shuffle based on seed
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = (seed * 7 + i * 3) % (i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
 }
 
-interface FlyingBlock {
-  id: string;
-  label: string;
-  originRow: number;
-  originCol: 0 | 1 | 2;
-  target: StackedBlock;
+interface TowerRound {
+  word: Word;
+  choices: string[];
 }
 
-function getBlockLabelClass(label: string): string {
-  const len = label.trim().length;
-  if (len <= 7) return "bc-block-label bc-block-label--xl";
-  if (len <= 9) return "bc-block-label bc-block-label--lg";
-  if (len <= 11) return "bc-block-label bc-block-label--md";
-  if (len <= 13) return "bc-block-label bc-block-label--sm";
-  return "bc-block-label bc-block-label--xs";
-}
-
-function getWoodToneClass(row: number, col: number): string {
-  const idx = (row * 3 + col * 2) % 4;
-  if (idx === 0) return "";
-  return `bc-block-3d--tone-${idx}`;
-}
-
-function getCollapseStyle(row: number, col: number, collapsed: boolean): CSSProperties | undefined {
-  if (!collapsed) return undefined;
-  const seed = (row + 1) * 37 + (col + 1) * 19;
-  const dir = col === 0 ? -1 : col === 2 ? 1 : row % 2 === 0 ? -1 : 1;
-  const fallX = dir * (90 + (seed % 160));
-  const fallY = 180 + row * 38 + (seed % 90);
-  const fallZ = ((seed % 2) === 0 ? 1 : -1) * (50 + (seed % 140));
-  const fallRx = dir * (40 + (seed % 120));
-  const fallRy = ((seed % 2) === 0 ? 1 : -1) * (25 + (seed % 80));
-  const fallRz = dir * (55 + (seed % 130));
-  const delay = Math.max(0, (BASE_TOWER_LAYERS - row) * 0.025);
-
-  return {
-    "--fall-x": `${fallX}px`,
-    "--fall-y": `${fallY}px`,
-    "--fall-z": `${fallZ}px`,
-    "--fall-rx": `${fallRx}deg`,
-    "--fall-ry": `${fallRy}deg`,
-    "--fall-rz": `${fallRz}deg`,
-    "--fall-delay": `${delay.toFixed(3)}s`,
-  } as CSSProperties;
-}
-
-function BlockFaces({
-  toneClass,
-  stateClass,
-  frontContent,
-}: {
-  toneClass?: string;
-  stateClass?: string;
-  frontContent?: React.ReactNode;
-}) {
-  return (
-    <div className={`bc-block-3d ${toneClass ?? ""} ${stateClass ?? ""}`}>
-      <div className="bc-face bc-face--front">{frontContent}</div>
-      <div className="bc-face bc-face--back" aria-hidden="true" />
-      <div className="bc-face bc-face--right" aria-hidden="true" />
-      <div className="bc-face bc-face--left" aria-hidden="true" />
-      <div className="bc-face bc-face--top" aria-hidden="true" />
-      <div className="bc-face bc-face--bottom" aria-hidden="true" />
-    </div>
-  );
+function buildRounds(words: Word[], seed: number): TowerRound[] {
+  const pool =
+    words.length > 0 ? words : [{ id: "fallback", en: "pencil", tr: "kurşun kalem", category: "Okul" }];
+  const out: TowerRound[] = [];
+  for (let i = 0; i < TOTAL_ROUNDS; i++) {
+    const word = pool[(i + seed * 2) % pool.length];
+    out.push({
+      word,
+      choices: makeSpellingVariants(word.en, seed * 11 + i + 1),
+    });
+  }
+  return out;
 }
 
 export default function BlokCekGame({
   words,
-  difficulty = "medium",
+  difficulty,
   onBack,
   onOtherGame,
 }: BlokCekGameProps) {
-  const onGameResult = useArcadeGameOnResult();
   const audio = useMemo(() => createGameAudio(), []);
+  const maxLives = difficulty === "hard" ? 2 : MAX_WRONGS;
 
-  const [seed, setSeed] = useState<number>(() => getInitialSeed(words, difficulty));
-  const [clues, setClues] = useState<PullBlockClue[]>(() =>
-    buildBlokCekClues(words, getInitialSeed(words, difficulty), ROUND_SIZE, false)
-  );
-  const [isRetryMode, setIsRetryMode] = useState(false);
+  const [seed, setSeed] = useState(0);
+  const [rounds, setRounds] = useState<TowerRound[]>(() => buildRounds(words, 0));
+  const [roundIdx, setRoundIdx] = useState(0);
+  const [stackedBlocks, setStackedBlocks] = useState<string[]>([]);
+  const [wobble, setWobble] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [lastPicked, setLastPicked] = useState<{ text: string; ok: boolean } | null>(null);
 
-  const [clueIndex, setClueIndex] = useState(0);
   const [score, setScore] = useState(0);
-  const [scoreBumpKey, setScoreBumpKey] = useState(0);
-  const [burstKey, setBurstKey] = useState(0);
-  const [wobbleCount, setWobbleCount] = useState(0);
-  const [wobbleAnimKey, setWobbleAnimKey] = useState(0);
-  const [settleAnimKey, setSettleAnimKey] = useState(0);
-
-  const [stackedBlocks, setStackedBlocks] = useState<StackedBlock[]>([]);
-  const [flyingBlock, setFlyingBlock] = useState<FlyingBlock | null>(null);
-
-  const [solvedOptionId, setSolvedOptionId] = useState<string | null>(null);
-  const [failedOptionIds, setFailedOptionIds] = useState<Record<string, true>>({});
-  const [wrongShakeKey, setWrongShakeKey] = useState<Record<string, number>>({});
-  const [lastWrongLabel, setLastWrongLabel] = useState<string | null>(null);
-  const [towerCollapsed, setTowerCollapsed] = useState(false);
-
-  const [correctCount, setCorrectCount] = useState(0);
-  const [wrongCount, setWrongCount] = useState(0);
-  const [wrongWords, setWrongWords] = useState<Word[]>([]);
-
-  const [muted, setMuted] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
-  const [finishedResult, setFinishedResult] = useState<GameResult | null>(null);
-  const [endReason, setEndReason] = useState<"completed" | "collapsed" | null>(null);
-
-  const [towerScale, setTowerScale] = useState(0.9);
-  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const [lives, setLives] = useState(maxLives);
+  const [correct, setCorrect] = useState(0);
+  const [wrong, setWrong] = useState(0);
+  const [wrongIds, setWrongIds] = useState<string[]>([]);
+  const [combo, setCombo] = useState(0);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [result, setResult] = useState<GameResult | null>(null);
+  const [xpBurst, setXpBurst] = useState<{ key: number; label: string } | null>(null);
+  const [feedbackAnim, setFeedbackAnim] = useState<"correct" | "wrong" | null>(null);
+  const [feedbackKey, setFeedbackKey] = useState(0);
 
   const startTimeRef = useRef<number>(0);
-  const reportedRef = useRef(false);
-  const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const landTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pointerLockRef = useRef(false);
-
-  const totalClues = clues.length;
-  const activeClue = clues[clueIndex] ?? null;
-
-  // Dynamic count of layers including stacked bonus layers and active flying target
-  const visibleExtraLayers = useMemo(() => {
-    const landedCount = stackedBlocks.length;
-    const totalPlaced = flyingBlock ? landedCount + 1 : landedCount;
-    return Math.ceil(totalPlaced / 3);
-  }, [stackedBlocks.length, flyingBlock]);
-
-  const effectiveLayers = BASE_TOWER_LAYERS + Math.max(1, visibleExtraLayers);
-  const scalerHeight = effectiveLayers * BLOCK_HEIGHT + 132;
-
-  // Keep the whole 3D tower + round pedestal cleanly framed across mobile & desktop
-  useEffect(() => {
-    const node = viewportRef.current;
-    if (!node) return;
-
-    const recompute = () => {
-      const rect = node.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-      const isNarrow = rect.width <= 640;
-      const nativeW = isNarrow ? 452 : 536;
-      const scaleX = (rect.width - (isNarrow ? 12 : 28)) / nativeW;
-      const scaleY = (rect.height - (isNarrow ? 8 : 16)) / scalerHeight;
-      const next = Math.max(0.56, Math.min(isNarrow ? 0.96 : 1.06, Math.min(scaleX, scaleY)));
-      setTowerScale(Number(next.toFixed(3)));
-    };
-
-    recompute();
-    const ro = new ResizeObserver(recompute);
-    ro.observe(node);
-    return () => ro.disconnect();
-  }, [scalerHeight]);
 
   useEffect(() => {
     startTimeRef.current = Date.now();
-    queueMicrotask(() => {
-      setMuted(audio.isMuted());
-    });
-    return () => {
-      if (collapseTimerRef.current) clearTimeout(collapseTimerRef.current);
-      if (landTimerRef.current) clearTimeout(landTimerRef.current);
-    };
-  }, [audio]);
+  }, [seed]);
 
-  const clearFlightTimer = useCallback(() => {
-    if (landTimerRef.current) {
-      clearTimeout(landTimerRef.current);
-      landTimerRef.current = null;
-    }
-  }, []);
+  useEffect(() => {
+    if (paused || result) return;
+    const id = window.setInterval(() => setElapsedSec((prev) => prev + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [paused, result]);
 
-  const commitFlyingBlockIfAny = useCallback(() => {
-    clearFlightTimer();
-    setFlyingBlock((current) => {
-      if (!current) return null;
-      setStackedBlocks((prev) =>
-        prev.some((b) => b.id === current.target.id) ? prev : [...prev, current.target]
-      );
-      return null;
-    });
-  }, [clearFlightTimer]);
+  const currentRound = rounds[roundIdx] ?? rounds[0];
 
   const finishGame = useCallback(
-    (
-      reason: "completed" | "collapsed",
-      finalCorrect: number,
-      finalWrong: number,
-      finalScore: number,
-      finalWrongWords: Word[]
-    ) => {
-      const durationMs =
-        startTimeRef.current > 0 ? Math.max(1000, Date.now() - startTimeRef.current) : 1000;
-      const result: GameResult = {
+    (finalCorrect: number, finalWrong: number, finalWrongIds: string[], finalScore: number) => {
+      audio.sfx("finish");
+      setResult({
         correct: finalCorrect,
         wrong: finalWrong,
-        wrongItemIds: finalWrongWords.map((w) => w.id),
+        wrongItemIds: Array.from(new Set(finalWrongIds)),
         score: finalScore,
-        durationMs,
-      };
-      setEndReason(reason);
-      setFinishedResult(result);
-      audio.sfx("finish");
-      if (!reportedRef.current) {
-        reportedRef.current = true;
-        onGameResult?.(result);
-      }
+        durationMs: Math.max(0, Date.now() - startTimeRef.current),
+      });
     },
-    [audio, onGameResult]
+    [audio]
   );
 
-  const handleToggleMute = () => {
-    const next = !muted;
-    setMuted(next);
-    audio.setMuted(next);
-  };
+  const handlePull = (choice: string) => {
+    if (paused || result || busy || collapsed) return;
+    setBusy(true);
+    const isOk = choice === currentRound.word.en;
+    setLastPicked({ text: choice, ok: isOk });
 
-  const handlePullBlock = (opt: BlockOption) => {
-    if (!activeClue || solvedOptionId || towerCollapsed || finishedResult) return;
-    if (failedOptionIds[opt.id]) return;
-
-    if (opt.isCorrect) {
-      const nextScore = score + POINTS_PER_CORRECT;
-      const nextCorrect = correctCount + 1;
-
-      const slotIndex = stackedBlocks.length;
-      const targetLayerIndex = BASE_TOWER_LAYERS + Math.floor(slotIndex / 3);
-      const targetCol = (slotIndex % 3) as 0 | 1 | 2;
-      const target: StackedBlock = {
-        id: `${activeClue.id}_${opt.id}`,
-        label: opt.label,
-        slotIndex,
-        layerIndex: targetLayerIndex,
-        colIndex: targetCol,
-      };
-
-      setSolvedOptionId(opt.id);
-      setLastWrongLabel(null);
-      setScore(nextScore);
-      setCorrectCount(nextCorrect);
-      setScoreBumpKey((k) => k + 1);
-      setBurstKey((k) => k + 1);
-      setFlyingBlock({
-        id: target.id,
-        label: opt.label,
-        originRow: activeClue.activeRowIndex,
-        originCol: opt.colIndex,
-        target,
-      });
+    if (isOk) {
       audio.sfx("correct");
+      audio.speak(currentWordEn(currentRound));
+      const nextCombo = combo + 1;
+      const gain = 10 + (nextCombo >= 3 ? 5 : 0);
+      const nextScore = score + gain;
+      const nextCorrect = correct + 1;
 
-      clearFlightTimer();
-      landTimerRef.current = setTimeout(() => {
-        setStackedBlocks((prev) =>
-          prev.some((b) => b.id === target.id) ? prev : [...prev, target]
-        );
-        setFlyingBlock(null);
-        setSettleAnimKey((k) => k + 1);
-        landTimerRef.current = null;
-      }, 1220);
+      setScore(nextScore);
+      setCorrect(nextCorrect);
+      setCombo(nextCombo);
+      setStackedBlocks((prev) => [currentRound.word.en, ...prev].slice(0, 6));
+      const nextFeedbackKey = feedbackKey + 1;
+      setFeedbackAnim("correct");
+      setFeedbackKey(nextFeedbackKey);
+      setXpBurst({ key: nextFeedbackKey, label: `+${gain} Puan` });
+
+      window.setTimeout(() => {
+        setLastPicked(null);
+        setBusy(false);
+        if (roundIdx + 1 >= rounds.length) {
+          finishGame(nextCorrect, wrong, wrongIds, nextScore);
+        } else {
+          setRoundIdx((i) => i + 1);
+        }
+      }, 650);
     } else {
-      const nextWobble = Math.min(MAX_WOBBLE, wobbleCount + 1);
-      const nextWrong = wrongCount + 1;
-      const alreadyRecorded = wrongWords.some((w) => w.id === activeClue.word.id);
-      const nextWrongWords = alreadyRecorded ? wrongWords : [...wrongWords, activeClue.word];
-
-      setFailedOptionIds((prev) => ({ ...prev, [opt.id]: true }));
-      setWrongShakeKey((prev) => ({ ...prev, [opt.id]: (prev[opt.id] ?? 0) + 1 }));
-      setLastWrongLabel(opt.label);
-      setWobbleCount(nextWobble);
-      setWobbleAnimKey((k) => k + 1);
-      setWrongCount(nextWrong);
-      setWrongWords(nextWrongWords);
       audio.sfx("wrong");
+      const nextLives = Math.max(0, lives - 1);
+      const nextWrong = wrong + 1;
+      const nextWrongIds = [...wrongIds, currentRound.word.id];
 
-      if (nextWobble >= MAX_WOBBLE) {
-        setTowerCollapsed(true);
-        if (collapseTimerRef.current) clearTimeout(collapseTimerRef.current);
-        collapseTimerRef.current = setTimeout(() => {
-          finishGame("collapsed", correctCount, nextWrong, score, nextWrongWords);
-        }, 1180);
-      }
+      setLives(nextLives);
+      setWrong(nextWrong);
+      setWrongIds(nextWrongIds);
+      setCombo(0);
+      setWobble(true);
+      setFeedbackAnim("wrong");
+      setFeedbackKey((k) => k + 1);
+
+      window.setTimeout(() => {
+        setWobble(false);
+        setLastPicked(null);
+        if (nextLives <= 0) {
+          setCollapsed(true);
+          window.setTimeout(() => finishGame(correct, nextWrong, nextWrongIds, score), 600);
+        } else {
+          setBusy(false);
+        }
+      }, 550);
     }
   };
 
-  const handleNextClue = useCallback(() => {
-    if (!solvedOptionId || towerCollapsed || finishedResult) return;
-    commitFlyingBlockIfAny();
-    audio.sfx("click");
-    const nextIndex = clueIndex + 1;
-    if (nextIndex >= totalClues) {
-      finishGame("completed", correctCount, wrongCount, score, wrongWords);
-      return;
-    }
-    setClueIndex(nextIndex);
-    setSolvedOptionId(null);
-    setFailedOptionIds({});
-    setWrongShakeKey({});
-    setLastWrongLabel(null);
-  }, [
-    solvedOptionId,
-    towerCollapsed,
-    finishedResult,
-    commitFlyingBlockIfAny,
-    audio,
-    clueIndex,
-    totalClues,
-    finishGame,
-    correctCount,
-    wrongCount,
-    score,
-    wrongWords,
-  ]);
-
-  // Allow Enter/Space to advance cleanly once a block has been solved
-  useEffect(() => {
-    if (!solvedOptionId || towerCollapsed || finishedResult || showHelp) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        handleNextClue();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [solvedOptionId, towerCollapsed, finishedResult, showHelp, handleNextClue]);
-
-  const handleListenWord = () => {
-    if (!activeClue) return;
-    audio.speak(activeClue.correctSpelling);
-  };
-
-  const resetRound = (nextClues: PullBlockClue[], nextSeed: number, retryMode: boolean) => {
-    if (collapseTimerRef.current) {
-      clearTimeout(collapseTimerRef.current);
-      collapseTimerRef.current = null;
-    }
-    clearFlightTimer();
-    audio.sfx("click");
+  const resetGame = (customWords?: Word[]) => {
+    const nextSeed = seed + 1;
+    const pool = customWords && customWords.length > 0 ? customWords : words;
     setSeed(nextSeed);
-    setClues(nextClues);
-    setIsRetryMode(retryMode);
-    setClueIndex(0);
-    setScore(0);
-    setWobbleCount(0);
-    setWobbleAnimKey(0);
-    setSettleAnimKey(0);
+    setRounds(buildRounds(pool, nextSeed));
+    setRoundIdx(0);
     setStackedBlocks([]);
-    setFlyingBlock(null);
-    setSolvedOptionId(null);
-    setFailedOptionIds({});
-    setWrongShakeKey({});
-    setLastWrongLabel(null);
-    setTowerCollapsed(false);
-    setCorrectCount(0);
-    setWrongCount(0);
-    setWrongWords([]);
-    setFinishedResult(null);
-    setEndReason(null);
-    startTimeRef.current = Date.now();
-    reportedRef.current = false;
+    setWobble(false);
+    setCollapsed(false);
+    setBusy(false);
+    setLastPicked(null);
+    setScore(0);
+    setLives(maxLives);
+    setCorrect(0);
+    setWrong(0);
+    setWrongIds([]);
+    setCombo(0);
+    setElapsedSec(0);
+    setPaused(false);
+    setResult(null);
+    setXpBurst(null);
+    setFeedbackAnim(null);
   };
-
-  const handleNewRound = () => {
-    const nextSeed = seed + 73129 + Math.floor(Math.random() * 5000);
-    resetRound(buildBlokCekClues(words, nextSeed, ROUND_SIZE, false), nextSeed, false);
-  };
-
-  const handleReplayWrong = () => {
-    if (wrongWords.length === 0) return;
-    const nextSeed = seed + 3917 + Math.floor(Math.random() * 1000);
-    resetRound(buildBlokCekClues(wrongWords, nextSeed, ROUND_SIZE, true), nextSeed, true);
-  };
-
-  // Group permanently stacked blocks by their tower layer index
-  const stackedByLayer = useMemo(() => {
-    const map = new Map<number, StackedBlock[]>();
-    for (const blk of stackedBlocks) {
-      const list = map.get(blk.layerIndex) ?? [];
-      list.push(blk);
-      map.set(blk.layerIndex, list);
-    }
-    return map;
-  }, [stackedBlocks]);
-
-  const activeLayerIndex = activeClue?.activeRowIndex ?? -1;
-  const reward = finishedResult ? calcReward(finishedResult) : null;
-
-  // Turntable class & lean angle escalate cleanly with mistakes
-  const towerLean = towerCollapsed ? "0deg" : wobbleCount === 2 ? "2.1deg" : wobbleCount === 1 ? "0.7deg" : "0deg";
-  const turntableAnimKey = towerCollapsed
-    ? "collapsed"
-    : wobbleAnimKey > 0 && !solvedOptionId
-      ? `wobble-${wobbleAnimKey}`
-      : settleAnimKey > 0
-        ? `settle-${settleAnimKey}`
-        : "steady";
-  const turntableAnimClass = towerCollapsed
-    ? "bc-turntable--collapsed"
-    : wobbleAnimKey > 0 && !solvedOptionId
-      ? wobbleCount >= 2
-        ? "bc-turntable--wobble-2"
-        : "bc-turntable--wobble-1"
-      : settleAnimKey > 0
-        ? "bc-turntable--settle"
-        : "";
-
-  // Compute exact 3D flight coordinates for the pulled block inside .bc-tower-core
-  const flyingStyle = useMemo<CSSProperties | undefined>(() => {
-    if (!flyingBlock) return undefined;
-    const startX = (flyingBlock.originCol - 1) * BLOCK_PITCH;
-    const startY = -(flyingBlock.originRow * BLOCK_HEIGHT);
-    const endY = -(flyingBlock.target.layerIndex * BLOCK_HEIGHT);
-    const isTargetOdd = flyingBlock.target.layerIndex % 2 === 1;
-    const endX = isTargetOdd ? 0 : (flyingBlock.target.colIndex - 1) * BLOCK_PITCH;
-    const endZ = isTargetOdd ? (1 - flyingBlock.target.colIndex) * BLOCK_PITCH : 0;
-    const endRY = isTargetOdd ? 90 : 0;
-
-    return {
-      bottom: 0,
-      top: "auto",
-      "--start-x": `${startX}px`,
-      "--start-y": `${startY}px`,
-      "--end-x": `${endX}px`,
-      "--end-y": `${endY}px`,
-      "--end-z": `${endZ}px`,
-      "--end-ry": `${endRY}deg`,
-    } as CSSProperties;
-  }, [flyingBlock]);
-
-  const balanceRemaining = MAX_WOBBLE - wobbleCount;
 
   return (
-    <div className="bc-root">
-      {/* Sunny blue studio atmosphere */}
-      <div className="bc-studio-sunbeam" aria-hidden="true" />
-      <div className="bc-cloud bc-cloud--a" aria-hidden="true" />
-      <div className="bc-cloud bc-cloud--b" aria-hidden="true" />
-      <div className="bc-studio-floor" aria-hidden="true" />
-
-      {/* Clean Modern Top Game HUD */}
-      <header className="bc-topbar">
-        <div className="bc-topbar-inner">
-          <div className="bc-hud-left">
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                onBack();
-              }}
-              aria-label="Oyunlara dön"
-              className="bc-hud-btn bc-hud-btn--square"
-            >
-              <ArrowLeft size={19} />
-            </button>
-
-            <div className="bc-hud-metrics">
-              <div
-                key={scoreBumpKey}
-                className={`bc-metric bc-metric--score ${scoreBumpKey > 0 ? "bc-metric--bump" : ""}`}
-                aria-label={`Skor: ${score}`}
-              >
-                <span className="bc-metric-label">Skor</span>
-                <span className="bc-metric-value">{score}</span>
-              </div>
-              <span className="bc-metric-sep" aria-hidden="true" />
-              <div className="bc-metric" aria-live="polite">
-                <span className="bc-metric-label">{isRetryMode ? "Tekrar" : "Soru"}</span>
-                <span className="bc-metric-value">
-                  {totalClues > 0 ? `${Math.min(clueIndex + 1, totalClues)}/${totalClues}` : "0/0"}
-                </span>
-              </div>
+    <GameShell
+      title="Blok Çek"
+      score={score}
+      lives={lives}
+      maxLives={maxLives}
+      elapsedSec={elapsedSec}
+      paused={paused}
+      onTogglePause={() => setPaused((p) => !p)}
+      onBack={onBack}
+      howToPlaySteps={[
+        "Üstteki krem kartta verilen Türkçe anlamı dikkatlice oku.",
+        "Kulede parlayan 3 ahşap bloktan doğru İngilizce yazılışı olanı çek.",
+        "Doğru blok tepeye eklenir (+10 puan); yanlış çekişler kuleyi sallar!",
+      ]}
+      result={result}
+      onReplay={() => resetGame()}
+      onReplayWrong={() => {
+        const missed = words.filter((w) => wrongIds.includes(w.id));
+        resetGame(missed.length > 0 ? missed : words);
+      }}
+      onOtherGame={onOtherGame}
+      progressPct={Math.round((roundIdx / rounds.length) * 100)}
+      combo={combo}
+      xpBurst={xpBurst}
+      feedbackAnim={feedbackAnim}
+      feedbackKey={feedbackKey}
+    >
+      <div className="rounded-3xl bg-gradient-to-b from-[#F4E6CE] to-[#E5CEAB] text-[#202020] border-2 border-[#6B4423] p-5 sm:p-6 space-y-6">
+        {/* Top cream clue card */}
+        <div className="rounded-2xl bg-[#FFFDF7] border-2 border-[#6B4423] p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+          <div>
+            <div className="text-xs font-black uppercase tracking-wider text-[#9A5B25]">
+              Kule Katı {roundIdx + 1} / {rounds.length}
             </div>
-          </div>
-
-          <div className="bc-hud-right">
-            <div
-              className="bc-balance-card"
-              aria-label={`Denge: ${wobbleCount} / ${MAX_WOBBLE} hata`}
-            >
-              <span className="bc-metric-label bc-balance-label">Denge</span>
-              <div className="bc-balance-bars" aria-hidden="true">
-                {Array.from({ length: MAX_WOBBLE }).map((_, idx) => {
-                  const filled = idx < wobbleCount;
-                  const isDanger = filled && wobbleCount >= 2;
-                  return (
-                    <span
-                      key={idx}
-                      className={`bc-balance-bar ${
-                        filled ? (isDanger ? "bc-balance-bar--danger" : "bc-balance-bar--warn") : ""
-                      }`}
-                    />
-                  );
-                })}
-              </div>
-              <span className="bc-balance-count">
-                {wobbleCount}/{MAX_WOBBLE}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                audio.sfx("click");
-                setShowHelp(true);
-              }}
-              aria-label="Yardım"
-              className="bc-hud-btn"
-            >
-              <HelpCircle size={18} />
-              <span className="bc-hud-btn-label">Nasıl Oynanır</span>
-            </button>
-
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                handleToggleMute();
-              }}
-              aria-label={muted ? "Sesi aç" : "Sesi kapat"}
-              className={`bc-hud-btn bc-hud-btn--square ${muted ? "bc-hud-btn--muted" : ""}`}
-            >
-              {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Play Stage */}
-      <main className="bc-main">
-        {/* Turkish Clue Prompt */}
-        {activeClue && (
-          <section className="bc-clue-banner" aria-label="İpucu">
-            {burstKey > 0 && solvedOptionId && (
-              <div key={burstKey} className="bc-score-burst" aria-hidden="true">
-                +{POINTS_PER_CORRECT}
-              </div>
-            )}
-            <div className="bc-clue-kicker">Aşağıdaki kulede doğru yazılışı taşıyan bloğu çek</div>
-            <h1 className="bc-clue-text">{activeClue.clueText}</h1>
-          </section>
-        )}
-
-        {/* TRUE 3D CSS JENGA TOWER ON ROUND WOODEN PLATFORM */}
-        <div
-          ref={viewportRef}
-          className="bc-tower-viewport"
-          aria-label="3D Jenga kulesi"
-        >
-          <div
-            className="bc-tower-scaler"
-            style={{ "--tower-scale": towerScale, height: `${scalerHeight}px` } as CSSProperties}
-          >
-            <div className="bc-scene">
-              <div
-                key={turntableAnimKey}
-                className={`bc-turntable ${turntableAnimClass}`}
-                style={{ "--tower-lean": towerLean } as CSSProperties}
-              >
-                {/* Round Turned Wooden Platform */}
-                <div className="bc-platform-3d" aria-hidden="true">
-                  <div className="bc-platform-floor-shadow" />
-                  <div className="bc-platform-ring bc-platform-ring--1" />
-                  <div className="bc-platform-ring bc-platform-ring--2" />
-                  <div className="bc-platform-ring bc-platform-ring--3" />
-                  <div className="bc-platform-ring bc-platform-ring--4" />
-                  <div className="bc-platform-ring bc-platform-ring--5" />
-                  <div className="bc-platform-ring bc-platform-ring--6" />
-                  <div className="bc-platform-top">
-                    <div className="bc-platform-groove" />
-                    <div className="bc-platform-contact-shadow" />
-                  </div>
-                </div>
-
-                {/* Stacked Wooden Layers (alternating 90°) */}
-                <div className="bc-tower-core">
-                  {TOWER_BASE_LAYERS.map((rowIdx) => {
-                    const isOdd = rowIdx % 2 === 1;
-                    const isActiveRow = Boolean(activeClue && rowIdx === activeLayerIndex);
-
-                    return (
-                      <div
-                        key={`layer-${rowIdx}`}
-                        className={`bc-layer ${isActiveRow ? "bc-layer--active" : ""}`}
-                        style={
-                          {
-                            "--row": rowIdx,
-                            "--layer-rot": isOdd ? "90deg" : "0deg",
-                          } as CSSProperties
-                        }
-                      >
-                        {LAYER_COLS.map((colIdx) => {
-                          const bx = (colIdx - 1) * BLOCK_PITCH;
-                          const toneClass = getWoodToneClass(rowIdx, colIdx);
-                          const option = isActiveRow
-                            ? activeClue?.options.find((o) => o.colIndex === colIdx) ?? null
-                            : null;
-
-                          if (option) {
-                            const isSolvedThis = solvedOptionId === option.id;
-                            const isFailedThis = Boolean(failedOptionIds[option.id]);
-                            const isDimmed = Boolean(solvedOptionId && !isSolvedThis);
-                            const shakeCount = wrongShakeKey[option.id] ?? 0;
-
-                            // When solved, render a physical hollow recess in the slot while the real block flies up to the top
-                            if (isSolvedThis) {
-                              return (
-                                <div
-                                  key={`gap-${option.id}`}
-                                  className="bc-gap-shadow"
-                                  style={{ "--bx": `${bx}px` } as CSSProperties}
-                                  aria-hidden="true"
-                                >
-                                  <div className="bc-gap-shadow-front" />
-                                </div>
-                              );
-                            }
-
-                            const slotClass = towerCollapsed
-                              ? "bc-block-slot--collapsing"
-                              : isFailedThis && shakeCount > 0
-                                ? "bc-block-slot--wrong-shake"
-                                : isDimmed
-                                  ? "bc-block-slot--dim"
-                                  : "bc-block-slot--active-nudge";
-
-                            const blockStateClass = isFailedThis
-                              ? "bc-block-3d--wrong"
-                              : isDimmed
-                                ? "bc-block-3d--dim"
-                                : "bc-block-3d--selectable";
-
-                            return (
-                              <div
-                                key={`${activeClue?.id}-${option.id}-${shakeCount}`}
-                                className={`bc-block-slot ${slotClass}`}
-                                style={
-                                  {
-                                    "--bx": `${bx}px`,
-                                    ...getCollapseStyle(rowIdx, colIdx, towerCollapsed),
-                                  } as CSSProperties
-                                }
-                              >
-                                <BlockFaces
-                                  toneClass={toneClass}
-                                  stateClass={blockStateClass}
-                                  frontContent={
-                                    <button
-                                      type="button"
-                                      disabled={Boolean(solvedOptionId) || isFailedThis || towerCollapsed}
-                                      onPointerDown={(e) => {
-                                        e.preventDefault();
-                                        pointerLockRef.current = true;
-                                        handlePullBlock(option);
-                                      }}
-                                      onClick={() => {
-                                        if (pointerLockRef.current) {
-                                          pointerLockRef.current = false;
-                                          return;
-                                        }
-                                        handlePullBlock(option);
-                                      }}
-                                      aria-label={`${option.label} bloğunu çek`}
-                                      className="bc-block-hit"
-                                    >
-                                      <span className={getBlockLabelClass(option.label)}>
-                                        {option.label}
-                                      </span>
-                                    </button>
-                                  }
-                                />
-                              </div>
-                            );
-                          }
-
-                          return (
-                            <div
-                              key={`blk-${rowIdx}-${colIdx}`}
-                              className={`bc-block-slot ${towerCollapsed ? "bc-block-slot--collapsing" : ""}`}
-                              style={
-                                {
-                                  "--bx": `${bx}px`,
-                                  ...getCollapseStyle(rowIdx, colIdx, towerCollapsed),
-                                } as CSSProperties
-                              }
-                              aria-hidden="true"
-                            >
-                              <BlockFaces toneClass={toneClass} />
-                            </div>
-                          );
-                        })}
-                      </div>
-                    );
-                  })}
-
-                  {/* Landed Pulled Blocks Permanently Stacked on Top (real alternating 90° layers) */}
-                  {Array.from(stackedByLayer.entries()).map(([layerIdx, layerBlocks]) => {
-                    const isOdd = layerIdx % 2 === 1;
-                    return (
-                      <div
-                        key={`stacked-layer-${layerIdx}`}
-                        className="bc-layer"
-                        style={
-                          {
-                            "--row": layerIdx,
-                            "--layer-rot": isOdd ? "90deg" : "0deg",
-                          } as CSSProperties
-                        }
-                        aria-hidden="true"
-                      >
-                        {layerBlocks.map((blk) => {
-                          const bx = (blk.colIndex - 1) * BLOCK_PITCH;
-                          return (
-                            <div
-                              key={blk.id}
-                              className={`bc-block-slot ${towerCollapsed ? "bc-block-slot--collapsing" : ""}`}
-                              style={
-                                {
-                                  "--bx": `${bx}px`,
-                                  ...getCollapseStyle(layerIdx, blk.colIndex, towerCollapsed),
-                                } as CSSProperties
-                              }
-                            >
-                              <BlockFaces
-                                toneClass={getWoodToneClass(layerIdx, blk.colIndex)}
-                                stateClass="bc-block-3d--stacked"
-                                frontContent={<span className="bc-stacked-label">{blk.label}</span>}
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
-                    );
-                  })}
-
-                  {/* Active Correct Block Sliding Out & Moving Up to the Top of the Tower */}
-                  {flyingBlock && flyingStyle && (
-                    <div
-                      key={`fly-${flyingBlock.id}`}
-                      className="bc-block-slot bc-block-slot--flying"
-                      style={flyingStyle}
-                      aria-hidden="true"
-                    >
-                      <BlockFaces
-                        stateClass="bc-block-3d--correct"
-                        frontContent={
-                          <span className="bc-block-hit">
-                            <span className={getBlockLabelClass(flyingBlock.label)}>
-                              {flyingBlock.label}
-                            </span>
-                          </span>
-                        }
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Clean Bottom Status / Next Action Bar */}
-        <section className="bc-feedback-area" aria-live="polite">
-          {solvedOptionId && activeClue ? (
-            <div className="bc-feedback-card bc-feedback-card--correct">
-              <div className="bc-feedback-text">
-                Doğru! &lsquo;{activeClue.correctSpelling}&rsquo; bloğu tepeye yerleşti.
-              </div>
-              <div className="bc-feedback-actions">
-                <button
-                  type="button"
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    handleListenWord();
-                  }}
-                  aria-label="Kelimeyi dinle"
-                  className="bc-btn-listen"
-                >
-                  <Volume2 size={18} />
-                </button>
-                <button
-                  type="button"
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    handleNextClue();
-                  }}
-                  className="bc-btn-next"
-                >
-                  Sonraki
-                  <ArrowRight size={17} />
-                </button>
-              </div>
-            </div>
-          ) : towerCollapsed ? (
-            <div className="bc-feedback-card bc-feedback-card--wrong">
-              <div className="bc-feedback-text">
-                Kule dengesini kaybetti ve devrildi! Sonuçlar açılıyor...
-              </div>
-            </div>
-          ) : lastWrongLabel ? (
-            <div className="bc-feedback-card bc-feedback-card--wrong">
-              <div className="bc-feedback-text">
-                &lsquo;{lastWrongLabel}&rsquo; yanlış yazılış. Kule sallandı! ({balanceRemaining} denge hakkı kaldı)
-              </div>
-            </div>
-          ) : (
-            <div className="bc-feedback-card bc-feedback-card--idle">
-              Işıklı katmandaki 3 ahşap bloktan doğru yazılışa dokunarak kuleden çek.
-            </div>
-          )}
-        </section>
-      </main>
-
-      {/* Help Modal */}
-      {showHelp && (
-        <div
-          className="bc-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="bc-help-title"
-          onClick={() => setShowHelp(false)}
-        >
-          <div className="bc-modal" onClick={(e) => e.stopPropagation()}>
-            <h2 id="bc-help-title" className="bc-modal-title">
-              Blok Çek Nasıl Oynanır?
+            <h2 className="text-2xl sm:text-3xl font-black text-[#202020]">
+              {currentRound.word.tr}
             </h2>
-            <ol className="bc-steps-list">
-              <li className="bc-step-item">
-                <span className="bc-step-num">1</span>
-                <span>Üstteki Türkçe ipucunu dikkatlice oku.</span>
-              </li>
-              <li className="bc-step-item">
-                <span className="bc-step-num">2</span>
-                <span>Jenga kulesindeki aynı katmanda parlayan 3 ahşap bloktan doğru yazılışlı olanına dokun.</span>
-              </li>
-              <li className="bc-step-item">
-                <span className="bc-step-num">3</span>
-                <span>Doğru blok kuleden çekilip en üste taşınır (+10 puan). 3 yanlış çekişte kule devrilir!</span>
-              </li>
-            </ol>
-            <button
-              type="button"
-              onClick={() => setShowHelp(false)}
-              className="bc-action-btn bc-action-btn--green"
-            >
-              Anladım
-            </button>
           </div>
+          <button
+            type="button"
+            onClick={() => audio.speak(currentRound.word.en)}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#202020] text-[#F6F3EA] text-xs font-black"
+          >
+            <Volume2 className="w-4 h-4" />
+            Telaffuz
+          </button>
         </div>
-      )}
 
-      {/* Result Screen */}
-      {finishedResult && reward && (
+        {/* Tower Visualization */}
         <div
-          className="bc-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="bc-result-title"
+          className={`max-w-md mx-auto flex flex-col items-center gap-2 transition-transform duration-300 ${
+            collapsed
+              ? "rotate-12 translate-y-4 opacity-70"
+              : wobble
+              ? "-rotate-2"
+              : "rotate-0"
+          }`}
         >
-          <div className="bc-modal">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={
-                endReason === "completed" && reward.stars >= 2
-                  ? GAME_MASCOT_ASSETS.celebratingSrc
-                  : endReason === "collapsed"
-                    ? GAME_MASCOT_ASSETS.thinkingSrc
-                    : GAME_MASCOT_ASSETS.happySrc
-              }
-              alt="Maskot baykuş"
-              referrerPolicy="no-referrer"
-              className="bc-modal-mascot"
-            />
-            <div>
-              <h2 id="bc-result-title" className="bc-modal-title">
-                {endReason === "collapsed"
-                  ? "Kule Devrildi!"
-                  : wrongWords.length === 0
-                    ? "Muhteşem! Kusursuz Denge!"
-                    : "Tebrikler! 12 İpucu Tamamlandı"}
-              </h2>
-              <p className="bc-modal-sub">
-                {endReason === "collapsed"
-                  ? `${correctCount} bloğu tepeye taşıdın · Tekrar deneyip kuleyi ayakta tut!`
-                  : `${totalClues} ipucunda ${correctCount} doğru blok çektin · +${reward.xp} XP`}
-              </p>
+          {/* Stacked successful blocks on top */}
+          {stackedBlocks.map((b, i) => (
+            <div
+              key={`${b}-${i}`}
+              className="w-3/4 h-7 rounded-lg bg-[#D89B5B] border-2 border-[#7C4D23] shadow-inner flex items-center justify-center text-xs font-black text-[#3B210B] tracking-wide"
+            >
+              {b}
             </div>
+          ))}
 
-            <div className="bc-stats-grid">
-              <div className="bc-stat-tile bc-stat-tile--green">
-                <span className="bc-tile-label">Doğru</span>
-                <span className="bc-tile-value">{correctCount}</span>
-              </div>
-              <div className="bc-stat-tile bc-stat-tile--red">
-                <span className="bc-tile-label">Yanlış</span>
-                <span className="bc-tile-value">{wrongCount}</span>
-              </div>
-              <div className="bc-stat-tile">
-                <span className="bc-tile-label">Skor</span>
-                <span className="bc-tile-value">{score}</span>
-              </div>
-              <div className="bc-stat-tile bc-stat-tile--amber">
-                <span className="bc-tile-label">Yıldız</span>
-                <span className="bc-tile-value">
-                  <Star size={17} fill="#F59E0B" color="#F59E0B" />
-                  {reward.stars}
-                </span>
-              </div>
-            </div>
+          {/* Static wooden divider layer */}
+          <div className="w-4/5 h-5 rounded-md bg-[#C88846] border-2 border-[#6B4423]" />
 
-            {wrongWords.length > 0 && (
-              <div className="bc-wrong-list">
-                <div className="bc-wrong-title">
-                  Zorlandığın Kelimeler ({wrongWords.length})
-                </div>
-                {wrongWords.map((w) => (
-                  <div key={w.id} className="bc-wrong-row">
-                    <div>
-                      <div className="bc-wrong-en">{w.en}</div>
-                      <div className="bc-wrong-tr">{w.tr}</div>
-                    </div>
-                    <AddToNotebookButton
-                      word={w.en}
-                      meaning={w.tr}
-                      unit={w.category}
-                      variant="light"
-                      compact
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="bc-result-actions">
-              <button
-                type="button"
-                onClick={handleNewRound}
-                className="bc-action-btn bc-action-btn--green"
-              >
-                <RotateCcw size={17} />
-                Yeni Tur Oyna
-              </button>
-              <button
-                type="button"
-                onClick={handleReplayWrong}
-                disabled={wrongWords.length === 0}
-                className="bc-action-btn bc-action-btn--orange"
-              >
-                Yanlışlarımla Tekrar Oyna
-                {wrongWords.length > 0 ? ` (${wrongWords.length})` : ""}
-              </button>
-              <button
-                type="button"
-                onClick={onOtherGame}
-                className="bc-action-btn bc-action-btn--cream"
-              >
-                <Compass size={17} />
-                Farklı Oyun Seç
-              </button>
-            </div>
+          {/* 3 Interactive Pullable Blocks */}
+          <div className="w-full space-y-2.5 py-2">
+            {currentRound.choices.map((choice, i) => {
+              const pickedThis = lastPicked?.text === choice;
+              const tone =
+                pickedThis && lastPicked?.ok
+                  ? "bg-[#C5EF54] border-[#2E7D32] text-[#14532D] translate-x-4"
+                  : pickedThis && !lastPicked?.ok
+                  ? "bg-[#FCA5A5] border-[#991B1B] text-[#7F1D1D] -translate-x-3"
+                  : "bg-[#F5C581] hover:bg-[#FFD394] border-[#7C4D23] text-[#2B1606] hover:translate-x-2";
+              return (
+                <button
+                  key={`${roundIdx}-${choice}-${i}`}
+                  type="button"
+                  disabled={busy || collapsed}
+                  onClick={() => handlePull(choice)}
+                  className={`w-full min-h-[56px] px-5 py-3 rounded-xl border-2 shadow-[0_4px_0_#6B4423] font-black text-lg transition-all flex items-center justify-between ${tone}`}
+                >
+                  <span className="text-xs font-black opacity-60">#{i + 1}</span>
+                  <span>{choice}</span>
+                  <span className="text-xs font-black uppercase">Çek →</span>
+                </button>
+              );
+            })}
           </div>
+
+          {/* Base wooden pedestal */}
+          <div className="w-5/6 h-6 rounded-md bg-[#B9783B] border-2 border-[#6B4423]" />
+          <div className="w-full h-5 rounded-lg bg-[#6B4423]" />
         </div>
-      )}
-    </div>
+      </div>
+    </GameShell>
   );
+}
+
+function currentWordEn(round: TowerRound): string {
+  return round.word.en;
 }

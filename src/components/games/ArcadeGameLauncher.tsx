@@ -29,13 +29,38 @@ const HafizaKartlariGame = dynamic(
   () => import("@/games/hafiza-kartlari/HafizaKartlariGame"),
   { ssr: false }
 );
+const KacisOdasiGame = dynamic(
+  () => import("@/games/kacis-odasi/KacisOdasiGame"),
+  { ssr: false }
+);
+const KisaCevapGame = dynamic(
+  () => import("@/games/kisa-cevap/KisaCevapGame"),
+  { ssr: false }
+);
+const BlokCekGame = dynamic(
+  () => import("@/games/blok-cek/BlokCekGame"),
+  { ssr: false }
+);
+const KartYarisiGame = dynamic(
+  () => import("@/games/kart-yarisi/KartYarisiGame"),
+  { ssr: false }
+);
+const PatronSavasiGame = dynamic(
+  () => import("@/games/patron-savasi/PatronSavasiGame"),
+  { ssr: false }
+);
 
 export type ArcadeGameSlug =
   | "balon-patlat"
   | "kostebek-yakala"
   | "labirent-avcisi"
   | "ucak-yolculugu"
-  | "hafiza-kartlari";
+  | "hafiza-kartlari"
+  | "kacis-odasi"
+  | "kisa-cevap"
+  | "blok-cek"
+  | "kart-yarisi"
+  | "patron-savasi";
 
 export interface ArcadeGameLauncherProps {
   slug: ArcadeGameSlug;
@@ -270,6 +295,54 @@ export default function ArcadeGameLauncher({
           <HafizaKartlariGame
             key={`hafiza-${gameKeySuffix}`}
             words={words}
+            difficulty={difficulty}
+            onBack={onBack}
+            onOtherGame={onOtherGame}
+          />
+        )}
+        {slug === "kacis-odasi" && (
+          <KacisOdasiGame
+            key={`kacis-${gameKeySuffix}`}
+            words={words}
+            distractors={distractors}
+            difficulty={difficulty}
+            onBack={onBack}
+            onOtherGame={onOtherGame}
+          />
+        )}
+        {slug === "kisa-cevap" && (
+          <KisaCevapGame
+            key={`kisa-${gameKeySuffix}`}
+            words={words}
+            difficulty={difficulty}
+            onBack={onBack}
+            onOtherGame={onOtherGame}
+          />
+        )}
+        {slug === "blok-cek" && (
+          <BlokCekGame
+            key={`blok-${gameKeySuffix}`}
+            words={words}
+            difficulty={difficulty}
+            onBack={onBack}
+            onOtherGame={onOtherGame}
+          />
+        )}
+        {slug === "kart-yarisi" && (
+          <KartYarisiGame
+            key={`kart-${gameKeySuffix}`}
+            words={words}
+            distractors={distractors}
+            difficulty={difficulty}
+            onBack={onBack}
+            onOtherGame={onOtherGame}
+          />
+        )}
+        {slug === "patron-savasi" && (
+          <PatronSavasiGame
+            key={`patron-${gameKeySuffix}`}
+            words={words}
+            distractors={distractors}
             difficulty={difficulty}
             onBack={onBack}
             onOtherGame={onOtherGame}

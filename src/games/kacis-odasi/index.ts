@@ -6,9 +6,9 @@ const kacisOdasiGame: GameDefinition = {
   needs: "words",
   minItems: 6,
   steps: [
-    "Odadaki 6 kilitli ipucu kartına dokun ve soruyu aç.",
-    "Bağlam cümlesini oku, gerekirse ipucu açarak doğru İngilizce kelimeyi seç.",
-    "Her kilit bir şifre rakamı verir; 6 haneyi tamamla ve 3 odadan kaç!",
+    "Odadaki 6 kilitli ipucu kartına dokunup soruyu aç.",
+    "İstersen ipucu alarak doğru İngilizce kelimeyi seç ve şifre rakamını kazan.",
+    "6 haneli şifreyi tamamlayıp çıkış kapısını aç ve 3 odayı bitir!",
   ],
   start: () => {
     // Rendered via KacisOdasiGame component

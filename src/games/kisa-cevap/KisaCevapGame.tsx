@@ -1,639 +1,321 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Compass,
-  HelpCircle,
-  RotateCcw,
-  Star,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
-import AddToNotebookButton from "@/components/AddToNotebookButton";
-import { useArcadeGameOnResult } from "@/components/games/ArcadeGameContext";
+import { Check, Lightbulb, Send, Volume2 } from "lucide-react";
+import GameShell from "@/components/games/GameShell";
 import { createGameAudio } from "@/games/audio";
-import { GAME_MASCOT_ASSETS, type Difficulty, type GameResult, type Word } from "@/games/types";
-import { calcReward } from "@/games/utils";
-import {
-  AUTO_NEXT_DELAY_MS,
-  POINTS_PER_CORRECT,
-  ROUND_SIZE,
-  buildHintPattern,
-  buildRoundWords,
-  checkShortAnswer,
-  getInitialSeed,
-  getQuestionPresentation,
-} from "./logic";
-import "./KisaCevapGame.css";
+import type { Difficulty, GameResult, Word } from "@/games/types";
+import { getWordVisual } from "@/lib/games/word-visuals";
 
-export interface KisaCevapGameProps {
+interface KisaCevapGameProps {
   words: Word[];
-  difficulty?: Difficulty;
+  difficulty: Difficulty;
   onBack: () => void;
   onOtherGame: () => void;
 }
 
-type AnswerStatus = "idle" | "empty" | "correct" | "wrong";
+const TOTAL_QUESTIONS = 10;
+
+function pickQuestions(words: Word[], seed: number): Word[] {
+  const pool =
+    words.length > 0 ? words : [{ id: "fallback", en: "library", tr: "kütüphane", category: "Okul" }];
+  const list: Word[] = [];
+  for (let i = 0; i < TOTAL_QUESTIONS; i++) {
+    list.push(pool[(i + seed * 3) % pool.length]);
+  }
+  return list;
+}
 
 export default function KisaCevapGame({
   words,
-  difficulty = "easy",
+  difficulty,
   onBack,
   onOtherGame,
 }: KisaCevapGameProps) {
-  const onGameResult = useArcadeGameOnResult();
   const audio = useMemo(() => createGameAudio(), []);
+  const maxLives = difficulty === "hard" ? 3 : difficulty === "medium" ? 4 : 5;
 
-  const [seed, setSeed] = useState<number>(() => getInitialSeed(words, difficulty));
-  const [roundPool, setRoundPool] = useState<Word[]>(() =>
-    buildRoundWords(words, getInitialSeed(words, difficulty), ROUND_SIZE)
-  );
-  const [isWrongRetryMode, setIsWrongRetryMode] = useState(false);
-
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [seed, setSeed] = useState(0);
+  const [questions, setQuestions] = useState<Word[]>(() => pickQuestions(words, 0));
+  const [idx, setIdx] = useState(0);
   const [inputValue, setInputValue] = useState("");
-  const [status, setStatus] = useState<AnswerStatus>("idle");
-  const [shakeKey, setShakeKey] = useState(0);
+  const [hintLevel, setHintLevel] = useState(0);
+  const [feedbackMsg, setFeedbackMsg] = useState<{ text: string; kind: "good" | "bad" } | null>(
+    null
+  );
+  const [advancing, setAdvancing] = useState(false);
+
   const [score, setScore] = useState(0);
-  const [scoreBumpKey, setScoreBumpKey] = useState(0);
-  const [showBurstKey, setShowBurstKey] = useState(0);
-  const [showHint, setShowHint] = useState(false);
-  const [muted, setMuted] = useState(false);
+  const [lives, setLives] = useState(maxLives);
+  const [correct, setCorrect] = useState(0);
+  const [wrong, setWrong] = useState(0);
+  const [wrongIds, setWrongIds] = useState<string[]>([]);
+  const [combo, setCombo] = useState(0);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [result, setResult] = useState<GameResult | null>(null);
+  const [xpBurst, setXpBurst] = useState<{ key: number; label: string } | null>(null);
+  const [feedbackAnim, setFeedbackAnim] = useState<"correct" | "wrong" | null>(null);
+  const [feedbackKey, setFeedbackKey] = useState(0);
 
-  const [correctCount, setCorrectCount] = useState(0);
-  const [wrongCount, setWrongCount] = useState(0);
-  const [wrongWords, setWrongWords] = useState<Word[]>([]);
-  const [finishedResult, setFinishedResult] = useState<GameResult | null>(null);
-
-  const [brokenImageKeys, setBrokenImageKeys] = useState<Record<string, true>>({});
-
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const inputCardRef = useRef<HTMLDivElement | null>(null);
-  const nextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const startTimeRef = useRef<number>(0);
-  const reportedRef = useRef(false);
 
-  const totalQuestions = roundPool.length;
-  const currentWord = roundPool[currentIndex] ?? null;
-  const presentation = useMemo(
-    () => (currentWord ? getQuestionPresentation(currentWord) : null),
-    [currentWord]
-  );
-  const hintInfo = useMemo(
-    () => (currentWord ? buildHintPattern(currentWord.en) : null),
-    [currentWord]
-  );
-
-  // Sync mute state + start clock on mount (avoids Date.now() during render)
   useEffect(() => {
     startTimeRef.current = Date.now();
-    queueMicrotask(() => {
-      setMuted(audio.isMuted());
-    });
-    return () => {
-      if (nextTimerRef.current) clearTimeout(nextTimerRef.current);
-    };
-  }, [audio]);
+  }, [seed]);
 
-  // Autofocus input smoothly when moving to a new question (skip on finished screen)
   useEffect(() => {
-    if (finishedResult || status !== "idle") return;
-    const focusTimer = setTimeout(() => {
-      inputRef.current?.focus({ preventScroll: true });
-    }, 80);
-    return () => clearTimeout(focusTimer);
-  }, [currentIndex, finishedResult, status]);
+    if (paused || result) return;
+    const id = window.setInterval(() => setElapsedSec((prev) => prev + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [paused, result]);
 
-  const finishRound = useCallback(
-    (finalCorrect: number, finalWrong: number, finalScore: number, finalWrongWords: Word[]) => {
-      const durationMs =
-        startTimeRef.current > 0 ? Math.max(1000, Date.now() - startTimeRef.current) : 1000;
-      const result: GameResult = {
+  useEffect(() => {
+    if (!advancing && !paused && !result) {
+      inputRef.current?.focus();
+    }
+  }, [idx, advancing, paused, result]);
+
+  const currentWord = questions[idx] ?? questions[0];
+  const visual = getWordVisual(currentWord.en, currentWord.tr, currentWord.category);
+
+  const finishGame = useCallback(
+    (finalCorrect: number, finalWrong: number, finalWrongIds: string[], finalScore: number) => {
+      audio.sfx("finish");
+      setResult({
         correct: finalCorrect,
         wrong: finalWrong,
-        wrongItemIds: finalWrongWords.map((w) => w.id),
+        wrongItemIds: Array.from(new Set(finalWrongIds)),
         score: finalScore,
-        durationMs,
-      };
-      setFinishedResult(result);
-      audio.sfx("finish");
-      if (!reportedRef.current) {
-        reportedRef.current = true;
-        onGameResult?.(result);
-      }
-    },
-    [audio, onGameResult]
-  );
-
-  const advanceToNext = useCallback(
-    (finalCorrect: number, finalWrong: number, finalScore: number, finalWrongWords: Word[]) => {
-      if (nextTimerRef.current) {
-        clearTimeout(nextTimerRef.current);
-        nextTimerRef.current = null;
-      }
-      const nextIndex = currentIndex + 1;
-      if (nextIndex >= totalQuestions) {
-        finishRound(finalCorrect, finalWrong, finalScore, finalWrongWords);
-      } else {
-        setCurrentIndex(nextIndex);
-        setInputValue("");
-        setStatus("idle");
-        setShowHint(false);
-      }
-    },
-    [currentIndex, totalQuestions, finishRound]
-  );
-
-  const handleContinueAfterWrong = useCallback(() => {
-    if (status !== "wrong") return;
-    audio.sfx("click");
-    advanceToNext(correctCount, wrongCount, score, wrongWords);
-  }, [status, audio, advanceToNext, correctCount, wrongCount, score, wrongWords]);
-
-  // Allow Enter key to advance when wrong feedback is visible
-  useEffect(() => {
-    if (status !== "wrong" || finishedResult) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        handleContinueAfterWrong();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [status, finishedResult, handleContinueAfterWrong]);
-
-  const handleToggleMute = () => {
-    const next = !muted;
-    setMuted(next);
-    audio.setMuted(next);
-  };
-
-  const handleToggleHint = () => {
-    audio.sfx("click");
-    setShowHint((prev) => !prev);
-  };
-
-  const handleListenAnswer = () => {
-    if (!currentWord) return;
-    audio.speak(currentWord.en);
-  };
-
-  const handleSubmit = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!currentWord || finishedResult) return;
-
-    if (status === "wrong") {
-      handleContinueAfterWrong();
-      return;
-    }
-    if (status === "correct") return;
-
-    const trimmed = inputValue.trim();
-    if (!trimmed) {
-      setStatus("empty");
-      setShakeKey((k) => k + 1);
-      inputRef.current?.focus();
-      return;
-    }
-
-    const isCorrect = checkShortAnswer(trimmed, currentWord);
-    if (isCorrect) {
-      const nextScore = score + POINTS_PER_CORRECT;
-      const nextCorrect = correctCount + 1;
-      setStatus("correct");
-      setScore(nextScore);
-      setCorrectCount(nextCorrect);
-      setScoreBumpKey((k) => k + 1);
-      setShowBurstKey((k) => k + 1);
-      audio.sfx("correct");
-
-      if (nextTimerRef.current) clearTimeout(nextTimerRef.current);
-      nextTimerRef.current = setTimeout(() => {
-        advanceToNext(nextCorrect, wrongCount, nextScore, wrongWords);
-      }, AUTO_NEXT_DELAY_MS);
-    } else {
-      const nextWrong = wrongCount + 1;
-      const alreadyAdded = wrongWords.some((w) => w.id === currentWord.id);
-      const nextWrongWords = alreadyAdded ? wrongWords : [...wrongWords, currentWord];
-      setStatus("wrong");
-      setShakeKey((k) => k + 1);
-      setWrongCount(nextWrong);
-      setWrongWords(nextWrongWords);
-      audio.sfx("wrong");
-      // Blur on mobile so the correct answer note & "Devam Et" button are clearly visible
-      if (typeof window !== "undefined" && window.innerWidth <= 768) {
-        inputRef.current?.blur();
-      }
-    }
-  };
-
-  const startRoundWithWords = (nextWords: Word[], nextSeed: number, retryMode: boolean) => {
-    if (nextTimerRef.current) {
-      clearTimeout(nextTimerRef.current);
-      nextTimerRef.current = null;
-    }
-    audio.sfx("click");
-    setSeed(nextSeed);
-    setRoundPool(nextWords);
-    setIsWrongRetryMode(retryMode);
-    setCurrentIndex(0);
-    setInputValue("");
-    setStatus("idle");
-    setScore(0);
-    setShowHint(false);
-    setCorrectCount(0);
-    setWrongCount(0);
-    setWrongWords([]);
-    setFinishedResult(null);
-    startTimeRef.current = Date.now();
-    reportedRef.current = false;
-  };
-
-  const handlePlayNewRound = () => {
-    const nextSeed = seed + 97531 + Math.floor(Math.random() * 5000);
-    const nextPool = buildRoundWords(words, nextSeed, ROUND_SIZE);
-    startRoundWithWords(nextPool, nextSeed, false);
-  };
-
-  const handleReplayWrong = () => {
-    if (wrongWords.length === 0) return;
-    const nextSeed = seed + 4123 + Math.floor(Math.random() * 1000);
-    const retryPool = buildRoundWords(wrongWords, nextSeed, ROUND_SIZE);
-    startRoundWithWords(retryPool, nextSeed, true);
-  };
-
-  const handleInputFocus = () => {
-    setTimeout(() => {
-      inputCardRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "nearest",
+        durationMs: Math.max(0, Date.now() - startTimeRef.current),
       });
-    }, 180);
+    },
+    [audio]
+  );
+
+  const advanceNext = useCallback(
+    (nextCorrect: number, nextWrong: number, nextWrongIds: string[], nextScore: number) => {
+      if (idx + 1 >= questions.length) {
+        finishGame(nextCorrect, nextWrong, nextWrongIds, nextScore);
+      } else {
+        setIdx((i) => i + 1);
+        setInputValue("");
+        setHintLevel(0);
+        setFeedbackMsg(null);
+        setAdvancing(false);
+      }
+    },
+    [idx, questions.length, finishGame]
+  );
+
+  const handleCheck = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (paused || result || advancing) return;
+    const normalized = inputValue.trim().replace(/\s+/g, " ").toLowerCase();
+    if (!normalized) return;
+
+    const accepted = [
+      currentWord.en.trim().toLowerCase(),
+      ...(currentWord.alts ?? []).map((a) => a.trim().toLowerCase()),
+    ];
+
+    if (accepted.includes(normalized)) {
+      audio.sfx("correct");
+      audio.speak(currentWord.en);
+      const nextCombo = combo + 1;
+      const gain = Math.max(5, 15 - hintLevel * 4) + (nextCombo >= 3 ? 5 : 0);
+      const nextScore = score + gain;
+      const nextCorrect = correct + 1;
+
+      setScore(nextScore);
+      setCorrect(nextCorrect);
+      setCombo(nextCombo);
+      setFeedbackAnim("correct");
+      setFeedbackKey((k) => k + 1);
+      setXpBurst({ key: Date.now(), label: `+${gain} XP` });
+      setFeedbackMsg({ text: `Doğru! ${currentWord.en}`, kind: "good" });
+      setAdvancing(true);
+      window.setTimeout(() => advanceNext(nextCorrect, wrong, wrongIds, nextScore), 850);
+    } else {
+      audio.sfx("wrong");
+      const nextLives = Math.max(0, lives - 1);
+      const nextWrong = wrong + 1;
+      const nextWrongIds = [...wrongIds, currentWord.id];
+
+      setLives(nextLives);
+      setWrong(nextWrong);
+      setWrongIds(nextWrongIds);
+      setCombo(0);
+      setFeedbackAnim("wrong");
+      setFeedbackKey((k) => k + 1);
+      setFeedbackMsg({
+        text:
+          nextLives <= 0
+            ? `Doğru cevap: ${currentWord.en}`
+            : `Olmadı, tekrar dene! (${currentWord.en.length} harf)`,
+        kind: "bad",
+      });
+
+      if (nextLives <= 0) {
+        setAdvancing(true);
+        window.setTimeout(() => finishGame(correct, nextWrong, nextWrongIds, score), 900);
+      }
+    }
   };
 
-  const progressPct =
-    totalQuestions > 0
-      ? Math.round(
-          ((finishedResult ? totalQuestions : currentIndex + (status === "correct" ? 1 : 0)) /
-            totalQuestions) *
-            100
-        )
-      : 0;
+  const resetGame = (customWords?: Word[]) => {
+    const nextSeed = seed + 1;
+    const pool = customWords && customWords.length > 0 ? customWords : words;
+    setSeed(nextSeed);
+    setQuestions(pickQuestions(pool, nextSeed));
+    setIdx(0);
+    setInputValue("");
+    setHintLevel(0);
+    setFeedbackMsg(null);
+    setAdvancing(false);
+    setScore(0);
+    setLives(maxLives);
+    setCorrect(0);
+    setWrong(0);
+    setWrongIds([]);
+    setCombo(0);
+    setElapsedSec(0);
+    setPaused(false);
+    setResult(null);
+    setXpBurst(null);
+    setFeedbackAnim(null);
+  };
 
-  const reward = finishedResult ? calcReward(finishedResult) : null;
-  const activeImageKey =
-    currentWord && presentation?.imageUrl ? `${currentWord.id}:${presentation.imageUrl}` : "";
-  const shouldShowImage = Boolean(
-    presentation?.imageUrl && activeImageKey && !brokenImageKeys[activeImageKey]
-  );
+  const maskPattern = currentWord.en
+    .split("")
+    .map((ch, i) => {
+      if (ch === " ") return "  ";
+      if (hintLevel >= 2 && i < Math.min(2, currentWord.en.length)) return ch.toUpperCase();
+      if (hintLevel >= 1 && i === 0) return ch.toUpperCase();
+      return "_";
+    })
+    .join(" ");
 
   return (
-    <div className="sa-root">
-      {/* Decorative Pastel Sky & Rolling Hills */}
-      <div className="sa-backdrop" aria-hidden="true">
-        <div className="sa-sun" />
-        <div className="sa-cloud sa-cloud--1" />
-        <div className="sa-cloud sa-cloud--2" />
-        <div className="sa-cloud sa-cloud--3" />
-        <div className="sa-hill sa-hill--back" />
-        <div className="sa-hill sa-hill--left" />
-        <div className="sa-hill sa-hill--right" />
+    <GameShell
+      title="Kısa Cevap"
+      score={score}
+      lives={lives}
+      maxLives={maxLives}
+      elapsedSec={elapsedSec}
+      paused={paused}
+      onTogglePause={() => setPaused((p) => !p)}
+      onBack={onBack}
+      howToPlaySteps={[
+        "Türkçe anlama ve görsel ipucuna bakıp İngilizce kelimeyi hatırla.",
+        "Cevabını yazıp Enter'a bas veya Kontrol Et butonuna dokun.",
+        "Takılırsan İpucu ile ilk harfleri aç; 10 soruyu tamamla.",
+      ]}
+      result={result}
+      onReplay={() => resetGame()}
+      onReplayWrong={() => {
+        const missed = words.filter((w) => wrongIds.includes(w.id));
+        resetGame(missed.length > 0 ? missed : words);
+      }}
+      onOtherGame={onOtherGame}
+      progressPct={Math.round((idx / questions.length) * 100)}
+      combo={combo}
+      xpBurst={xpBurst}
+      feedbackAnim={feedbackAnim}
+      feedbackKey={feedbackKey}
+    >
+      <div className="rounded-3xl bg-[#FFFDF7] text-[#202020] border-2 border-[#202020] p-5 sm:p-8 max-w-2xl mx-auto space-y-6">
+        <div className="flex items-center justify-between gap-2 text-xs font-black uppercase tracking-wider text-[#68665F]">
+          <span>
+            Soru {idx + 1} / {questions.length}
+          </span>
+          <span className="px-2.5 py-1 rounded-lg bg-[#F6F3EA] border border-[#DDD7C8] text-[#202020]">
+            {currentWord.category || "5. Sınıf"}
+          </span>
+        </div>
+
+        {/* Visual + Turkish Prompt */}
+        <div className="flex flex-col items-center text-center gap-3">
+          <div
+            className="w-24 h-24 rounded-3xl flex items-center justify-center text-5xl border-2 shadow-sm"
+            style={{ backgroundColor: visual.bg, borderColor: visual.border }}
+          >
+            <span aria-hidden="true">{currentWord.emoji ?? visual.emoji}</span>
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-black text-[#202020]">
+            {currentWord.tr}
+          </h2>
+          <p className="text-sm font-semibold text-[#68665F]">
+            Bu kelimenin İngilizcesini aşağıya yaz
+          </p>
+        </div>
+
+        {/* Hint mask */}
+        {hintLevel > 0 && (
+          <div className="rounded-2xl bg-[#F6F3EA] border border-[#DDD7C8] py-3 px-4 text-center font-mono text-lg sm:text-xl font-black tracking-widest text-[#202020]">
+            {maskPattern}
+          </div>
+        )}
+
+        {/* Answer form */}
+        <form onSubmit={handleCheck} className="space-y-3">
+          <input
+            ref={inputRef}
+            type="text"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={inputValue}
+            disabled={advancing}
+            onChange={(e) => setInputValue(e.target.value)}
+            placeholder="İngilizce kelimeyi yaz..."
+            aria-label="İngilizce cevabını yaz"
+            className="w-full min-h-[54px] px-4 py-3 rounded-2xl border-2 border-[#202020] bg-white text-lg font-extrabold text-[#202020] placeholder:text-[#9A9589] focus:outline-none focus:border-[#FF7139]"
+          />
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="submit"
+              disabled={advancing || !inputValue.trim()}
+              className="flex-1 min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#FF7139] hover:bg-[#ea6129] text-white font-black text-base transition-colors disabled:opacity-50"
+            >
+              <Send className="w-4 h-4" />
+              Kontrol Et
+            </button>
+            <button
+              type="button"
+              onClick={() => setHintLevel((h) => Math.min(2, h + 1))}
+              disabled={advancing || hintLevel >= 2}
+              className="min-h-[48px] inline-flex items-center gap-1.5 px-4 py-3 rounded-2xl bg-[#C5EF54] text-[#202020] font-black text-sm disabled:opacity-50"
+            >
+              <Lightbulb className="w-4 h-4" />
+              İpucu
+            </button>
+            <button
+              type="button"
+              onClick={() => audio.speak(currentWord.en)}
+              className="min-h-[48px] inline-flex items-center gap-1.5 px-4 py-3 rounded-2xl bg-[#202020] text-white font-black text-sm"
+            >
+              <Volume2 className="w-4 h-4" />
+              Dinle
+            </button>
+          </div>
+        </form>
+
+        {feedbackMsg && (
+          <div
+            className={`rounded-2xl px-4 py-3 font-black text-sm flex items-center gap-2 ${
+              feedbackMsg.kind === "good"
+                ? "bg-[#ECFCCB] text-[#166534] border border-[#84CC16]"
+                : "bg-[#FEE2E2] text-[#991B1B] border border-[#F87171]"
+            }`}
+          >
+            {feedbackMsg.kind === "good" && <Check className="w-4 h-4 shrink-0" />}
+            {feedbackMsg.text}
+          </div>
+        )}
       </div>
-
-      {/* Top HUD Bar */}
-      <header className="sa-topbar">
-        <div className="sa-topbar-inner">
-          <div className="sa-topbar-left">
-            <button
-              type="button"
-              onClick={onBack}
-              aria-label="Oyunlara dön"
-              className="sa-icon-btn sa-icon-btn--square"
-            >
-              <ArrowLeft size={20} />
-            </button>
-            <div className="sa-badge sa-badge--progress" aria-live="polite">
-              {totalQuestions > 0
-                ? `Soru ${Math.min(currentIndex + 1, totalQuestions)} / ${totalQuestions}`
-                : "Soru 0 / 0"}
-            </div>
-          </div>
-
-          <div className="sa-topbar-right">
-            <div
-              key={scoreBumpKey}
-              className={`sa-badge sa-badge--score ${scoreBumpKey > 0 ? "sa-badge--score-bump" : ""}`}
-              aria-label={`Skor: ${score}`}
-            >
-              <span className="sa-score-label">Skor</span>
-              <span>{score}</span>
-            </div>
-
-            {!finishedResult && currentWord && (
-              <button
-                type="button"
-                onClick={handleToggleHint}
-                aria-label="Yardım ve ipucu"
-                aria-pressed={showHint}
-                className={`sa-icon-btn sa-icon-btn--hint ${showHint ? "sa-icon-btn--hint-active" : ""}`}
-              >
-                <HelpCircle size={18} />
-                <span className="sa-hint-text">İpucu</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={handleToggleMute}
-              aria-label={muted ? "Sesi aç" : "Sesi kapat"}
-              className={`sa-icon-btn sa-icon-btn--square ${muted ? "sa-icon-btn--muted" : "sa-icon-btn--sound-on"}`}
-            >
-              {muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
-            </button>
-          </div>
-        </div>
-
-        <div className="sa-progress-wrap" aria-hidden="true">
-          <div className="sa-progress-track">
-            <div className="sa-progress-fill" style={{ width: `${progressPct}%` }} />
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="sa-main">
-        {totalQuestions === 0 && (
-          <div className="sa-empty-card">
-            <span className="sa-visual-emoji" aria-hidden="true">
-              📚
-            </span>
-            <h2 className="sa-result-title">Kelime Bulunamadı</h2>
-            <p className="sa-result-sub">
-              Bu ünitede oynanacak kelime henüz yok. Farklı bir ünite veya oyun seçebilirsin.
-            </p>
-            <button type="button" onClick={onOtherGame} className="sa-btn-primary">
-              Farklı Oyun Seç
-            </button>
-          </div>
-        )}
-
-        {totalQuestions > 0 && !finishedResult && currentWord && presentation && (
-          <>
-            {/* Center Clean White Question Card */}
-            <section
-              className={`sa-question-card ${status === "correct" ? "sa-question-card--correct" : ""}`}
-              aria-label="Soru kartı"
-            >
-              {showBurstKey > 0 && status === "correct" && (
-                <div key={showBurstKey} className="sa-score-burst" aria-hidden="true">
-                  +{POINTS_PER_CORRECT}
-                </div>
-              )}
-
-              <span className="sa-category-label">
-                {isWrongRetryMode ? "Tekrar · " : ""}
-                {presentation.categoryLabel}
-              </span>
-
-              <div
-                className="sa-visual-box"
-                style={{
-                  background: presentation.theme.bg,
-                  borderColor: presentation.theme.border,
-                }}
-              >
-                {shouldShowImage && presentation.imageUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={presentation.imageUrl}
-                    alt={presentation.promptTr}
-                    className="sa-visual-img"
-                    referrerPolicy="no-referrer"
-                    onError={() => {
-                      setBrokenImageKeys((prev) => ({
-                        ...prev,
-                        [activeImageKey]: true,
-                      }));
-                    }}
-                  />
-                ) : (
-                  <span className="sa-visual-emoji" role="img" aria-label={presentation.categoryLabel}>
-                    {presentation.emoji}
-                  </span>
-                )}
-              </div>
-
-              <div className="sa-prompt-block">
-                <h1 className="sa-prompt-word">{presentation.promptTr}</h1>
-                <p className="sa-prompt-instruction">İngilizcesini yaz</p>
-                {presentation.contextSentence && (
-                  <p className="sa-context-line">{presentation.contextSentence}</p>
-                )}
-              </div>
-
-              {showHint && hintInfo && (
-                <div className="sa-hint-box" role="status" aria-live="polite">
-                  <div className="sa-hint-pattern">{hintInfo.pattern}</div>
-                  <div className="sa-hint-meta">
-                    İlk harf: {hintInfo.firstLetter} · {hintInfo.letterCount} harf
-                    {hintInfo.wordCount > 1 ? ` · ${hintInfo.wordCount} kelime` : ""}
-                  </div>
-                </div>
-              )}
-            </section>
-
-            {/* Separate White Input Card */}
-            <section ref={inputCardRef} className="sa-input-card" aria-label="Cevap alanı">
-              <form className="sa-form" onSubmit={handleSubmit}>
-                <input
-                  key={status === "wrong" || status === "empty" ? `shake-${shakeKey}` : `input-${currentIndex}`}
-                  ref={inputRef}
-                  type="text"
-                  value={inputValue}
-                  onChange={(e) => {
-                    setInputValue(e.target.value);
-                    if (status === "empty") setStatus("idle");
-                  }}
-                  onFocus={handleInputFocus}
-                  placeholder="Cevabını yaz..."
-                  aria-label="İngilizce cevabını yaz"
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  enterKeyHint={status === "wrong" ? "next" : "done"}
-                  readOnly={status === "correct" || status === "wrong"}
-                  className={`sa-input ${
-                    status === "correct"
-                      ? "sa-input--correct"
-                      : status === "wrong" || status === "empty"
-                        ? "sa-input--wrong"
-                        : ""
-                  }`}
-                />
-
-                {status === "idle" || status === "empty" ? (
-                  <>
-                    <p className="sa-input-hint">
-                      {status === "empty"
-                        ? "Önce bir cevap yazmalısın!"
-                        : "Kontrol etmek için Enter'a bas"}
-                    </p>
-                    <button type="submit" className="sa-btn-primary">
-                      <Check size={20} strokeWidth={3} />
-                      Kontrol Et
-                    </button>
-                  </>
-                ) : null}
-
-                {status === "correct" && (
-                  <div className="sa-feedback sa-feedback--correct" role="status" aria-live="polite">
-                    <div className="sa-feedback-text">
-                      <span className="sa-feedback-title">Harika! Doğru cevap (+10)</span>
-                      <span className="sa-feedback-answer">{currentWord.en}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleListenAnswer}
-                      aria-label="Kelimeyi dinle"
-                      className="sa-listen-btn"
-                    >
-                      <Volume2 size={20} />
-                    </button>
-                  </div>
-                )}
-
-                {status === "wrong" && (
-                  <>
-                    <div className="sa-feedback sa-feedback--wrong" role="alert" aria-live="assertive">
-                      <div className="sa-feedback-text">
-                        <span className="sa-feedback-title">Doğru cevap:</span>
-                        <span className="sa-feedback-answer">{currentWord.en}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleListenAnswer}
-                        aria-label="Doğru cevabı dinle"
-                        className="sa-listen-btn"
-                      >
-                        <Volume2 size={20} />
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleContinueAfterWrong}
-                      className="sa-btn-primary sa-btn-continue"
-                    >
-                      Devam Et
-                      <ArrowRight size={20} strokeWidth={2.8} />
-                    </button>
-                  </>
-                )}
-              </form>
-            </section>
-          </>
-        )}
-
-        {/* Result Screen */}
-        {finishedResult && reward && (
-          <section className="sa-result-card" role="dialog" aria-modal="false" aria-labelledby="sa-result-heading">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={reward.stars >= 2 ? GAME_MASCOT_ASSETS.celebratingSrc : GAME_MASCOT_ASSETS.happySrc}
-              alt="Maskot baykuş"
-              referrerPolicy="no-referrer"
-              className="sa-result-mascot"
-            />
-            <div>
-              <h2 id="sa-result-heading" className="sa-result-title">
-                {wrongWords.length === 0 ? "Muhteşem! Hatasız Tur!" : "Tebrikler! Tur Tamamlandı"}
-              </h2>
-              <p className="sa-result-sub">
-                {isWrongRetryMode
-                  ? "Yanlışlarını tekrar ettin. Hazırsan yeni tura geç!"
-                  : `${totalQuestions} soruda ${correctCount} doğru yaptın · +${reward.xp} XP`}
-              </p>
-            </div>
-
-            <div className="sa-stats-grid">
-              <div className="sa-stat-tile sa-stat-tile--green">
-                <span className="sa-stat-label">Doğru</span>
-                <span className="sa-stat-value">{correctCount}</span>
-              </div>
-              <div className="sa-stat-tile sa-stat-tile--red">
-                <span className="sa-stat-label">Yanlış</span>
-                <span className="sa-stat-value">{wrongCount}</span>
-              </div>
-              <div className="sa-stat-tile">
-                <span className="sa-stat-label">Skor</span>
-                <span className="sa-stat-value">{score}</span>
-              </div>
-              <div className="sa-stat-tile sa-stat-tile--amber">
-                <span className="sa-stat-label">Yıldız</span>
-                <span className="sa-stat-value">
-                  <Star size={18} fill="#F59E0B" color="#F59E0B" />
-                  {reward.stars}
-                </span>
-              </div>
-            </div>
-
-            {wrongWords.length > 0 && (
-              <div className="sa-wrong-list">
-                <div className="sa-wrong-list-title">
-                  Yanlış Yaptığın Kelimeler ({wrongWords.length})
-                </div>
-                {wrongWords.map((w) => (
-                  <div key={w.id} className="sa-wrong-row">
-                    <div>
-                      <div className="sa-wrong-en">{w.en}</div>
-                      <div className="sa-wrong-tr">{w.tr}</div>
-                    </div>
-                    <AddToNotebookButton
-                      word={w.en}
-                      meaning={w.tr}
-                      unit={w.category}
-                      variant="light"
-                      compact
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="sa-result-actions">
-              <button
-                type="button"
-                onClick={handlePlayNewRound}
-                className="sa-btn-primary sa-btn-success"
-              >
-                <RotateCcw size={18} />
-                Yeni Tur Oyna
-              </button>
-              <button
-                type="button"
-                onClick={handleReplayWrong}
-                disabled={wrongWords.length === 0}
-                className="sa-btn-primary sa-btn-continue"
-              >
-                Yanlışlarımla Tekrar Oyna
-                {wrongWords.length > 0 ? ` (${wrongWords.length})` : ""}
-              </button>
-              <button
-                type="button"
-                onClick={onOtherGame}
-                className="sa-btn-secondary"
-              >
-                <Compass size={18} />
-                Farklı Oyun Seç
-              </button>
-            </div>
-          </section>
-        )}
-      </main>
-    </div>
+    </GameShell>
   );
 }
