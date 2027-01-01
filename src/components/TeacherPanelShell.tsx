@@ -48,6 +48,16 @@ const NAV_ITEMS = [
       path.startsWith("/ogretmen/telaffuz"),
   },
   {
+    key: "quick",
+    href: "/ogretmen/hizli-kelime",
+    label: "Hızlı Kelime",
+    mobileLabel: "Yayınla",
+    icon: Layers,
+    match: (path: string) =>
+      path.startsWith("/ogretmen/hizli-kelime") ||
+      path.startsWith("/ogretmen/karma-quiz"),
+  },
+  {
     key: "reports",
     href: "/ogretmen/raporlar",
     label: "Sınıf Raporları",
@@ -100,6 +110,12 @@ function getRouteHint(pathname: string): string {
   }
   if (pathname.startsWith("/ogretmen/kelimeler")) {
     return "Ortak kelime havuzuna yeni kelimeler ekleyebilir, fotoğraftan taratabilir ve onay kuyruğunu yönetebilirsiniz.";
+  }
+  if (pathname.startsWith("/ogretmen/hizli-kelime")) {
+    return "Ünite ve alt bölüm seçip Word, PDF veya Excel dosyasını yükleyin; önizleyip yayına alın.";
+  }
+  if (pathname.startsWith("/ogretmen/karma-quiz")) {
+    return "Birden fazla ünite veya belirli alt bölüm seçerek dengeli karma kelime quiz'i oluşturup yayınlayın.";
   }
   if (pathname.startsWith("/ogretmen/telaffuz")) {
     return "Öğrencilerin mikrofonlu telaffuz testinde okuyacağı kelimeleri ünitelerden seçebilir veya özel kelime ekleyebilirsiniz.";

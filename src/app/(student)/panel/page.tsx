@@ -291,6 +291,10 @@ export default async function StudentHomePage() {
               Konu Anlatımı &amp; Kelimeler
               <ArrowRight size={16} strokeWidth={2.5} />
             </Link>
+            <Link href="/unite-kelime" className="sp-cta-btn">
+              Ünite Kelime Çalışması
+              <ArrowRight size={16} strokeWidth={2.5} />
+            </Link>
             <Link href="/telaffuz" className="sp-cta-btn sp-cta-btn--dark">
               <Mic size={16} strokeWidth={2.4} />
               Telaffuz Testi

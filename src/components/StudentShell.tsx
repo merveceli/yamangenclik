@@ -45,6 +45,12 @@ import "./StudentShell.css";
 const NAV_ITEMS = [
   { href: "/panel", label: "Ana Sayfa", shortLabel: "Ana Sayfa", icon: Home },
   {
+    href: "/unite-kelime",
+    label: "Ünite Kelime Çalışması",
+    shortLabel: "Ünite Kelime",
+    icon: BookOpen,
+  },
+  {
     href: "/dersler",
     label: "Konu Anlatımı",
     shortLabel: "Dersler",
@@ -111,14 +117,14 @@ const MOBILE_PRIMARY_ITEMS = [
 ];
 
 const MOBILE_MORE_ITEMS = [
-  NAV_ITEMS[4], // Telaffuz Testi
-  NAV_ITEMS[5], // Kelime Defterim
-  NAV_ITEMS[6], // Sıralama
-  NAV_ITEMS[7], // Maskot Mağazası
-  NAV_ITEMS[8], // Ödevler
-  NAV_ITEMS[9], // İlerlemem
-  NAV_ITEMS[11], // Ortak Havuz
-  NAV_ITEMS[10], // Ayarlar
+  NAV_ITEMS[5], // Telaffuz Testi
+  NAV_ITEMS[6], // Kelime Defterim
+  NAV_ITEMS[7], // Sıralama
+  NAV_ITEMS[8], // Maskot Mağazası
+  NAV_ITEMS[9], // Ödevler
+  NAV_ITEMS[10], // İlerlemem
+  NAV_ITEMS[12], // Ortak Havuz
+  NAV_ITEMS[11], // Ayarlar
 ];
 
 export default function StudentShell({
