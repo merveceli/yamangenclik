@@ -1,0 +1,116 @@
+/* EngTeach — Shared Viewport-Fixed Teacher Toast Notifications */
+.ttoast-region {
+  position: fixed;
+  top: calc(18px + env(safe-area-inset-top, 0px));
+  right: 18px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(390px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.ttoast-item {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 2px solid #202020;
+  background: #fcfbf7;
+  color: #202020;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18), 4px 4px 0 rgba(32, 32, 32, 0.12);
+  font-family: var(--font-sans, "DM Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  word-break: break-word;
+  animation: ttoast-slide-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ttoast-item.is-success {
+  background: #ecfdf3;
+  border-color: #0f7a3e;
+  color: #0d4a26;
+}
+
+.ttoast-item.is-error {
+  background: #fef2f2;
+  border-color: #dc2626;
+  color: #991b1b;
+}
+
+.ttoast-item.is-warning {
+  background: #fffbeb;
+  border-color: #d97706;
+  color: #92400e;
+}
+
+.ttoast-item.is-info {
+  background: #eff6ff;
+  border-color: #2563eb;
+  color: #1e3a8a;
+}
+
+.ttoast-icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.ttoast-message {
+  flex: 1;
+  min-width: 0;
+}
+
+.ttoast-close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px -4px -4px 0;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: currentColor;
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+.ttoast-close:hover {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.08);
+}
+
+@keyframes ttoast-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 640px) {
+  .ttoast-region {
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+
+  .ttoast-item {
+    font-size: 13px;
+    padding: 12px;
+  }
+
+  .ttoast-close {
+    width: 34px;
+    height: 34px;
+  }
+}

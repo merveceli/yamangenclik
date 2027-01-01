@@ -20,6 +20,8 @@ import {
   Loader2,
   X,
 } from "lucide-react";
+import Link from "next/link";
+import { useTeacherToast } from "@/components/TeacherToast";
 import "./TeacherVocabularyManager.css";
 
 export interface UnitItem {
@@ -89,6 +91,7 @@ export default function TeacherVocabularyManager({
   initialTopic?: string;
 }) {
   const router = useRouter();
+  const { showToast } = useTeacherToast();
   const [units, setUnits] = useState<UnitItem[]>(initialUnits);
   const [words, setWords] = useState<WordItem[]>(initialWords);
   const [selectedUnitId, setSelectedUnitId] = useState<string>("all");
@@ -139,6 +142,12 @@ export default function TeacherVocabularyManager({
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
+
+  // Mirror every feedback message to the viewport-fixed Toast so scrolled actions are always visible
+  useEffect(() => {
+    if (!msg) return;
+    showToast(msg.type === "ok" ? "success" : "error", msg.text);
+  }, [msg, showToast]);
 
   // Cleanup blob preview URLs
   useEffect(() => {
@@ -748,6 +757,24 @@ export default function TeacherVocabularyManager({
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FCFBF7] border border-[#DDD7C8] px-4 py-3 text-sm font-bold text-[#4f483d]">
+        <span>Alt bölüm (1A–1E) dosya yükleme veya çoklu ünite karma quiz için:</span>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/ogretmen/hizli-kelime"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#C5EF54] border-2 border-[#202020] px-3 py-1.5 text-xs font-extrabold text-[#202020]"
+          >
+            Hızlı Yayınla
+          </Link>
+          <Link
+            href="/ogretmen/karma-quiz"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF7139] border-2 border-[#202020] px-3 py-1.5 text-xs font-extrabold text-[#202020]"
+          >
+            Karma Quiz
+          </Link>
+        </div>
+      </div>
+
       {msg && (
         <div
           className={`rounded-2xl px-4 py-3 text-sm font-bold flex items-center gap-2 ${

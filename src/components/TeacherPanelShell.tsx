@@ -16,6 +16,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { TeacherToastProvider } from "@/components/TeacherToast";
 import "./TeacherPanelShell.css";
 
 const GUIDE_STORAGE_KEY = "yg_teacher_quick_guide_hidden";
@@ -205,6 +206,7 @@ export default function TeacherPanelShell({
   const routeHint = getRouteHint(pathname);
 
   return (
+    <TeacherToastProvider>
     <div className="tps-shell">
       {/* Desktop Sticky Top Menu */}
       <header className="tps-topnav">
@@ -386,5 +388,6 @@ export default function TeacherPanelShell({
         })}
       </nav>
     </div>
+    </TeacherToastProvider>
   );
 }

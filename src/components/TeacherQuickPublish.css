@@ -389,3 +389,90 @@
   justify-content: space-between;
   gap: 12px;
 }
+
+/* Mobile Responsive Card Layout (375px / 390px / 700px) */
+@media (max-width: 700px) {
+  .tqp-page {
+    padding: 14px 12px 92px;
+    gap: 14px;
+  }
+
+  .tqp-card {
+    padding: 14px;
+    border-radius: 16px;
+  }
+
+  .tqp-unit-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tqp-sub-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .tqp-sub-pill {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .tqp-btn {
+    min-height: 44px;
+    padding: 10px 14px;
+  }
+
+  .tqp-btn--sm {
+    min-height: 40px;
+  }
+
+  .tqp-table-wrap {
+    overflow-x: visible;
+    border: none;
+    background: transparent;
+  }
+
+  .tqp-table,
+  .tqp-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .tqp-table thead {
+    display: none;
+  }
+
+  .tqp-table tbody tr {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    margin-bottom: 10px;
+    border: 1.5px solid #d7cfbe;
+    border-radius: 14px;
+    background: #ffffff;
+  }
+
+  .tqp-table tbody td {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    border: none;
+    width: 100% !important;
+  }
+
+  .tqp-table tbody td:last-child {
+    justify-content: flex-end;
+    padding-top: 4px;
+  }
+
+  .tqp-actions-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tqp-actions-bar .tqp-btn {
+    width: 100%;
+  }
+}

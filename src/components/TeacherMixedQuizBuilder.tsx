@@ -11,6 +11,7 @@ import {
   Upload,
 } from "lucide-react";
 import type { QuizDirection } from "@/lib/unit-study";
+import { useTeacherToast } from "@/components/TeacherToast";
 import "./TeacherMixedQuizBuilder.css";
 
 interface ClassOption {
@@ -53,6 +54,7 @@ interface MixedQuizRow {
 }
 
 export default function TeacherMixedQuizBuilder() {
+  const { showToast } = useTeacherToast();
   const [loading, setLoading] = useState(true);
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [units, setUnits] = useState<UnitOption[]>([]);
@@ -72,6 +74,14 @@ export default function TeacherMixedQuizBuilder() {
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (errorMsg) showToast("error", errorMsg);
+  }, [errorMsg, showToast]);
+
+  useEffect(() => {
+    if (successMsg) showToast("success", successMsg);
+  }, [successMsg, showToast]);
 
   const loadData = useCallback(async () => {
     setLoading(true);

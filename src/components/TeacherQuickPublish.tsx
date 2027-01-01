@@ -15,6 +15,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { useTeacherToast } from "@/components/TeacherToast";
 import "./TeacherQuickPublish.css";
 
 interface SubsectionItem {
@@ -58,6 +59,7 @@ interface InvalidRow {
 }
 
 export default function TeacherQuickPublish() {
+  const { showToast } = useTeacherToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [loading, setLoading] = useState(true);
@@ -83,6 +85,14 @@ export default function TeacherQuickPublish() {
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (errorMsg) showToast("error", errorMsg);
+  }, [errorMsg, showToast]);
+
+  useEffect(() => {
+    if (successMsg) showToast("success", successMsg);
+  }, [successMsg, showToast]);
 
   const loadUnits = useCallback(async (keepUnitId?: string, keepSubId?: string) => {
     setLoading(true);

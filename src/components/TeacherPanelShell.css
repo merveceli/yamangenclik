@@ -419,13 +419,27 @@
     gap: 8px;
   }
 
+  .tps-subtabs {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+
+  .tps-subtabs::-webkit-scrollbar {
+    display: none;
+  }
+
   .tps-subtab {
+    flex: 0 0 auto;
     font-size: 12px;
-    padding: 10px 8px;
+    padding: 10px 12px;
     min-height: 44px;
-    white-space: normal;
-    word-break: break-word;
-    line-height: 1.25;
+    white-space: nowrap;
+    line-height: 1.2;
     text-align: center;
   }
 

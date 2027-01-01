@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTeacherToast } from "@/components/TeacherToast";
 import {
   AlertCircle,
   Calendar,
@@ -163,6 +165,7 @@ export default function TeacherActivitiesManager({
   initialClassId?: string;
 }) {
   const router = useRouter();
+  const { showToast } = useTeacherToast();
   const [activities, setActivities] =
     useState<ActivityItem[]>(initialActivities);
 
@@ -204,6 +207,11 @@ export default function TeacherActivitiesManager({
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
+
+  useEffect(() => {
+    if (!msg) return;
+    showToast(msg.type === "ok" ? "success" : "error", msg.text);
+  }, [msg, showToast]);
 
   const classLabelMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -505,6 +513,44 @@ export default function TeacherActivitiesManager({
 
   return (
     <div className="tam-root">
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 10,
+          padding: "10px 14px",
+          borderRadius: 14,
+          background: "#FCFBF7",
+          border: "1.5px solid #DDD7C8",
+          fontSize: 13,
+          fontWeight: 700,
+          color: "#4f483d",
+          marginBottom: 14,
+        }}
+      >
+        <span>Birden fazla ünite veya alt bölüm (1A–1E) birleştirmek için Karma Quiz kullanabilirsiniz.</span>
+        <Link
+          href="/ogretmen/karma-quiz"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            padding: "8px 12px",
+            minHeight: 40,
+            borderRadius: 10,
+            background: "#C5EF54",
+            border: "2px solid #202020",
+            color: "#202020",
+            fontSize: 12,
+            fontWeight: 800,
+            textDecoration: "none",
+          }}
+        >
+          Karma Quiz Oluştur
+        </Link>
+      </div>
+
       {msg && (
         <div
           role="status"
