@@ -315,11 +315,8 @@ export async function POST(request: NextRequest) {
       teacherId: teacher.id,
       teacherName: teacher.full_name,
       activityId: activity.id,
-      activityTitle: title,
+      title,
       activityType: "exam",
-      targetClassIds: Array.isArray(body.targetClassIds)
-        ? body.targetClassIds
-        : [],
     });
   }
 
