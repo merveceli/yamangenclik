@@ -307,6 +307,20 @@ export default function TeacherDashboardTabs({
                   <span>Toplu giriş, fotoğraf/PDF/Word tarama ve onay</span>
                 </div>
               </Link>
+              <Link href="/ogretmen/hizli-kelime" className="yts-mod-link">
+                <PlusCircle size={18} />
+                <div>
+                  <strong>Hızlı Kelime Yayınla</strong>
+                  <span>Alt bölüm (1A–1E) oluşturma, Word/PDF/Excel yükleme</span>
+                </div>
+              </Link>
+              <Link href="/ogretmen/karma-quiz" className="yts-mod-link">
+                <ClipboardCheck size={18} />
+                <div>
+                  <strong>Karma Quiz Oluştur</strong>
+                  <span>Çoklu ünite ve alt bölüm seçerek dengeli quiz</span>
+                </div>
+              </Link>
               <Link href="/ogretmen/telaffuz" className="yts-mod-link">
                 <Mic size={18} />
                 <div>

@@ -13,6 +13,7 @@ import {
   Layers,
   Mic,
   Radio,
+  Upload,
   X,
 } from "lucide-react";
 import "./TeacherPanelShell.css";
@@ -44,6 +45,8 @@ const NAV_ITEMS = [
     icon: BookOpen,
     match: (path: string) =>
       path.startsWith("/ogretmen/kelimeler") ||
+      path.startsWith("/ogretmen/hizli-kelime") ||
+      path.startsWith("/ogretmen/karma-quiz") ||
       path.startsWith("/ogretmen/flash-kartlar") ||
       path.startsWith("/ogretmen/telaffuz"),
   },
@@ -110,6 +113,12 @@ function getRouteHint(pathname: string): string {
   }
   if (pathname.startsWith("/ogretmen/kelimeler")) {
     return "Ortak kelime havuzuna yeni kelimeler ekleyebilir, fotoğraftan taratabilir ve onay kuyruğunu yönetebilirsiniz.";
+  }
+  if (pathname.startsWith("/ogretmen/hizli-kelime")) {
+    return "Ünite ve alt bölüm (1A–1E) seçin, Word/PDF/Excel dosyanızı yükleyin; önizleyip onayladıktan sonra öğrencilere yayınlayın.";
+  }
+  if (pathname.startsWith("/ogretmen/karma-quiz")) {
+    return "Birden fazla ünite veya alt bölümü aynı anda seçerek dengeli bir karma quiz oluşturun ve öğrencilerin Ödevler ekranında yayınlayın.";
   }
   if (pathname.startsWith("/ogretmen/hizli-kelime")) {
     return "Ünite ve alt bölüm seçip Word, PDF veya Excel dosyasını yükleyin; önizleyip yayına alın.";
@@ -188,6 +197,8 @@ export default function TeacherPanelShell({
   const isHomeRoute = pathname === "/ogretmen";
   const isVocabArea =
     pathname.startsWith("/ogretmen/kelimeler") ||
+    pathname.startsWith("/ogretmen/hizli-kelime") ||
+    pathname.startsWith("/ogretmen/karma-quiz") ||
     pathname.startsWith("/ogretmen/flash-kartlar") ||
     pathname.startsWith("/ogretmen/telaffuz");
 
@@ -313,6 +324,24 @@ export default function TeacherPanelShell({
             >
               <BookOpen size={15} />
               Kelimeler
+            </Link>
+            <Link
+              href="/ogretmen/hizli-kelime"
+              className={`tps-subtab ${
+                pathname.startsWith("/ogretmen/hizli-kelime") ? "is-active" : ""
+              }`}
+            >
+              <Upload size={15} />
+              Hızlı Yayınla
+            </Link>
+            <Link
+              href="/ogretmen/karma-quiz"
+              className={`tps-subtab ${
+                pathname.startsWith("/ogretmen/karma-quiz") ? "is-active" : ""
+              }`}
+            >
+              <Layers size={15} />
+              Karma Quiz
             </Link>
             <Link
               href="/ogretmen/flash-kartlar"

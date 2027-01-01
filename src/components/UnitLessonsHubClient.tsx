@@ -99,6 +99,27 @@ export default function UnitLessonsHubClient({
       </section>
 
       {/* Units Grid */}
+      <Link
+        href="/unite-kelime"
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-3xl bg-[#C5EF54] border-2 border-[#202020] p-5 sm:p-6 shadow-[4px_4px_0_rgba(32,32,32,0.12)] hover:-translate-y-0.5 transition-all"
+      >
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[#202020]">
+            <Layers className="w-4 h-4" />
+            Ünite &amp; Alt Bölüm Çalışması
+          </div>
+          <h2 className="text-lg sm:text-xl font-black text-[#202020]">
+            Ünite Kelime Çalışmaları (1A, 1B, 1C…)
+          </h2>
+          <p className="text-sm font-semibold text-[#202020]/80">
+            Öğretmeninin yayınladığı alt bölümleri seç, kelimeleri incele ve sadece o bölüme ait quizi çöz.
+          </p>
+        </div>
+        <span className="inline-flex items-center justify-center gap-2 shrink-0 rounded-2xl bg-[#202020] text-[#F6F3EA] px-5 py-3 text-sm font-black">
+          Bölümleri Aç <ArrowRight className="w-4 h-4" />
+        </span>
+      </Link>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {units.map((unit) => {
           const isDone = completedSlugs.includes(unit.slug);

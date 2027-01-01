@@ -1,20 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
   CheckCircle2,
-  CheckSquare,
+  ClipboardCheck,
+  Layers,
   Loader2,
-  Save,
-  Square,
-  Trash2,
+  Upload,
 } from "lucide-react";
 import type { QuizDirection } from "@/lib/unit-study";
 import "./TeacherMixedQuizBuilder.css";
 
-interface SubsectionItem {
+interface ClassOption {
+  id: string;
+  name: string;
+  label: string | null;
+}
+
+interface SubsectionOption {
   id: string;
   unit_id: string;
   code: string;
@@ -24,21 +29,16 @@ interface SubsectionItem {
   wordCount: number;
 }
 
-interface UnitItem {
+interface UnitOption {
   id: string;
   title: string;
   order_index: number;
   totalWordCount: number;
-  subsections: SubsectionItem[];
+  unassignedWordCount: number;
+  subsections: SubsectionOption[];
 }
 
-interface ClassItem {
-  id: string;
-  name: string;
-  label: string | null;
-}
-
-interface MixedQuizItem {
+interface MixedQuizRow {
   id: string;
   title: string;
   questionCount: number;
@@ -54,284 +54,470 @@ interface MixedQuizItem {
 
 export default function TeacherMixedQuizBuilder() {
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [units, setUnits] = useState<UnitItem[]>([]);
-  const [classes, setClasses] = useState<ClassItem[]>([]);
-  const [quizzes, setQuizzes] = useState<MixedQuizItem[]>([]);
-  const [selectedUnits, setSelectedUnits] = useState<string[]>([]);
-  const [selectedSubs, setSelectedSubs] = useState<string[]>([]);
-  const [targetClassIds, setTargetClassIds] = useState<string[]>([]);
-  const [title, setTitle] = useState("");
-  const [questionCount, setQuestionCount] = useState(10);
-  const [direction, setDirection] = useState<QuizDirection>("both");
-  const [dueDate, setDueDate] = useState("");
-  const [timeLimitSec, setTimeLimitSec] = useState(600);
-  const [publish, setPublish] = useState(true);
-  const [errorMsg, setErrorMsg] = useState("");
-  const [successMsg, setSuccessMsg] = useState("");
+  const [classes, setClasses] = useState<ClassOption[]>([]);
+  const [units, setUnits] = useState<UnitOption[]>([]);
+  const [mixedQuizzes, setMixedQuizzes] = useState<MixedQuizRow[]>([]);
 
-  const load = useCallback(async () => {
+  const [selectedFullUnitIds, setSelectedFullUnitIds] = useState<string[]>([]);
+  const [selectedSubsectionIds, setSelectedSubsectionIds] = useState<string[]>([]);
+
+  const [title, setTitle] = useState("");
+  const [questionCount, setQuestionCount] = useState(15);
+  const [direction, setDirection] = useState<QuizDirection>("both");
+  const [targetClassIds, setTargetClassIds] = useState<string[]>([]);
+  const [dueDate, setDueDate] = useState("");
+  const [timeLimitSec, setTimeLimitSec] = useState<string>("");
+  const [notes, setNotes] = useState("");
+
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const loadData = useCallback(async () => {
     setLoading(true);
-    setErrorMsg("");
+    setErrorMsg(null);
     try {
       const res = await fetch("/api/teacher/mixed-quiz");
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Veriler yüklenemedi.");
-      setUnits(data.units ?? []);
+      if (!res.ok) {
+        setErrorMsg(data.error || "Karma quiz verileri yüklenemedi.");
+        return;
+      }
       setClasses(data.classes ?? []);
-      setQuizzes(data.mixedQuizzes ?? []);
-    } catch (error) {
-      setErrorMsg(error instanceof Error ? error.message : "Veriler yüklenemedi.");
+      setUnits(data.units ?? []);
+      setMixedQuizzes(data.mixedQuizzes ?? []);
+    } catch {
+      setErrorMsg("Sunucu bağlantısı kurulamadı.");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void loadData();
+  }, [loadData]);
 
-  const toggleFullUnit = (unitId: string) => {
-    setSelectedUnits((prev) =>
-      prev.includes(unitId)
-        ? prev.filter((id) => id !== unitId)
-        : [...prev, unitId]
-    );
-    setSelectedSubs((prev) =>
-      prev.filter((subId) => {
-        const unit = units.find((item) =>
-          item.subsections.some((sub) => sub.id === subId)
-        );
-        return unit?.id !== unitId;
-      })
-    );
+  const toggleFullUnit = (unit: UnitOption) => {
+    const isFull = selectedFullUnitIds.includes(unit.id);
+    if (isFull) {
+      setSelectedFullUnitIds((prev) => prev.filter((id) => id !== unit.id));
+    } else {
+      setSelectedFullUnitIds((prev) => [...prev, unit.id]);
+      const unitSubIds = new Set(unit.subsections.map((s) => s.id));
+      setSelectedSubsectionIds((prev) => prev.filter((id) => !unitSubIds.has(id)));
+    }
   };
 
-  const toggleSub = (subId: string) => {
-    setSelectedSubs((prev) =>
-      prev.includes(subId)
-        ? prev.filter((id) => id !== subId)
-        : [...prev, subId]
+  const toggleSubsection = (unit: UnitOption, sub: SubsectionOption) => {
+    const isFull = selectedFullUnitIds.includes(unit.id);
+    if (isFull) {
+      // Switch unit from "all" to all subsections except the clicked one
+      setSelectedFullUnitIds((prev) => prev.filter((id) => id !== unit.id));
+      const others = unit.subsections
+        .filter((s) => s.id !== sub.id)
+        .map((s) => s.id);
+      setSelectedSubsectionIds((prev) => Array.from(new Set([...prev, ...others])));
+      return;
+    }
+
+    setSelectedSubsectionIds((prev) =>
+      prev.includes(sub.id) ? prev.filter((id) => id !== sub.id) : [...prev, sub.id]
     );
   };
 
   const selectAllUnits = () => {
-    setSelectedUnits(units.map((unit) => unit.id));
-    setSelectedSubs([]);
+    setSelectedFullUnitIds(units.map((u) => u.id));
+    setSelectedSubsectionIds([]);
   };
 
-  const clearSelection = () => {
-    setSelectedUnits([]);
-    setSelectedSubs([]);
+  const clearAllSelections = () => {
+    setSelectedFullUnitIds([]);
+    setSelectedSubsectionIds([]);
   };
 
-  const availableWordCount = units.reduce((sum, unit) => {
-    if (selectedUnits.includes(unit.id)) return sum + unit.totalWordCount;
-    return (
-      sum +
-      unit.subsections
-        .filter((sub) => selectedSubs.includes(sub.id))
-        .reduce((subSum, sub) => subSum + sub.wordCount, 0)
+  const selectionSummary = useMemo(() => {
+    const fullSet = new Set(selectedFullUnitIds);
+    const subSet = new Set(selectedSubsectionIds);
+    let approxWordCount = 0;
+    const parts: string[] = [];
+
+    for (const unit of units) {
+      if (fullSet.has(unit.id)) {
+        approxWordCount += unit.totalWordCount;
+        parts.push(`${unit.title} (Tümü)`);
+      } else {
+        const pickedSubs = unit.subsections.filter((s) => subSet.has(s.id));
+        if (pickedSubs.length > 0) {
+          approxWordCount += pickedSubs.reduce((sum, s) => sum + s.wordCount, 0);
+          parts.push(`${unit.title} (${pickedSubs.map((s) => s.code).join(", ")})`);
+        }
+      }
+    }
+
+    return {
+      approxWordCount,
+      parts,
+      hasSelection: parts.length > 0,
+    };
+  }, [units, selectedFullUnitIds, selectedSubsectionIds]);
+
+  const toggleClass = (classId: string) => {
+    setTargetClassIds((prev) =>
+      prev.includes(classId) ? prev.filter((id) => id !== classId) : [...prev, classId]
     );
-  }, 0);
+  };
 
-  const createQuiz = async () => {
+  const handleSubmit = async (publish: boolean) => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    if (!title.trim()) {
+      setErrorMsg("Lütfen karma quiz için bir başlık yazın.");
+      return;
+    }
+    if (!selectionSummary.hasSelection) {
+      setErrorMsg("Lütfen en az 1 ünite veya alt bölüm seçin.");
+      return;
+    }
+    if (selectionSummary.approxWordCount < 2) {
+      setErrorMsg(
+        "Seçilen kaynaklarda quiz oluşturmak için yeterli onaylı kelime yok (en az 2 kelime gerekli)."
+      );
+      return;
+    }
+
     setSaving(true);
-    setErrorMsg("");
-    setSuccessMsg("");
     try {
       const res = await fetch("/api/teacher/mixed-quiz", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title,
-          selectedUnitIds: selectedUnits,
-          selectedSubsectionIds: selectedSubs,
+          title: title.trim(),
+          selectedUnitIds: selectedFullUnitIds,
+          selectedSubsectionIds,
           questionCount,
           direction,
           targetClassIds,
           dueDate: dueDate || null,
-          timeLimitSec,
+          timeLimitSec: timeLimitSec ? Number(timeLimitSec) : null,
           isPublished: publish,
+          notes: notes.trim() || undefined,
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Karma quiz kaydedilemedi.");
+      if (!res.ok) {
+        setErrorMsg(data.error || "Karma quiz oluşturulamadı.");
+        return;
+      }
+
       setSuccessMsg(
         publish
-          ? `"${title}" yayınlandı. ${data.questionCount} soru oluşturuldu.`
-          : `"${title}" taslak olarak kaydedildi.`
+          ? `"${data.activity.title}" ${data.questionCount} soruyla oluşturuldu ve öğrencilerin Ödevler ekranında yayınlandı!`
+          : `"${data.activity.title}" taslak olarak kaydedildi (${data.questionCount} soru).`
       );
       setTitle("");
-      await load();
-    } catch (error) {
-      setErrorMsg(error instanceof Error ? error.message : "Karma quiz kaydedilemedi.");
+      setNotes("");
+      await loadData();
+    } catch {
+      setErrorMsg("Bağlantı hatası oluştu.");
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <main className="tmq-page">
-      <header className="tmq-header">
+    <div className="tmq-page">
+      <div className="tmq-header">
         <div>
-          <h1>Karma Kelime Çalışması</h1>
-          <p>Birden fazla ünite ve alt bölümden tek bir quiz oluştur.</p>
+          <h1 className="tmq-title">Karma Kelime Çalışması &amp; Quiz</h1>
+          <p className="tmq-subtitle">
+            Birden fazla ünite veya alt bölümü aynı anda seçerek dengeli karma quiz oluşturun ve yayınlayın.
+          </p>
         </div>
-        <Link className="tmq-link" href="/ogretmen/hizli-kelime">
-          Hızlı Kelime Yayınla
-        </Link>
-      </header>
+        <div className="tmq-toolbar">
+          <Link href="/ogretmen/hizli-kelime" className="tmq-btn tmq-btn--lime">
+            <Upload size={15} /> Hızlı Kelime Yayınla
+          </Link>
+          <Link href="/ogretmen/raporlar" className="tmq-btn">
+            <ClipboardCheck size={15} /> Raporlar
+          </Link>
+        </div>
+      </div>
 
       {errorMsg && (
-        <div className="tmq-alert is-error"><AlertTriangle size={18} />{errorMsg}</div>
+        <div className="tmq-alert is-error" role="alert">
+          <AlertTriangle size={18} style={{ flexShrink: 0 }} />
+          <span>{errorMsg}</span>
+        </div>
       )}
       {successMsg && (
-        <div className="tmq-alert is-success"><CheckCircle2 size={18} />{successMsg}</div>
+        <div className="tmq-alert is-success" role="status">
+          <CheckCircle2 size={18} style={{ flexShrink: 0 }} />
+          <span>{successMsg}</span>
+        </div>
       )}
 
-      {loading ? (
-        <div className="tmq-empty"><Loader2 className="animate-spin" /> Yükleniyor...</div>
-      ) : (
-        <>
-          <section className="tmq-card">
-            <div className="tmq-card-head">
-              <h2>1. Kaynakları Seç</h2>
-              <div className="tmq-actions">
-                <button type="button" onClick={selectAllUnits}>Tüm Üniteleri Seç</button>
-                <button type="button" onClick={clearSelection}>Temizle</button>
-              </div>
-            </div>
-            <div className="tmq-selection-summary">
-              {selectedUnits.length + selectedSubs.length} seçim · {availableWordCount} uygun kelime
-            </div>
-            <div className="tmq-units">
-              {units.map((unit) => {
-                const full = selectedUnits.includes(unit.id);
-                return (
-                  <article key={unit.id} className={`tmq-unit ${full ? "is-full" : ""}`}>
-                    <button
-                      type="button"
-                      className="tmq-unit-toggle"
-                      onClick={() => toggleFullUnit(unit.id)}
-                    >
-                      {full ? <CheckSquare size={18} /> : <Square size={18} />}
-                      <span>
-                        <strong>{unit.title}</strong>
-                        <small>{full ? "Tüm ünite seçildi" : `${unit.totalWordCount} kelime`}</small>
-                      </span>
-                    </button>
-                    {!full && unit.subsections.length > 0 && (
-                      <div className="tmq-subs">
-                        {unit.subsections.map((sub) => {
-                          const checked = selectedSubs.includes(sub.id);
-                          return (
-                            <button
-                              key={sub.id}
-                              type="button"
-                              className={checked ? "is-selected" : ""}
-                              onClick={() => toggleSub(sub.id)}
-                            >
-                              {checked ? <CheckSquare size={15} /> : <Square size={15} />}
-                              {sub.code} <span>{sub.wordCount}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="tmq-card">
-            <h2>2. Quiz Ayarları</h2>
-            <div className="tmq-form-grid">
-              <label>
-                Çalışma başlığı
-                <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Örn. Karma Kelime 1" />
-              </label>
-              <label>
-                Soru sayısı
-                <input type="number" min={2} max={50} value={questionCount} onChange={(e) => setQuestionCount(Number(e.target.value))} />
-              </label>
-              <label>
-                Soru yönü
-                <select value={direction} onChange={(e) => setDirection(e.target.value as QuizDirection)}>
-                  <option value="both">Karışık EN ↔ TR</option>
-                  <option value="en_to_tr">İngilizce → Türkçe</option>
-                  <option value="tr_to_en">Türkçe → İngilizce</option>
-                </select>
-              </label>
-              <label>
-                Süre (saniye)
-                <input type="number" min={60} max={3600} value={timeLimitSec} onChange={(e) => setTimeLimitSec(Number(e.target.value))} />
-              </label>
-              <label>
-                Son teslim
-                <input type="datetime-local" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-              </label>
-              <label className="tmq-check">
-                <input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} />
-                Hemen öğrencilerle yayınla
-              </label>
-            </div>
-
-            <div className="tmq-classes">
-              <strong>Hedef sınıflar</strong>
-              <span>Boş bırakılırsa tüm sınıflara yayınlanır.</span>
-              <div>
-                {classes.map((cls) => (
-                  <label key={cls.id}>
-                    <input
-                      type="checkbox"
-                      checked={targetClassIds.includes(cls.id)}
-                      onChange={(e) =>
-                        setTargetClassIds((prev) =>
-                          e.target.checked
-                            ? [...prev, cls.id]
-                            : prev.filter((id) => id !== cls.id)
-                        )
-                      }
-                    />
-                    {cls.name}{cls.label ? ` · ${cls.label}` : ""}
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              className="tmq-save"
-              disabled={saving || !title.trim() || selectedUnits.length + selectedSubs.length === 0}
-              onClick={() => void createQuiz()}
-            >
-              {saving ? <Loader2 className="animate-spin" size={17} /> : <Save size={17} />}
-              {publish ? "Kaydet ve Yayınla" : "Taslak Olarak Kaydet"}
+      {/* 1. Ünite & Alt Bölüm Seçimi */}
+      <section className="tmq-card">
+        <div className="tmq-card-head">
+          <h2 className="tmq-section-title">1. Kaynak Ünite ve Alt Bölümleri Seçin</h2>
+          <div className="tmq-toolbar">
+            <button type="button" className="tmq-btn tmq-btn--sm" onClick={selectAllUnits}>
+              Tümünü Seç
             </button>
-          </section>
+            <button type="button" className="tmq-btn tmq-btn--sm" onClick={clearAllSelections}>
+              Seçimi Temizle
+            </button>
+          </div>
+        </div>
 
-          {quizzes.length > 0 && (
-            <section className="tmq-card">
-              <h2>Oluşturulan Karma Çalışmalar</h2>
-              <div className="tmq-list">
-                {quizzes.map((quiz) => (
-                  <div key={quiz.id} className="tmq-list-item">
-                    <div>
-                      <strong>{quiz.title}</strong>
-                      <span>{quiz.sourceSummary} · {quiz.questionCount} soru · {quiz.submissionCount} teslim</span>
-                    </div>
-                    <span className={quiz.isPublished ? "is-live" : ""}>
-                      {quiz.isPublished ? "Yayında" : "Taslak"}
+        {loading ? (
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700 }}>
+            <Loader2 size={18} className="animate-spin" /> Üniteler yükleniyor...
+          </div>
+        ) : units.length === 0 ? (
+          <div className="tmq-alert is-warn">
+            Henüz ünite bulunamadı. Önce{" "}
+            <Link href="/ogretmen/hizli-kelime" style={{ textDecoration: "underline" }}>
+              Hızlı Yayınla
+            </Link>{" "}
+            ekranından kelime ekleyin.
+          </div>
+        ) : (
+          <div className="tmq-unit-list">
+            {units.map((unit) => {
+              const isFull = selectedFullUnitIds.includes(unit.id);
+              const pickedSubCount = unit.subsections.filter((s) =>
+                selectedSubsectionIds.includes(s.id)
+              ).length;
+              const isUnitActive = isFull || pickedSubCount > 0;
+
+              return (
+                <div
+                  key={unit.id}
+                  className={`tmq-unit-item ${isUnitActive ? "is-selected" : ""}`}
+                >
+                  <div className="tmq-unit-row">
+                    <label className="tmq-check-label">
+                      <input
+                        type="checkbox"
+                        checked={isFull}
+                        onChange={() => toggleFullUnit(unit)}
+                      />
+                      <span>{unit.title}</span>
+                    </label>
+                    <span className="tmq-meta">
+                      {isFull
+                        ? "Tüm bölümler seçili"
+                        : pickedSubCount > 0
+                          ? `${pickedSubCount} alt bölüm seçili`
+                          : "Seçilmedi"}{" "}
+                      · {unit.totalWordCount} onaylı kelime
                     </span>
                   </div>
-                ))}
-              </div>
-            </section>
+
+                  {unit.subsections.length > 0 && (
+                    <div className="tmq-sub-chips" role="group" aria-label={`${unit.title} alt bölümleri`}>
+                      {unit.subsections.map((sub) => {
+                        const active = isFull || selectedSubsectionIds.includes(sub.id);
+                        return (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            className={`tmq-sub-chip ${active ? "is-active" : ""}`}
+                            onClick={() => toggleSubsection(unit, sub)}
+                            aria-pressed={active}
+                          >
+                            <span>{sub.code}</span>
+                            <span style={{ opacity: 0.78 }}>({sub.wordCount})</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="tmq-summary-box">
+          <span>
+            {selectionSummary.hasSelection
+              ? `Seçili kaynaklar: ${selectionSummary.parts.join(" • ")}`
+              : "Henüz ünite veya alt bölüm seçilmedi."}
+          </span>
+          <span style={{ color: "#c5ef54" }}>
+            Toplam uygun kelime: {selectionSummary.approxWordCount}
+          </span>
+        </div>
+
+        {selectionSummary.hasSelection &&
+          selectionSummary.approxWordCount < questionCount && (
+            <div className="tmq-alert is-warn">
+              <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+              <span>
+                Seçilen kaynaklarda {selectionSummary.approxWordCount} onaylı kelime var. Quiz en fazla{" "}
+                {selectionSummary.approxWordCount} soru olarak oluşturulacaktır.
+              </span>
+            </div>
           )}
-        </>
-      )}
-    </main>
+      </section>
+
+      {/* 2. Quiz Ayarları */}
+      <section className="tmq-card">
+        <h2 className="tmq-section-title">2. Quiz Ayarları ve Yayınlama</h2>
+
+        <div className="tmq-form-grid">
+          <div className="tmq-field" style={{ gridColumn: "1 / -1" }}>
+            <label htmlFor="tmq-title">Çalışma / Quiz Başlığı</label>
+            <input
+              id="tmq-title"
+              type="text"
+              className="tmq-input"
+              placeholder="Örn: 1–2. Ünite Karma Tekrar Quizi"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </div>
+
+          <div className="tmq-field">
+            <label htmlFor="tmq-count">Soru Sayısı</label>
+            <input
+              id="tmq-count"
+              type="number"
+              className="tmq-input"
+              min={2}
+              max={50}
+              value={questionCount}
+              onChange={(e) =>
+                setQuestionCount(Math.max(2, Math.min(50, Number(e.target.value) || 10)))
+              }
+            />
+          </div>
+
+          <div className="tmq-field">
+            <label htmlFor="tmq-dir">Soru Çeşitliliği</label>
+            <select
+              id="tmq-dir"
+              className="tmq-select"
+              value={direction}
+              onChange={(e) => setDirection(e.target.value as QuizDirection)}
+            >
+              <option value="both">Karma (EN→TR ve TR→EN)</option>
+              <option value="en_to_tr">İngilizce → Türkçe</option>
+              <option value="tr_to_en">Türkçe → İngilizce</option>
+            </select>
+          </div>
+
+          <div className="tmq-field">
+            <label htmlFor="tmq-due">Son Tarih (İsteğe bağlı)</label>
+            <input
+              id="tmq-due"
+              type="date"
+              className="tmq-input"
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+            />
+          </div>
+
+          <div className="tmq-field">
+            <label htmlFor="tmq-time">Süre Sınırı / sn (İsteğe bağlı)</label>
+            <input
+              id="tmq-time"
+              type="number"
+              className="tmq-input"
+              min={30}
+              max={3600}
+              placeholder="Süresiz"
+              value={timeLimitSec}
+              onChange={(e) => setTimeLimitSec(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="tmq-field">
+          <label>Hedef Sınıflar (boş bırakırsanız tüm sınıflara yayınlanır)</label>
+          <div className="tmq-class-row">
+            {classes.map((cls) => {
+              const active = targetClassIds.includes(cls.id);
+              return (
+                <button
+                  key={cls.id}
+                  type="button"
+                  className={`tmq-sub-chip ${active ? "is-active" : ""}`}
+                  onClick={() => toggleClass(cls.id)}
+                  aria-pressed={active}
+                >
+                  {cls.name} {cls.label ? `(${cls.label})` : ""}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="tmq-field">
+          <label htmlFor="tmq-notes">Öğrencilere Not (İsteğe bağlı)</label>
+          <textarea
+            id="tmq-notes"
+            className="tmq-textarea"
+            rows={2}
+            placeholder="Örn: Sınav öncesi bu karma çalışmayı mutlaka tamamlayın."
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </div>
+
+        <div className="tmq-toolbar" style={{ justifyContent: "flex-end" }}>
+          <button
+            type="button"
+            className="tmq-btn"
+            disabled={saving}
+            onClick={() => void handleSubmit(false)}
+          >
+            Taslak Kaydet
+          </button>
+          <button
+            type="button"
+            className="tmq-btn tmq-btn--primary"
+            disabled={saving}
+            onClick={() => void handleSubmit(true)}
+          >
+            {saving ? <Loader2 size={16} className="animate-spin" /> : <Layers size={16} />}
+            Karma Quiz Oluştur ve Yayınla
+          </button>
+        </div>
+      </section>
+
+      {/* 3. Oluşturulan Karma Quizler */}
+      <section className="tmq-card">
+        <h2 className="tmq-section-title">
+          Oluşturulan Karma Quizler ({mixedQuizzes.length})
+        </h2>
+
+        {mixedQuizzes.length === 0 ? (
+          <p className="tmq-meta" style={{ margin: 0 }}>
+            Henüz oluşturulmuş karma kelime çalışması yok.
+          </p>
+        ) : (
+          <div className="tmq-list">
+            {mixedQuizzes.map((q) => (
+              <div key={q.id} className="tmq-list-row">
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <strong style={{ fontSize: 15 }}>{q.title}</strong>
+                  <span className="tmq-meta">
+                    {q.sourceSummary || "Karma kaynak"} · {q.questionCount} soru ·{" "}
+                    {q.submissionCount} öğrenci çözdü
+                  </span>
+                </div>
+                <span className={`tmq-badge ${q.isPublished ? "is-live" : "is-draft"}`}>
+                  {q.isPublished ? "Yayında (Ödevler)" : "Taslak"}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
   );
 }

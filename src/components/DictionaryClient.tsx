@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { BookOpen, Search, Volume2, Sparkles, Layers } from "lucide-react";
 import {
   curriculumData,
@@ -198,6 +199,15 @@ export default function DictionaryClient({
           <Layers size={15} />
           Sabit Müfredat Sözlüğü ({curriculumData.length})
         </button>
+
+        <Link
+          href="/unite-kelime"
+          className="svp-tab"
+          style={{ textDecoration: "none" }}
+        >
+          <BookOpen size={15} />
+          Ünite Bölümleri
+        </Link>
       </div>
 
       {poolLoadError && activeTab === "pool" && (
