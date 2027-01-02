@@ -39,20 +39,23 @@ export default async function DictionaryPage({
   ]);
 
   // Fallback gracefully if subsection_id / unit_subsections migration isn't applied yet
-  const rawWords = wordsRes.error
-    ? (
-        await admin
-          .from("words")
-          .select(
-            "id, unit_id, english, turkish, phonetic, example_sentence, example_sentence_tr, memory_tip, audio_url, difficulty, created_at, units(title)"
-          )
-          .eq("school_id", session.schoolId)
-          .eq("status", "approved")
-          .order("created_at", { ascending: false })
-      ).data ?? []
-    : wordsRes.data ?? [];
-
-  const error = wordsRes.error ? null : wordsRes.error;
+  let poolLoadError: string | null = null;
+  let rawWords = wordsRes.data ?? [];
+  if (wordsRes.error) {
+    const fallbackRes = await admin
+      .from("words")
+      .select(
+        "id, unit_id, english, turkish, phonetic, example_sentence, example_sentence_tr, memory_tip, audio_url, difficulty, created_at, units(title)"
+      )
+      .eq("school_id", session.schoolId)
+      .eq("status", "approved")
+      .order("created_at", { ascending: false });
+    rawWords = (fallbackRes.data ?? []).map((row) => ({
+      ...row,
+      subsection_id: null,
+    }));
+    poolLoadError = fallbackRes.error?.message ?? null;
+  }
 
   const subCodeById = new Map<string, string>();
   const publishedSubsections: SharedPoolSubsection[] = [];
@@ -122,7 +125,7 @@ export default async function DictionaryPage({
     <DictionaryClient
       initialPoolWords={poolWords}
       initialSubsections={publishedSubsections}
-      poolLoadError={error?.message ?? null}
+      poolLoadError={poolLoadError}
       initialTab={initialTab}
       initialNewOnly={focusNewOnly}
       initialFocusIds={focusIds}
