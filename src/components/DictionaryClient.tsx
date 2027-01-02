@@ -12,10 +12,21 @@ import { useLearningEngine } from "@/hooks/useLearningEngine";
 import AddToNotebookButton from "@/components/AddToNotebookButton";
 import "./SharedVocabularyPool.css";
 
+export interface SharedPoolSubsection {
+  id: string;
+  unit_id: string;
+  unit_title: string | null;
+  code: string;
+  title: string | null;
+  order_index: number;
+}
+
 export interface SharedPoolWord {
   id: string;
   unit_id: string | null;
   unit_title: string | null;
+  subsection_id?: string | null;
+  subsection_code?: string | null;
   english: string;
   turkish: string;
   phonetic: string | null;
@@ -50,12 +61,14 @@ function formatDateTr(iso: string): string {
 
 export default function DictionaryClient({
   initialPoolWords = [],
+  initialSubsections = [],
   poolLoadError = null,
   initialTab = "pool",
   initialNewOnly = false,
   initialFocusIds = [],
 }: {
   initialPoolWords?: SharedPoolWord[];
+  initialSubsections?: SharedPoolSubsection[];
   poolLoadError?: string | null;
   initialTab?: "pool" | "curriculum";
   initialNewOnly?: boolean;
@@ -65,6 +78,7 @@ export default function DictionaryClient({
   const [activeTab, setActiveTab] = useState<"pool" | "curriculum">(initialTab);
   const [selectedTheme, setSelectedTheme] = useState<string>("all");
   const [selectedUnit, setSelectedUnit] = useState<string>("all");
+  const [selectedSubId, setSelectedSubId] = useState<string>("all");
   const [showNewOnly, setShowNewOnly] = useState<boolean>(initialNewOnly);
   const [focusIds, setFocusIds] = useState<string[]>(initialFocusIds);
   const [query, setQuery] = useState("");
@@ -105,6 +119,24 @@ export default function DictionaryClient({
     speak(word.english, rate);
   }
 
+  const visibleSubsections = useMemo(() => {
+    const countMap = new Map<string, number>();
+    for (const w of initialPoolWords) {
+      if (w.subsection_id) {
+        countMap.set(w.subsection_id, (countMap.get(w.subsection_id) ?? 0) + 1);
+      }
+    }
+    return initialSubsections
+      .filter((s) => {
+        if (selectedUnit === "all") return true;
+        return (s.unit_title ?? "").trim() === selectedUnit;
+      })
+      .map((s) => ({
+        ...s,
+        wordCount: countMap.get(s.id) ?? 0,
+      }));
+  }, [initialPoolWords, initialSubsections, selectedUnit]);
+
   const filteredPool = useMemo(() => {
     const q = query.trim().toLocaleLowerCase("tr-TR");
     return initialPoolWords.filter((item) => {
@@ -121,15 +153,19 @@ export default function DictionaryClient({
       ) {
         return false;
       }
+      if (selectedSubId !== "all" && item.subsection_id !== selectedSubId) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.english.toLocaleLowerCase("tr-TR").includes(q) ||
         item.turkish.toLocaleLowerCase("tr-TR").includes(q) ||
         (item.phonetic ?? "").toLocaleLowerCase("tr-TR").includes(q) ||
-        (item.unit_title ?? "").toLocaleLowerCase("tr-TR").includes(q)
+        (item.unit_title ?? "").toLocaleLowerCase("tr-TR").includes(q) ||
+        (item.subsection_code ?? "").toLocaleLowerCase("tr-TR").includes(q)
       );
     });
-  }, [initialPoolWords, query, selectedUnit, showNewOnly, focusIdSet, todayKey]);
+  }, [initialPoolWords, query, selectedUnit, selectedSubId, showNewOnly, focusIdSet, todayKey]);
 
   const filteredCurriculum = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -262,28 +298,109 @@ export default function DictionaryClient({
         </div>
 
         {activeTab === "pool" ? (
-          <div className="svp-chips">
-            <button
-              type="button"
-              onClick={() => setSelectedUnit("all")}
-              className={`svp-chip ${
-                selectedUnit === "all" ? "svp-chip--active" : ""
-              }`}
-            >
-              Tüm Üniteler
-            </button>
-            {poolUnits.map((unit) => (
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            <div className="svp-chips">
               <button
-                key={unit}
                 type="button"
-                onClick={() => setSelectedUnit(unit)}
+                onClick={() => {
+                  setSelectedUnit("all");
+                  setSelectedSubId("all");
+                }}
                 className={`svp-chip ${
-                  selectedUnit === unit ? "svp-chip--active" : ""
+                  selectedUnit === "all" && selectedSubId === "all" ? "svp-chip--active" : ""
                 }`}
               >
-                {unit}
+                Tüm Üniteler
               </button>
-            ))}
+              {poolUnits.map((unit) => (
+                <button
+                  key={unit}
+                  type="button"
+                  onClick={() => {
+                    setSelectedUnit(unit);
+                    setSelectedSubId("all");
+                  }}
+                  className={`svp-chip ${
+                    selectedUnit === unit ? "svp-chip--active" : ""
+                  }`}
+                >
+                  {unit}
+                </button>
+              ))}
+            </div>
+
+            {visibleSubsections.length > 0 && (
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  gap: "8px",
+                  padding: "10px 12px",
+                  borderRadius: "14px",
+                  background: "#FAF7EE",
+                  border: "1.5px solid #DDD7C8",
+                }}
+                role="group"
+                aria-label="Ünite alt bölümleri"
+              >
+                <span
+                  style={{
+                    fontSize: "12px",
+                    fontWeight: 800,
+                    color: "#5f584c",
+                    marginRight: "2px",
+                  }}
+                >
+                  Bölümler:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedSubId("all")}
+                  className={`svp-chip ${
+                    selectedSubId === "all" ? "svp-chip--active" : ""
+                  }`}
+                >
+                  Tümü
+                </button>
+                {visibleSubsections.map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => setSelectedSubId(sub.id)}
+                    className={`svp-chip ${
+                      selectedSubId === sub.id ? "svp-chip--active" : ""
+                    }`}
+                  >
+                    {sub.code}
+                    <span style={{ opacity: 0.72, marginLeft: "4px" }}>
+                      ({sub.wordCount})
+                    </span>
+                  </button>
+                ))}
+                {selectedSubId !== "all" && (
+                  <Link
+                    href="/unite-kelime"
+                    style={{
+                      marginLeft: "auto",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      padding: "6px 12px",
+                      borderRadius: "999px",
+                      background: "#C5EF54",
+                      border: "1.5px solid #202020",
+                      color: "#202020",
+                      fontSize: "12px",
+                      fontWeight: 800,
+                      textDecoration: "none",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    Quizini Çöz →
+                  </Link>
+                )}
+              </div>
+            )}
           </div>
         ) : (
           <div className="svp-chips">
@@ -359,6 +476,22 @@ export default function DictionaryClient({
                           <span className="svp-unit-tag">
                             {item.unit_title || "Genel Havuz"}
                           </span>
+                          {item.subsection_code && (
+                            <span
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                padding: "2px 8px",
+                                borderRadius: "999px",
+                                background: "#202020",
+                                color: "#C5EF54",
+                                fontSize: "11px",
+                                fontWeight: 800,
+                              }}
+                            >
+                              {item.subsection_code}
+                            </span>
+                          )}
                           {highlighted && (
                             <span className="svp-new-tag">
                               <Sparkles size={10} />

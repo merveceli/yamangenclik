@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getStudentSession } from "@/lib/auth/student-session";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import DictionaryClient, {
+  type SharedPoolSubsection,
   type SharedPoolWord,
 } from "@/components/DictionaryClient";
 
@@ -20,16 +21,58 @@ export default async function DictionaryPage({
   const params = await searchParams;
   const admin = createSupabaseAdminClient();
 
-  const { data, error } = await admin
-    .from("words")
-    .select(
-      "id, unit_id, english, turkish, phonetic, example_sentence, example_sentence_tr, memory_tip, audio_url, difficulty, created_at, units(title)"
-    )
-    .eq("school_id", session.schoolId)
-    .eq("status", "approved")
-    .order("created_at", { ascending: false });
+  const [wordsRes, subsRes] = await Promise.all([
+    admin
+      .from("words")
+      .select(
+        "id, unit_id, subsection_id, english, turkish, phonetic, example_sentence, example_sentence_tr, memory_tip, audio_url, difficulty, created_at, units(title)"
+      )
+      .eq("school_id", session.schoolId)
+      .eq("status", "approved")
+      .order("created_at", { ascending: false }),
+    admin
+      .from("unit_subsections")
+      .select("id, unit_id, code, title, order_index, units(title)")
+      .eq("school_id", session.schoolId)
+      .eq("is_published", true)
+      .order("order_index", { ascending: true }),
+  ]);
 
-  const poolWords: SharedPoolWord[] = (data ?? []).map((row) => {
+  // Fallback gracefully if subsection_id / unit_subsections migration isn't applied yet
+  const rawWords = wordsRes.error
+    ? (
+        await admin
+          .from("words")
+          .select(
+            "id, unit_id, english, turkish, phonetic, example_sentence, example_sentence_tr, memory_tip, audio_url, difficulty, created_at, units(title)"
+          )
+          .eq("school_id", session.schoolId)
+          .eq("status", "approved")
+          .order("created_at", { ascending: false })
+      ).data ?? []
+    : wordsRes.data ?? [];
+
+  const error = wordsRes.error ? null : wordsRes.error;
+
+  const subCodeById = new Map<string, string>();
+  const publishedSubsections: SharedPoolSubsection[] = [];
+  if (!subsRes.error && Array.isArray(subsRes.data)) {
+    for (const s of subsRes.data) {
+      subCodeById.set(s.id, s.code);
+      const uRel = s.units as { title?: string } | { title?: string }[] | null;
+      const uTitle = Array.isArray(uRel) ? uRel[0]?.title ?? null : uRel?.title ?? null;
+      publishedSubsections.push({
+        id: s.id,
+        unit_id: s.unit_id,
+        unit_title: uTitle,
+        code: s.code,
+        title: s.title ?? null,
+        order_index: s.order_index,
+      });
+    }
+  }
+
+  const poolWords: SharedPoolWord[] = rawWords.map((row) => {
     const unitRel = row.units as
       | { title?: string }
       | { title?: string }[]
@@ -37,11 +80,17 @@ export default async function DictionaryPage({
     const unitTitle = Array.isArray(unitRel)
       ? unitRel[0]?.title ?? null
       : unitRel?.title ?? null;
+    const subId =
+      "subsection_id" in row && typeof row.subsection_id === "string"
+        ? row.subsection_id
+        : null;
 
     return {
       id: row.id,
       unit_id: row.unit_id,
       unit_title: unitTitle,
+      subsection_id: subId,
+      subsection_code: subId ? subCodeById.get(subId) ?? null : null,
       english: row.english,
       turkish: row.turkish,
       phonetic: row.phonetic,
@@ -72,6 +121,7 @@ export default async function DictionaryPage({
   return (
     <DictionaryClient
       initialPoolWords={poolWords}
+      initialSubsections={publishedSubsections}
       poolLoadError={error?.message ?? null}
       initialTab={initialTab}
       initialNewOnly={focusNewOnly}
